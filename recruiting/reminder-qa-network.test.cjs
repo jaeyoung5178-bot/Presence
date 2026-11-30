@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict');
+const {installNetworkGuard}=require('./reminder-qa-network.cjs');
+(async()=>{let handler;const blocked=await installNetworkGuard({route:async(_pattern,callback)=>{handler=callback;}},'https://hub.presence.co.kr');
+const check=(method,url)=>{let action;handler({request:()=>({method:()=>method,url:()=>url}),continue:()=>{action='read';},abort:()=>{action='blocked';}});return action;};
+assert.equal(check('GET','https://hub.presence.co.kr/recruiting/index.html'),'read');
+assert.equal(check('HEAD','https://hub.presence.co.kr/recruiting/reminders.js'),'read');
+assert.equal(check('GET','https://fonts.googleapis.com/css2?family=Noto+Sans+KR'),'read');
+assert.equal(check('POST','https://hub.presence.co.kr/recruiting/index.html'),'blocked');
+assert.equal(check('PATCH','https://presence-team-default-rtdb.asia-southeast1.firebasedatabase.app/example.json'),'blocked');
+assert.equal(check('POST','https://asia-southeast1-presence-team.cloudfunctions.net/recruitingReminderApi'),'blocked');
+assert.equal(check('POST','https://api.solapi.com/messages/v4/send'),'blocked');
+assert.equal(check('GET','https://presence-team-default-rtdb.asia-southeast1.firebasedatabase.app/example.json'),'blocked');
+assert.equal(blocked.length,5);assert.ok(blocked.every(item=>!item.endpoint.includes('?')));
+console.log('PASS: QA network guard blocks all production mutations and external data reads');})().catch(error=>{console.error(error);process.exit(1);});
