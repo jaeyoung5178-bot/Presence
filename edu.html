@@ -430,7 +430,17 @@ function ensureSignatureTraining(d){
     return true;
   }
 
-  // 새 지진 피치는 기존 저장 목록을 사용하는 기기에서도 피치카드에 항상 노출합니다.
+  // 마트 피치는 기존 저장 목록을 사용하는 기기에서도 피치카드에 항상 노출합니다.
+  function ensureOxfamMartPitch(d){
+    if(!d || !Array.isArray(d.folders) || !Array.isArray(d.items)) return false;
+    var changed=false;
+    if(d.folders.indexOf("피치카드")<0){ d.folders.push("피치카드"); changed=true; }
+    var item=d.items.find(function(it){return it.id==="presence-oxfam-mart-pitch" || it.href==="education/pitch/oxfam-mart/";});
+    if(!item){ d.items.unshift({id:"presence-oxfam-mart-pitch",tag:"MART PITCH",title:"옥스팜 마트피치",sub:"오늘 카트에 아이들의 물도 한 잔 · 터치로 넘기는 현장 발표",href:"education/pitch/oxfam-mart/",target:"_blank",folder:"피치카드"}); changed=true; }
+    return changed;
+  }
+
+  // 지진 피치의 기존 저장 목록 마이그레이션을 유지합니다.
   function ensureOxfamEarthquakePitch(d){
     if(!d || !Array.isArray(d.folders) || !Array.isArray(d.items)) return false;
     var changed=false;
@@ -579,6 +589,7 @@ function ensureSignatureTraining(d){
       localChanged=ensureMyStoryGuide(data) || localChanged;
       localChanged=ensurePhuketRR(data) || localChanged;
       localChanged=ensureOxfamEarthquakePitch(data) || localChanged;
+      localChanged=ensureOxfamMartPitch(data) || localChanged;
       if(localChanged) writeLocalData();
       render();
     }
@@ -604,18 +615,19 @@ function ensureSignatureTraining(d){
         remoteChanged=ensureMyStoryGuide(data) || remoteChanged;
         remoteChanged=ensurePhuketRR(data) || remoteChanged;
         remoteChanged=ensureOxfamEarthquakePitch(data) || remoteChanged;
+        remoteChanged=ensureOxfamMartPitch(data) || remoteChanged;
         if(remoteChanged) save(true);
         else writeLocalData();
         render();
       }
       else if(!data){
         data=restoreLocalTitles(ensureCallbackGuide(JSON.parse(JSON.stringify(SEED))));
-        ensureNeedsObjectionGuide(data); ensureHiddenValueZero(data); ensureNoZero400(data); ensureGreatSalesGuide(data); ensureStepsTraining(data); ensureCharityTraining(data); ensureOxfamNewHireGuide(data); ensureWarHistoryTodayGuide(data); ensureCompactTraining(data); ensureSignatureTraining(data); ensureFieldRookieGuide(data); ensureTripOperationGuide(data); ensureMyStoryGuide(data); ensurePhuketRR(data); ensureOxfamEarthquakePitch(data); save(true); render();
+        ensureNeedsObjectionGuide(data); ensureHiddenValueZero(data); ensureNoZero400(data); ensureGreatSalesGuide(data); ensureStepsTraining(data); ensureCharityTraining(data); ensureOxfamNewHireGuide(data); ensureWarHistoryTodayGuide(data); ensureCompactTraining(data); ensureSignatureTraining(data); ensureFieldRookieGuide(data); ensureTripOperationGuide(data); ensureMyStoryGuide(data); ensurePhuketRR(data); ensureOxfamEarthquakePitch(data); ensureOxfamMartPitch(data); save(true); render();
       }
     }).catch(function(){
       if(data) return;
       data=restoreLocalTitles(ensureCallbackGuide(JSON.parse(JSON.stringify(SEED))));
-      ensureNeedsObjectionGuide(data); ensureHiddenValueZero(data); ensureNoZero400(data); ensureGreatSalesGuide(data); ensureStepsTraining(data); ensureCharityTraining(data); ensureOxfamNewHireGuide(data); ensureWarHistoryTodayGuide(data); ensureCompactTraining(data); ensureSignatureTraining(data); ensureFieldRookieGuide(data); ensureTripOperationGuide(data); ensureMyStoryGuide(data); ensurePhuketRR(data); ensureOxfamEarthquakePitch(data); save(true); render();
+      ensureNeedsObjectionGuide(data); ensureHiddenValueZero(data); ensureNoZero400(data); ensureGreatSalesGuide(data); ensureStepsTraining(data); ensureCharityTraining(data); ensureOxfamNewHireGuide(data); ensureWarHistoryTodayGuide(data); ensureCompactTraining(data); ensureSignatureTraining(data); ensureFieldRookieGuide(data); ensureTripOperationGuide(data); ensureMyStoryGuide(data); ensurePhuketRR(data); ensureOxfamEarthquakePitch(data); ensureOxfamMartPitch(data); save(true); render();
     });
   }
   function save(silent){
