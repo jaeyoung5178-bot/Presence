@@ -1,5 +1,17 @@
 # Presence Crew Camp
 
+## 면접 리마인드 문자관리 · 2026-11-30
+
+`#reminders` 또는 사이드바의 **리마인드 문자관리**에서 본인 계정의 면접일별 대상을 확인합니다. 기본 시각은 면접 당일 09:00, 시간대는 Asia/Seoul입니다. `{name}`이 후보자 이름으로 바뀝니다. 취소·노쇼·삭제한 후보자는 자동 대상에서 제외하고, 실제 `mobile`이 없는 경우 번호 확인을 안내합니다. 같은 날짜·같은 번호는 모두 표시하되 중복 발송을 보류합니다. 지난 시각을 새 즉시 발송으로 바꾸지 않습니다.
+
+문자 서비스가 연결되지 않은 이번 화면은 **설정 초안·문자앱 직접 발송·직접 발송 확인**까지 제공합니다. 문자앱을 여는 것과 실제 전송은 다르므로 완료 처리하지 않습니다. 사용자가 실제 발송을 확인해야 `candidate.reminderManual[면접일]`에 확인 시각·담당자·수신번호 snapshot을 보관합니다. 이 로그는 제공업체의 예약·접수·전달 완료와 별도입니다. 후보자 저장 transaction은 기존 revision 충돌 검사를 유지하며, 더 최신의 수동 확인 로그가 다른 필드 편집으로 유실되지 않도록 병합합니다.
+
+`reminder-api.js`의 API URL은 실제 인증 서버의 배포·검증 전에는 빈 문자열입니다. 따라서 연결되지 않은 서버에 요청하거나 예약 성공으로 표시하지 않습니다. 연결 후 API의 `connected && authorized` 응답으로만 자동 발송 제어를 열며, 표시 상태는 서버의 예약/전달 결과를 따릅니다. 예약 확정은 `scheduled`, `providerStatus: SCHEDULED`, 확정된 예약 시각을 함께 확인합니다. 서버 대기·예약·발송 접수·결과 불명·전달 완료 상태에서는 문자앱을 통한 중복 발송을 막습니다. API 인증은 기존 Firebase ID token을 사용하며, 발송 서비스 비밀키는 브라우저나 후보자 DB에 저장하지 않습니다.
+
+예약/취소/결과 조회는 서버 API로만 수행합니다. `reconcile`은 서버 cursor를 끝까지 확인하고, `poll`·`cancel`은 후보자 ID와 면접일을 함께 전송합니다. 발신번호 소유 인증·발송 서비스 가입·결제 및 일반 SMS/LMS의 이모지 호환 문구 검토가 완료되기 전에는 자동 발송을 켤 수 없습니다.
+
+검수: `reminder-model.test.mjs`, `reminder-api.test.mjs`, `verify-reminders.cjs`, `verify-reminder-service.cjs`. UI 검수는 member/leader/admin × 390×844·1024×768·1440×900에서 가상 데이터로 진행합니다. 기존 `verify.cjs`로 후보자·통화·부킹·보고 흐름도 함께 확인합니다. 실제 수신번호나 후보자 자료는 테스트 코드에 포함하지 않습니다.
+
 ## 알바천국 지원자 상세 · 도우미 4.1.0
 
 `/biz/applicants/ApplicantsDetailView` 지원자 상세와 문자 지원 화면을 추가 지원합니다. 상세 주소의 adid가 0이면 일반 이력서 ID가 없는 지원건이므로 `jobadid`와 `application_idx`가 모두 필요합니다. 이때 중복 키는 `albacheonguk:application:<jobadid>:<application_idx>`입니다. adid가 양수인 경우 기존 `albacheonguk:<adid>` 키를 유지하며, 공고·지원 번호가 있으면 지원건 키도 검증된 별칭으로 함께 사용합니다. 일반 이력서의 adid=0은 거부합니다.

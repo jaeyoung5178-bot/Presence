@@ -1,8 +1,9 @@
 import {createTrash} from './trash.js?v=20261026-trash1';
+import {createReminders} from './reminders.js?v=20261130-reminders1';
 import {createSheetSync} from './sheet-sync.js?v=20261118-training1';
 import {createImportTools} from './import-tools.js?v=20261101-alba-applicants1';
 import {TODAY,uid,LABELS,DEFAULTS,range,metrics,events,dateLabel,timeLabel,sms,kakao,formURL,fingerprint,parseResume,sourceKey,sourceKeys,sameSource,validate,transition,sheetRows,validDate,effectiveChannel,smsBrand,hasInterviewSchedule,albamonAbsentSheetRows,TRAINING_FIELDS,canPlanTraining,hasTrainingDetails,validateTraining,bookedOnDay} from './model.js?v=20261118-training1';
-import {auth,createCloud} from './store.js?v=20261025-1';
+import {auth,createCloud} from './store.js?v=20261130-reminders1';
 import {smsHref,smsRecipient,interviewBookings,calendarDays,shiftCalendar,calendarEvents} from './contact-calendar.js?v=20261118-training1';
 import {normalizeResumeURL} from './resume-sources.js?v=20261101-alba-applicants1';
 const $=s=>document.querySelector(s),app=$('#app'),editor=$('#editor'),utility=$('#utility');
@@ -19,6 +20,8 @@ const sheetSync=createSheetSync({all,settings,save:persistCandidate,onStatus:s=>
 function scheduledInterviews(){return all().filter(c=>c.interviewDate&&c.interviewDate>=scheduleFrom&&(!scheduleTo||c.interviewDate<=scheduleTo)&&['booked','showed','starter','noShow','cancelled'].includes(c.status)).sort((a,b)=>(a.interviewDate+a.interviewTime).localeCompare(b.interviewDate+b.interviewTime)||(a.createdAt||0)-(b.createdAt||0));}
 const trash=createTrash({getAll:()=>Object.values(data.candidates||{}),save:persistCandidate,dialog:utility,esc,toast,canAct:()=>!saving,prepare:()=>clearTimeout(noteTimer),onDeleted:id=>{if(selected?.id===id){dirty=false;selected=null;baseRevision=0;editor.close();}try{const d=JSON.parse(sessionStorage.getItem(draftKey())||'null');if(d?.value?.id===id)sessionStorage.removeItem(draftKey());}catch{}},refresh:renderContent,actor:()=>user?.uid||'demo'});
 let audio,noteTimer;
+const reminders=createReminders({all,settings,saveSettings:async value=>{const next={...settings(),reminders:value};if(demo)data.settings=next;else{if(!cloud)throw Error('로그인 후 다시 시도해 주세요.');await cloud.settings(next);}},saveCandidate:persistCandidate,refresh:renderContent,dialog:utility,openDialog:openUtility,toast,copy,esc,actor:()=>user?.uid||'demo',edit:editCandidate,demo:()=>demo,getToken:async()=>{const session=await auth.session();return session.getIdToken();}});
+if(location.hash==='#reminders')tab='reminders';
 const candidateFields=['channel','smsBrand','name','age','gender','phone','mobile','url','relate','note','rejectionReason','education','career','wish','interviewDate','interviewTime','nextDate',...TRAINING_FIELDS];
 const autoMemoFields=['note','relate','rejectionReason'];
 let calendarAnchor=TODAY(),calendarView='week',selectedCalendarDay='',calendarType='all';
@@ -95,6 +98,8 @@ function renderContent(){if(!$('#content'))return;const list=all(),s=settings(),
 function badgeCollection(list){const m=metrics(list,'0000-01-01','9999-12-31');return `<section class="card collection"><div class="card-head"><div><p class="eyebrow">MY LITTLE MILESTONES</p><h2>차곡차곡 모으는, 만남의 배지.</h2></div><span class="badge">누적 기록으로 자동 획득</span></div><div class="badge-grid">${[['opens','첫 인사 수집가','첫 이력서 기록'],['booked','설레는 초대장','첫 면접 부킹'],['showed','반가운 첫 만남','첫 면접 쇼업'],['starter','우리 팀의 시작','첫 스타터 합류']].map(([k,t,d])=>`<div class="collectible ${m[k]?'unlocked':'locked'}"><span class="camp-icon ci-${k}" aria-hidden="true"></span><small>${m[k]?'✦ UNLOCKED':'아직 만나기 전'}</small><b>${t}</b><p>${d} ${m[k]?'달성!':'시 획득'}</p></div>`).join('')}</div></section>`;}
 function guide(name,channel,brand='Presence'){const sourceLabel=['알바몬','알바천국'].includes(channel)?channel:'채용 사이트';return `<div class="call-guide"><details open><summary>01 · 반갑게 인사하기</summary><p>안녕하세요~ ${esc(name)}님 번호 맞으실까요? ${esc(sourceLabel)}에서 이력서 보고 연락드렸는데 지금 일자리(구직, 알바) 구하시는 거 맞으실까요?</p><p>직접 지원하신 곳은 아니시고, “${esc(brand)}”에서 연락드리게 되었어요. 혹시 희망하시는 업직종이 따로 있으실까요? 아니면 다양하게 보시는 편이실까요?</p></details><details><summary>02 · 관심에 맞춰 업무 설명</summary><p><b>다양하게 보신다면</b><br>그러면 저희 업무에 대해서 간단히 설명드려도 괜찮을까요?</p><p><b>희망 직무가 따로 있다면</b><br>아, 저희는 그 직무와는 조금 다른 서비스 업종인데요.</p><p>저희는 이벤트 현장에 오신 분들을 대상으로 고객응대를 하고 있고, 팝업 부스를 열고 이벤트 행사하는 스태프인데 이런 업무도 괜찮으실까요?</p></details><details><summary>03 · 근무조건 맞춰보기</summary><p>괜찮으시면 근무조건부터 맞춰보면 좋을 것 같은데 희망하시는 근무 요일이 어떻게 되실까요?</p><ul><li>월~금 평일 / 주말 희망 확인</li><li>최소 주 4일 · 회사는 인천 부평역</li><li>근무 시간은 질문하시는 분께 안내</li></ul></details><details><summary>04 · 공통점으로 면접 제안</summary><p>근무조건 괜찮으실까요? 이력서를 보니 고객응대 경험도 있으시더라고요~ <small>(실제로 해당 경험이 있을 때)</small></p><p>저는 개인적으로 같이 일하면 좋을 것 같은데, ${esc(name)}님도 회사 분위기도 보셔야 하고 급여도 중요하잖아요? 한 번 얼굴 뵙고 자세히 대화 나누고 싶은데, 내일 ○○시 괜찮으세요?</p><p>일정을 정한 후 실제 휴대폰 번호를 확인하고 안내 문자를 보내 주세요.</p></details></div>`;}
 function bindContent(){
+reminders.navigation(tab,next=>{tab=next;renderContent();window.scrollTo({top:0,behavior:'instant'});});
+if(tab==='reminders'){$('#content').innerHTML=reminders.html();reminders.bind();}
 $('#calendar-type')?.addEventListener('change',event=>{calendarType=event.target.value;renderContent();});$('#add-training')?.addEventListener('click',openTrainingPicker);document.querySelectorAll('[data-training-complete]').forEach(control=>control.onchange=()=>checkTrainingComplete(control.dataset.trainingComplete,control.checked,control));
 document.querySelectorAll('[data-calendar-view]').forEach(b=>b.onclick=()=>{calendarView=b.dataset.calendarView;renderContent();});
 document.querySelectorAll('[data-calendar-move]').forEach(b=>b.onclick=()=>{calendarAnchor=shiftCalendar(calendarAnchor,calendarView,Number(b.dataset.calendarMove));renderContent();});

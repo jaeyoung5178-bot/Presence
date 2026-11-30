@@ -1,0 +1,7 @@
+{
+  "rules": {
+    "recruitingReminderStatus": {".read":false,".write":false},
+    "recruitingReminderLeases": {".read":false,".write":false},
+    "recruitingReminderQuota": {".read":false,".write":false}
+  }
+}
