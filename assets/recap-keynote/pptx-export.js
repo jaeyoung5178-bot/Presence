@@ -1,4 +1,4 @@
-import * as M from './model.js?v=20261202-rejection-trend1';
+import * as M from './model.js?v=20261202-live-source2';
 
 // All content is drawn as editable PowerPoint text, tables, shapes and charts.
 // The only runtime dependency is the same-origin, locally vendored bundle.
@@ -9,7 +9,7 @@ const ABILITIES=[['relate','릴레이트'],['booth','부스 컨트롤'],['pitch'
 const n=M.num,fmt=v=>n(v)==null?'—':n(v).toLocaleString('ko-KR',{maximumFractionDigits:1});
 const avg=v=>n(v)==null?'—':n(v).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const money=v=>n(v)==null?'—':Math.round(n(v)).toLocaleString('ko-KR')+'원';
-const pct=v=>n(v)==null?'N/A':n(v).toFixed(1)+'%';
+const pct=v=>n(v)==null?'—':n(v).toFixed(1)+'%';
 const md=value=>/^\d{4}-\d{2}-\d{2}$/.test(String(value||''))?String(value).slice(5).replace('-','.'):'—';
 const total=values=>values.reduce((a,b)=>a+(n(b)??0),0);
 const text=v=>String(v??'');
@@ -93,12 +93,12 @@ function sales(slide,d,v) {
     bar(slide,a.sales,max,2.82,rowY,1.8,.13);box(slide,fmt(a.sales),4.68,rowY-.06,.61,.24,12,{bold:true});
     bar(slide,a.avg,maxAvg,5.54,rowY,1.14,.13,'7C9CF6');box(slide,avg(a.avg),6.73,rowY-.06,.61,.24,12,{bold:true});
   });
-  box(slide,'관리 필요: 리젝률 35% 초과 · 리젝은 리섭 차감 후 기준'+(t.partialReject?' · * '+(d.sourceNotes?.financialScope?.note||'입력 확인분 기준 · 미입력 정산은 추후 반영'):(t.incomeComplete?'':' · * 일부 급여 주차 미입력')),.7,6.49,11.9,.38,10,{color:C.muted});
+  box(slide,'관리 필요: 리젝률 35% 초과 · 리젝은 리섭 차감 후 기준'+(t.partialReject?' · * '+(M.rejectionCoverageNote(d)):(t.incomeComplete?'':' · * 일부 급여 정산 원본 확인 중')),.7,6.49,11.9,.38,10,{color:C.muted});
 }
 function weekly(slide,d,v,pptx) {
   const totals=M.financialTotals(d),weeks=d.weeks,values=totals.weekly;
   if(!weeks.length)return empty(slide,'주차 기록이 없습니다.');
-  if(M.financialScopeNote(d)){box(slide,'정산 입력 대상 주차별 세일즈',.7,1.34,11.93,.16,10.5,{color:C.muted});box(slide,M.financialScopeNote(d),.7,6.49,11.93,.38,10.5,{color:C.muted});}
+  if(M.financialScopeNote(d)){box(slide,'주차별 팀 세일즈',.7,1.34,11.93,.16,10.5,{color:C.muted});box(slide,M.financialScopeNote(d),.7,6.49,11.93,.38,10.5,{color:C.muted});}
   // A native chart includes an editable embedded workbook, not an image of bars.
   slide.addChart(pptx.ChartType.bar,[{name:'팀 세일즈',labels:weeks.map((_,i)=>`W${i+1}`),values:values.map(value=>n(value))}],
     {x:.75,y:1.54,w:5.45,h:4.85,barDir:'col',catAxisLabelFontFace:FONT,catAxisLabelFontSize:12,valAxisLabelFontSize:10,
@@ -121,7 +121,7 @@ function personalRejectionTrend(slide,d,pptx,trend){
   box(slide,'3개월 통합 리젝률',.7,6.2,2.4,.24,13,{color:C.muted});
   box(slide,rate(combined),3.08,6.1,2.4,.42,27,{bold:true,color:C.blue});
   box(slide,`순리젝 ${fmt(combined.netReject)}건 / 세일즈 ${fmt(combined.sales)}건`,5.65,6.23,6.98,.22,12,{color:C.muted});
-  box(slide,'— 해당 월 비교 기록 없음 · 통합 리젝률 = 순리젝 합계 ÷ 세일즈 합계'+(combined.partial?' · * '+(d.sourceNotes?.financialScope?.note||'입력 확인분 기준 · 미입력 정산은 추후 반영'):''),.7,6.57,11.93,.38,9.5,{color:C.muted});
+  box(slide,'— 해당 월 비교 기록 없음 · 통합 리젝률 = 순리젝 합계 ÷ 세일즈 합계'+(combined.partial?' · * '+(M.rejectionCoverageNote(d)):''),.7,6.57,11.93,.38,9.5,{color:C.muted});
 }
 
 function rejectionTrend(slide,d,pptx) {
@@ -138,7 +138,7 @@ function rejectionTrend(slide,d,pptx) {
   box(slide,pct(combined.rate)+(combined.partial?' *':''),9.05,2.45,3.4,.7,43,{bold:true,color:C.blue});
   box(slide,`순리젝 ${fmt(combined.netReject)}건 / 세일즈 ${fmt(combined.sales)}건`,9.05,3.48,3.4,.65,15,{color:C.muted});
   table(slide,['월','세일즈','입력 리젝','리섭','순리젝','리젝률'],rows.map((row,i)=>[labels[i],fmt(row.sales),fmt(row.rawReject),fmt(row.resub),fmt(row.netReject),pct(row.rate)+(row.partial?' *':'')]),.7,4.76,[2.03,1.98,1.98,1.98,1.98,1.98],{fontSize:14,rowH:.34,footer:['3개월 합계',fmt(combined.sales),fmt(combined.rawReject),fmt(combined.resub),fmt(combined.netReject),pct(combined.rate)+(combined.partial?' *':'')]});
-  box(slide,'순리젝 = 입력 리젝 − 리섭 · 3개월 통합 리젝률 = 순리젝 합계 ÷ 세일즈 합계'+(combined.partial?' · * '+(d.sourceNotes?.financialScope?.note||'입력 확인분 기준 · 미입력 정산은 추후 반영'):''),.7,6.49,11.93,.38,10,{color:C.muted});
+  box(slide,'순리젝 = 입력 리젝 − 리섭 · 3개월 통합 리젝률 = 순리젝 합계 ÷ 세일즈 합계'+(combined.partial?' · * '+(M.rejectionCoverageNote(d)):''),.7,6.49,11.93,.38,10,{color:C.muted});
 }
 
 function income(slide,d,v) {
@@ -152,7 +152,7 @@ function income(slide,d,v) {
   rows.forEach((m,i)=>{const a=M.financialMemberMetric(d,m),y=2.77+i*.4;box(slide,String((v.part||0)*10+i+1).padStart(2,'0'),.75,y,.48,.25,13,{color:C.blue,bold:true});
     box(slide,m.name+(d.month==='2026-10'&&m.name==='박성은'?' ⏰':''),1.36,y,1.25,.25,15,{bold:true,color:a.alert?C.red:C.ink});box(slide,m.role,2.63,y,.65,.25,11,{color:C.muted});
     bar(slide,a.income,max,3.42,y+.05,6.62,.14,i? '7C9CF6':C.blue);box(slide,money(a.income)+(a.incomeComplete?'':' *'),10.27,y,2.28,.27,15,{align:'right',bold:true});});
-  if(t.partialReject)box(slide,'* '+(d.sourceNotes?.financialScope?.note||('입력 확인분 '+t.rejectCoverage.entered+'/'+t.rejectCoverage.expected+'개 정산 기록 기준 · 미입력 정산은 추후 반영')),.7,6.49,11.9,.38,10,{color:C.muted});
+  if(t.partialReject)box(slide,'* '+(M.rejectionCoverageNote(d)),.7,6.49,11.9,.38,10,{color:C.muted});
   else if(!t.incomeComplete)box(slide,'미입력 급여는 0원으로 확정하지 않습니다.',.7,6.65,11.9,.23,10,{color:C.muted});
 }
 function recruit(slide,d,v,rank=false) {
@@ -293,7 +293,7 @@ function overview(slide,d) {
   const values=[['AVG',avg(t.avg),`필드 ${fmt(t.days)}일`],[t.incomeComplete?'TEAM INCOME':'확인된 인컴',money(t.incomeComplete?t.income:(d.members.some(m=>(m.incomeWeeks||[]).some(value=>n(value)!=null))?t.knownIncome:null)),'입력 급여 주차 합계'],['REJECTION',pct(t.rate)+(t.partialReject?' *':''),t.partialReject?'* 입력 확인분 기준':'리섭 차감 후 기준'],[r.firstFieldCohort?'첫필드 인원':'RECRUITING',`${fmt(r.firstFieldCohort?r.firstFieldCohort.count:r.starter)}명`,`부킹 ${fmt(r.booking)} · 쇼업 ${fmt(r.showup)}`],['CALLBACK',missing?'입력 중':pct(M.ratio(cbSub,cbDays)),`${missing?'—':fmt(cbSub)}회 / ${cbDays}일 · 미입력 ${missing}명`],['LEARNING',`${(d.learning||[]).length}개`,'회고와 다음 달 계획']];
   values.forEach(([label,value,note],i)=>{const x=.7+(i%3)*4.03,y=3.07+Math.floor(i/3)*1.15;box(slide,label,x,y,3.78,.24,11,{color:C.muted,bold:true});box(slide,value,x,y+.36,3.78,.43,26,{bold:true});box(slide,note,x,y+.87,3.78,.19,10,{color:C.muted});});
   rect(slide,.7,5.68,11.93,.94,C.soft);box(slide,'NEXT GOAL',.93,5.95,1.6,.28,13,{color:C.blue,bold:true});
-  if(t.partialReject)box(slide,'* '+(d.sourceNotes?.financialScope?.note||'입력 확인분 기준 · 미입력 정산은 추후 반영'),.7,6.73,11.93,.18,9.5,{color:C.muted});
+  if(t.partialReject)box(slide,'* '+(M.rejectionCoverageNote(d)),.7,6.73,11.93,.18,9.5,{color:C.muted});
   box(slide,[g.sales!=null&&g.sales!==''&&'세일즈 '+fmt(g.sales)+'+',g.income&&'인컴 '+money(g.income),g.avg!=null&&g.avg!==''&&'AVG '+avg(g.avg),g.recruit!=null&&g.recruit!==''&&'스타터 '+fmt(g.recruit)+'명',g.callback!=null&&g.callback!==''&&'콜백 '+fmt(g.callback)+'%'].filter(Boolean).join(' · ')||'다음 달 목표 미입력',2.72,5.82,9.55,.65,14,{bold:true});
 }
 
