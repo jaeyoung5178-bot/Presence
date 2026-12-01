@@ -1,4 +1,4 @@
-import {clone, validate, recruitingSummary, workbookTreeAudit, mergeRecapFinancialSource} from './model.js?v=20261202-rejection-trend1';
+import {clone, validate, recruitingSummary, workbookTreeAudit, mergeRecapFinancialSource} from './model.js?v=20261202-live-source2';
 
 const CFG = {
   apiKey:'AIzaSyCYKKnK8myrSM-eip9HEJxYRq_hzpfPUY0',
@@ -54,6 +54,8 @@ export function gateway(options = {}) {
   const loginAllowed = readerOnly ? allowedReader : allowed;
   let current = null;
   let generation = 0;
+  const sourceWatches = new Set();
+  const stopSourceWatches = () => {for (const stop of [...sourceWatches]) stop();};
   const rawGet = async path => {
     const f = await firebase();
     return readWithin(f.db.get(f.db.ref(f.database,path)).then(s => s.val()),path);
@@ -84,6 +86,7 @@ export function gateway(options = {}) {
     current = fresh;
     return fresh;
   };
+  const requireEditor = async () => {const user=await requireAllowed();if(user.uid!=='admin')throw error('recap/forbidden','공용 월별 리캡 저장·발행은 관리자만 할 수 있습니다. 팀 리캡 열람과 PPT 다운로드는 계속 사용할 수 있습니다.');return user;};
   const checkMonth = month => {
     if (!validMonth(month)) throw error('recap/validation','올바른 월을 선택해 주세요.');
   };
@@ -104,8 +107,9 @@ export function gateway(options = {}) {
     } catch (cause) {unsubscribe();throw cause;}
   };
 
-  return {
+  const api = {
     async restore() {
+      stopSourceWatches();
       const token = ++generation, anonymous = await ensureAnon();
       const saved = await rawGet(`authSessions/${anonymous.uid}`);
       if (!saved?.userUid) {current = null; return null;}
@@ -118,6 +122,7 @@ export function gateway(options = {}) {
     async login(loginId,password) {
       const name = String(loginId || '').trim();
       if (!name || !password) throw error('recap/credentials','아이디와 비밀번호를 입력해 주세요.');
+      stopSourceWatches();
       const token = ++generation;
       current = null;
       const anonymous = await ensureAnon();
@@ -140,6 +145,9 @@ export function gateway(options = {}) {
     async read(month,published = false) {
       checkMonth(month);
       if (readerOnly && published !== true) throw error('recap/forbidden','게시된 리캡 열람만 허용됩니다.');
+      // Authenticated draft viewers use the same live source reconciliation as editors.
+      // Published and shared snapshots remain deliberately frozen.
+      if (published !== true) return api.load(month);
       await requireAllowed(published === true);
       const token = generation, path = `recaps/${published ? 'published' : 'keynote'}/${month}`;
       const snapshot = await rawGet(path);
@@ -188,9 +196,11 @@ export function gateway(options = {}) {
       const settled = await Promise.allSettled(tasks.map(rawGet));
       if (token !== generation || !allowed(current)) throw error('recap/superseded','세션이 변경되어 불러오기를 취소했습니다.');
       const warnings = [], state = {}, documents = {};
+      let sourceComplete = true;
       for (let i = 0; i < tasks.length; i++) {
         const path = tasks[i], result = settled[i];
         if (result.status === 'rejected') {
+          if (sourceKeys.has(path)) sourceComplete = false;
           if (['users','sales',`recaps/keynote/${month}`].includes(path)) {
             throw error('recap/load',`${path} 데이터를 불러오지 못했습니다. 빈 데이터로 덮어쓰지 않도록 작업을 중단했습니다.`);
           }
@@ -210,31 +220,74 @@ export function gateway(options = {}) {
       } else {
         let access;
         try {access = await rawGet(`recapStudioAccess/viewers/${actor.uid}`);}
-        catch {warnings.push('canonical 리캡 접근 범위를 확인하지 못했습니다. 급여 수치를 확인해 주세요.');state.weeklyProfitRecaps = null;state.profitMonthlyBep = null;}
+        catch {sourceComplete = false;warnings.push('canonical 리캡 접근 범위를 확인하지 못했습니다. 급여 수치를 확인해 주세요.');state.weeklyProfitRecaps = null;state.profitMonthlyBep = null;}
         if (access?.active !== false && access?.scope === 'team' && !access.revokedAt && ['presence','fuse','youngwave'].includes(access.teamKey)) {
           scopedTeam = access.teamKey;
           try {canonicalTeams = {[scopedTeam]:await rawGet(`recapStudioTeams/${scopedTeam}`)};}
           catch {throw error('recap/load','승인된 팀의 canonical 리캡을 불러오지 못했습니다. 기존 기록을 보호하기 위해 새로 불러오기를 중단했습니다.');}
-        }
+        } else sourceComplete = false;
       }
       if (token !== generation || current?.uid !== actor.uid || !allowed(current)) throw error('recap/superseded','세션이 변경되어 불러오기를 취소했습니다.');
       if (canonicalTeams) {
         const merged = mergeRecapFinancialSource(state,month,canonicalTeams,scopedTeam);
         state.weeklyProfitRecaps = merged.state.weeklyProfitRecaps;state.profitMonthlyBep = merged.state.profitMonthlyBep;
         warnings.push(...merged.warnings);
+        if (merged.warnings.length) sourceComplete = false;
       }
       state.sourceAt = Date.now();
       const treeAudit = workbookTreeAudit(state);
       warnings.push(...treeAudit.errors,...treeAudit.warnings);
       state.sourceWarnings = [...new Set(warnings)];
+      state.sourceComplete = sourceComplete;
       state.current = clone(current);
       return {state,saved:documents[`recaps/keynote/${month}`] || null,
         legacy:documents[`recaps/monthly/${month}`] || null,
-        published:documents[`recaps/published/${month}`] || null,warnings:state.sourceWarnings};
+        published:documents[`recaps/published/${month}`] || null,warnings:state.sourceWarnings,sourceComplete};
+    },
+    watchSources(callback,onError = () => {}) {
+      let stopped = false;
+      const releases = [];
+      const stop = () => {
+        if (stopped) return;
+        stopped = true;
+        for (const release of releases.splice(0)) release();
+        sourceWatches.delete(stop);
+      };
+      sourceWatches.add(stop);
+      const fail = cause => {if (!stopped) {stop();onError(cause);}};
+      // Returning immediately lets navigation cancel even while authorization is pending.
+      void (async () => {
+        const actor = await requireAllowed(), token = generation;
+        let canonicalPath = 'recapStudioTeams';
+        if (actor.uid !== 'admin') {
+          const access = await rawGet(`recapStudioAccess/viewers/${actor.uid}`);
+          if (!(access?.active !== false && access?.scope === 'team' && !access.revokedAt && ['presence','fuse','youngwave'].includes(access.teamKey))) {
+            throw error('recap/forbidden','승인된 팀의 실시간 리캡 접근 권한을 확인해 주세요.');
+          }
+          canonicalPath += `/${access.teamKey}`;
+        }
+        if (stopped) return;
+        if (token !== generation || current?.uid !== actor.uid || !allowed(current)) throw error('recap/superseded','세션이 변경되어 실시간 연결을 취소했습니다.');
+        const f = await firebase();
+        if (stopped) return;
+        const paths = [...Object.values(treeFields),'sales','memberInfo','weeklyProfitRecaps','profitMonthlyBep','recruit',canonicalPath];
+        // Watch only existing read-authorized workbook paths, never saved drafts or shares.
+        for (const path of paths) {
+          if (stopped) break;
+          const release = f.db.onValue(f.db.ref(f.database,path),() => {
+            if (stopped) return;
+            if (token !== generation || current?.uid !== actor.uid || !allowed(current)) {stop();return;}
+            callback({path});
+          },fail);
+          releases.push(release);
+          if (stopped) release();
+        }
+      })().catch(fail);
+      return stop;
     },
     async save(draft,revision = draft?.revision ?? 0) {
       checkDraft(draft);
-      const user = await requireAllowed(), token = generation;
+      const user = await requireEditor(), token = generation;
       const expected = Number(revision);
       if (!Number.isInteger(expected) || expected < 0) throw error('recap/validation','저장 버전을 확인해 주세요.');
       const f = await firebase(), reference = f.db.ref(f.database,`recaps/keynote/${draft.month}`);
@@ -253,7 +306,7 @@ export function gateway(options = {}) {
     },
     async publish(draft) {
       checkDraft(draft);
-      const user = await requireAllowed(), token = generation;
+      const user = await requireEditor(), token = generation;
       const f = await firebase();
       const live = await rawGet(`recaps/keynote/${draft.month}`);
       if (!live || Number(live.revision || 0) !== Number(draft.revision || 0)) throw error('recap/conflict','현재 버전을 먼저 저장한 뒤 발행해 주세요.');
@@ -276,18 +329,19 @@ export function gateway(options = {}) {
     async createShare(draft,token) {
       checkDraft(draft);
       if (!/^[A-Za-z0-9_-]{10,64}$/.test(String(token || ''))) throw error('recap/validation','공유 링크 형식을 확인해 주세요.');
-      const user = await requireAllowed(), f = await firebase();
+      const user = await requireEditor(), f = await firebase();
       await f.db.set(f.db.ref(f.database,`recapShares/${token}`),{month:draft.month,teamName:draft.teamName || 'Presence',
         createdAt:Date.now(),createdBy:user.uid,keynote:clone(draft)});
       return token;
     },
     async removeShare(token) {
       if (!/^[A-Za-z0-9_-]{10,64}$/.test(String(token || ''))) return;
-      await requireAllowed();
+      await requireEditor();
       const f = await firebase();
       await f.db.set(f.db.ref(f.database,`recapShares/${token}`),null);
     },
     async logout() {
+      stopSourceWatches();
       current = null; generation++;
       const f = await firebase(), anonymous = f.session.currentUser;
       // Signing out always happens, even if clearing the server session fails.
@@ -296,6 +350,7 @@ export function gateway(options = {}) {
       finally {await f.auth.signOut(f.session);}
     },
   };
+  return api;
 }
 
 // Public, login-free reader for one shared recap snapshot. It never touches workbook sources.

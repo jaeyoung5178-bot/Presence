@@ -27,7 +27,7 @@ const make=month=>({version:1,month,weeks:M.schedule(month),members:[{id:'exampl
 const draft=make('2031-03');
 draft.rejectionTrend={history:[{month:'2031-01',sales:20,rawReject:4,resub:2},{month:'2031-02',sales:100,rawReject:20,resub:0}]};
 assert.deepEqual(M.validate(draft),[]);assert.equal(M.memberMetric(draft.members[0]).bond,-12500);
-assert.equal(M.financialScopeNote({}), '');assert.equal(M.financialScopeNote({sourceNotes:{financialScope:{sourceAllSales:310,sourceAllDays:130,excludedFieldRecords:[{name:'미정산 예시',sales:10,days:10}]}}}),'전체 필드 310건 / 130일 · 정산 미입력: 미정산 예시 10건/10일');
+assert.equal(M.financialScopeNote({}), '');assert.equal(M.financialScopeNote({sourceNotes:{financialScope:{sourceAllSales:310,sourceAllDays:130,excludedFieldRecords:[{name:'미정산 예시',sales:10,days:10}]}}}),'전체 필드 310건 / 130일 · 정산 미확인 필드: 미정산 예시 10건/10일');
 const before=JSON.stringify(draft),trend=M.rejectionTrend(draft);
 assert.equal(trend.rows[2].netReject,32);assert.equal(trend.rows[2].rate,40);
 assert.equal(trend.combined.sales,200);assert.equal(trend.combined.netReject,54);assert.equal(trend.combined.rate,27);
@@ -95,6 +95,8 @@ assert.deepEqual(personalChart[2].find(row=>row.name==='예시9').values,[null,n
 personal.rejectionTrend.history[0].members.push({id:'former',name:'이전 예시',sales:50,rawReject:5,resub:0});
 const unionTrend=M.rejectionTrend(personal);assert.equal(unionTrend.people.length,11);assert.equal(new Set(unionTrend.people.map(row=>row.color)).size,11);
 const former=unionTrend.people.find(row=>row.id==='former');assert.deepEqual(former.months.map(row=>row.rate),[10,null,null]);assert.equal(former.combined.knownMonths,1);assert.equal(former.combined.rate,10);
+personal.rejectionTrend.history[0].members.push({id:'unknown',name:'빈 기록 예시',sales:null,rawReject:null,resub:null});
+assert.equal(M.rejectionTrend(personal).people.some(row=>row.id==='unknown'),false);assert.deepEqual(M.validate(personal),[]);
 const callbackContext={draft:{month:'2031-03'},callbackRows:()=>[{days:10,submitted:null}],total:values=>values.reduce((sum,value)=>sum+(value??0),0),ratio:M.ratio};vm.createContext(callbackContext);
 vm.runInContext(app.split('\n').find(line=>line.startsWith('const callbackSummary =')).replace('const callbackSummary =','globalThis.callbackSummary ='),callbackContext);
 assert.equal(callbackContext.callbackSummary().submitted,null);assert.equal(callbackContext.callbackSummary().days,10);
