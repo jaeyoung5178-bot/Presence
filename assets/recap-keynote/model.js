@@ -54,7 +54,7 @@ const rejectRow = row => {
   const typedPresent=num(rawCL)!=null||num(rawSW)!=null;
   // Business rule: blank resub fields mean zero only on an existing raw-reject record.
   // A whole missing week or invalid nonblank input stays unknown.
-  const allowBlank=rawTotal!=null&&rawTotal>=0&&(blank(row.resubmitCount)||typedPresent);
+  const allowBlank=rawTotal!=null&&rawTotal>=0&&(blank(row.resubmitCount)&&blank(row.resubTotal)||typedPresent);
   return {cl,sw,clResub:blank(rawCL)&&allowBlank?0:num(rawCL),swResub:blank(rawSW)&&allowBlank?0:num(rawSW),
     ...(rawTotal!=null?{rawTotal}:{})};
 };

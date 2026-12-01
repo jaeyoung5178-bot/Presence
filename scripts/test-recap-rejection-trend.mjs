@@ -25,6 +25,7 @@ for(const value of ['bad',-1,false]){const invalid=rowVM.rejectRow({rejectCLCoun
 assert.equal(M.memberMetric({scores:[10],rejectWeeks:[{cl:4,sw:0,clResub:2,swResub:''}]}).resub,2);
 assert.equal(M.memberMetric({scores:[10],rejectWeeks:[{cl:4,sw:0,clResub:'bad',swResub:''}]}).resub,null);
 assert.equal(M.memberMetric({scores:[10],rejectWeeks:[{cl:4,sw:0,resubTotal:3,clResub:null,swResub:null}]}).resub,3);
+assert.equal(M.memberMetric({scores:[10],rejectWeeks:[{cl:4,sw:0,resubTotal:-1}]}).resub,null);
 
 const make=month=>({version:1,month,weeks:M.schedule(month),members:[{id:'example',name:'예시',role:'LR',days:4,
   scores:M.schedule(month).map((_,i)=>i?0:80),incomeWeeks:M.schedule(month).map(()=>0),
