@@ -531,3 +531,13 @@ body.blackout #canvas,body.blackout .present-controls{visibility:hidden}
 #canvas .weekly-layout:has(+.weekly-scope-note){height:calc(100% - 48px)}
 #canvas .weekly-scope-note{margin-top:10px;font-size:16px;line-height:23px}
 @media(max-width:760px){#canvas .weekly-layout:has(+.weekly-scope-note){height:auto}#canvas .weekly-scope-note{font-size:13px;line-height:21px}}
+
+#canvas .personal-trend-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:start}
+#canvas .personal-trend-chart{display:block;width:100%;height:390px}
+#canvas .rejection-trend-personal .data-table :is(th,td){padding:7px 8px;font-size:16px;white-space:nowrap}
+#canvas .trend-person-color{display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:50%}
+#canvas .personal-trend-total{display:flex;align-items:baseline;gap:18px;font-size:19px;color:#64748b}
+#canvas .personal-trend-total strong{font-size:35px;color:#245aff}
+#canvas .personal-trend-total span{font-size:17px}
+#canvas .recruiting-source-caption{font-size:15px;line-height:22px;margin-top:8px}
+@media(max-width:760px){#canvas .personal-trend-grid{grid-template-columns:1fr;gap:16px}#canvas .personal-trend-chart{height:auto;min-height:235px}#canvas .rejection-trend-personal .data-table{min-width:460px}#canvas .rejection-trend-personal .data-table :is(th,td){font-size:14px;padding:9px}#canvas .personal-trend-total{display:block;font-size:16px}#canvas .personal-trend-total strong{font-size:30px;margin-left:12px}#canvas .personal-trend-total span{display:block;font-size:14px;margin-top:7px}#canvas .recruiting-source-caption{font-size:13px;line-height:21px}}

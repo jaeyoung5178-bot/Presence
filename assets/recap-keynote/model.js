@@ -317,13 +317,35 @@ export function rejectionTrend(draft = {}) {
     const [sales,rawReject,resub] = values, netReject = Math.max(0,rawReject-resub);
     rows.push({month:entry.month,sales,rawReject,resub,netReject,rate:ratio(netReject,sales)});
   }
+  const personal = history.some(entry => entry.members != null);
+  if (personal && history.some(entry => !Array.isArray(entry.members) || entry.members.some((member,i,list) =>
+    !member?.id || !member.name || list.findIndex(row => row.id === member.id) !== i ||
+    ['sales','rawReject','resub'].some(key => num(member[key]) == null || !Number.isInteger(num(member[key])) || num(member[key]) < 0)))) return null;
   const current = financialTotals(draft);
   rows.push({month:draft.month,sales:current.sales,rawReject:current.rawReject,resub:current.resub,
     netReject:current.reject,rate:current.rejectRate,partial:current.partialReject === true});
   const combined = Object.fromEntries(['sales','rawReject','resub','netReject'].map(key => [key,totalKnown(rows.map(row => row[key]))]));
   combined.rate = ratio(combined.netReject,combined.sales);
   combined.partial = rows.some(row => row.partial);
-  return {rows,combined};
+  const colors = ['245AFF','C93232','237E63','B06A00','7849B8','008DA6','BB4D83','576478','A34E22','687C1B','2A6F97','A336A1'];
+  const union = new Map();
+  if (personal) for (const entry of history) for (const member of entry.members) union.set(member.id,{id:member.id,name:member.name});
+  for (const member of arr(draft.members)) union.set(member.id,member);
+  const people = personal ? [...union.values()].sort((a,b) => String(a.id).localeCompare(String(b.id))).map((member,i) => {
+    const months = history.map(entry => {
+      const saved = entry.members.find(row => row.id === member.id);
+      if (!saved) return {month:entry.month,sales:null,netReject:null,rate:null};
+      const netReject = Math.max(0,num(saved.rawReject)-num(saved.resub));
+      return {month:entry.month,sales:num(saved.sales),netReject,rate:ratio(netReject,num(saved.sales))};
+    });
+    const currentMember = arr(draft.members).find(row => row.id === member.id);
+    const current = currentMember ? financialMemberMetric(draft,currentMember) : null;
+    months.push({month:draft.month,sales:current?.sales ?? null,netReject:current?.reject ?? null,rate:current?.rejectRate ?? null,partial:current?.partialReject === true});
+    const known = months.filter(row => row.sales != null && row.netReject != null);
+    const sales = known.length ? sum(known,row => row.sales) : null,netReject = known.length ? sum(known,row => row.netReject) : null;
+    return {id:member.id,name:member.name,color:colors[i%colors.length],months,combined:{sales,netReject,rate:ratio(netReject,sales),knownMonths:known.length,partial:months.some(row => row.partial || row.sales != null && row.netReject == null)}};
+  }) : [];
+  return {rows,combined,people};
 }
 
 export function recruitingSummary(input, month = '') {
