@@ -27,6 +27,7 @@ const make=month=>({version:1,month,weeks:M.schedule(month),members:[{id:'exampl
 const draft=make('2031-03');
 draft.rejectionTrend={history:[{month:'2031-01',sales:20,rawReject:4,resub:2},{month:'2031-02',sales:100,rawReject:20,resub:0}]};
 assert.deepEqual(M.validate(draft),[]);assert.equal(M.memberMetric(draft.members[0]).bond,-12500);
+assert.equal(M.financialScopeNote({}), '');assert.equal(M.financialScopeNote({sourceNotes:{financialScope:{sourceAllSales:310,sourceAllDays:130,excludedFieldRecords:[{name:'미정산 예시',sales:10,days:10}]}}}),'전체 필드 310건 / 130일 · 정산 미입력: 미정산 예시 10건/10일');
 const before=JSON.stringify(draft),trend=M.rejectionTrend(draft);
 assert.equal(trend.rows[2].netReject,32);assert.equal(trend.rows[2].rate,40);
 assert.equal(trend.combined.sales,200);assert.equal(trend.combined.netReject,54);assert.equal(trend.combined.rate,27);

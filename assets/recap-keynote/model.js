@@ -286,6 +286,14 @@ export function compactFinancialTables(draft) {
   return draft?.sourceNotes?.financialScope?.compactTables === true;
 }
 
+export function financialScopeNote(draft) {
+  const scope = draft?.sourceNotes?.financialScope;
+  if (!scope || num(scope.sourceAllSales) == null || num(scope.sourceAllDays) == null) return '';
+  const excluded = arr(scope.excludedFieldRecords).filter(row => row?.name && num(row.sales) != null && num(row.days) != null);
+  return `전체 필드 ${fmt(scope.sourceAllSales)}건 / ${fmt(scope.sourceAllDays)}일` +
+    (excluded.length ? ' · 정산 미입력: ' + excluded.map(row => `${row.name} ${fmt(row.sales)}건/${fmt(row.days)}일`).join(' · ') : '');
+}
+
 export function financialTotals(draft = {}) {
   const strict = totals(draft);
   if (draft.sourceNotes?.financialScope?.showKnown !== true) return strict;

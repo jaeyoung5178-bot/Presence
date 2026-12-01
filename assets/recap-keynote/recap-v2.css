@@ -527,3 +527,7 @@ body.blackout #canvas,body.blackout .present-controls{visibility:hidden}
 #canvas .income-full:has(.income-coverage-note) .rank-row-wide{min-height:40px}
 #canvas .income-coverage-note{margin:0;font-size:16px;line-height:23px}
 @media(max-width:760px){#canvas .income-full:has(.income-coverage-note){grid-template-rows:auto 1fr auto;gap:16px}#canvas .income-coverage-note{font-size:13px;line-height:21px}}
+
+#canvas .weekly-layout:has(+.weekly-scope-note){height:calc(100% - 48px)}
+#canvas .weekly-scope-note{margin-top:10px;font-size:16px;line-height:23px}
+@media(max-width:760px){#canvas .weekly-layout:has(+.weekly-scope-note){height:auto}#canvas .weekly-scope-note{font-size:13px;line-height:21px}}

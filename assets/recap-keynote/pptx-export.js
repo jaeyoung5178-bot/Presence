@@ -98,6 +98,7 @@ function sales(slide,d,v) {
 function weekly(slide,d,v,pptx) {
   const totals=M.financialTotals(d),weeks=d.weeks,values=totals.weekly;
   if(!weeks.length)return empty(slide,'주차 기록이 없습니다.');
+  if(M.financialScopeNote(d)){box(slide,'정산 입력 대상 주차별 세일즈',.7,1.34,11.93,.16,10.5,{color:C.muted});box(slide,M.financialScopeNote(d),.7,6.49,11.93,.38,10.5,{color:C.muted});}
   // A native chart includes an editable embedded workbook, not an image of bars.
   slide.addChart(pptx.ChartType.bar,[{name:'팀 세일즈',labels:weeks.map((_,i)=>`W${i+1}`),values:values.map(value=>n(value))}],
     {x:.75,y:1.54,w:5.45,h:4.85,barDir:'col',catAxisLabelFontFace:FONT,catAxisLabelFontSize:12,valAxisLabelFontSize:10,
