@@ -1,4 +1,4 @@
-import * as M from './model.js?v=20261202-recap-footer4';
+import * as M from './model.js?v=20261202-active-cohort5';
 
 // All content is drawn as editable PowerPoint text, tables, shapes and charts.
 // The only runtime dependency is the same-origin, locally vendored bundle.
@@ -15,6 +15,18 @@ const total=values=>values.reduce((a,b)=>a+(n(b)??0),0);
 const text=v=>String(v??'');
 const monthTitle=month=>`${month.slice(0,4)}년 ${Number(month.slice(5))}월`;
 const rawText=v=>text(v).replace(/\r\n/g,'\n');
+// A supplied view may have been built before the current presentation cohort.
+// Keep raw draft records intact and apply the same cohort at the export boundary.
+function performanceRows(d,rows) {
+  const members=M.performanceMembers(d);
+  if(!Array.isArray(rows))return members;
+  const ids=new Set(members.map(member=>member.id));
+  return rows.filter(row=>ids.has(row.id)&&!M.isPresentationExcluded(d,row));
+}
+const presentationRows=(d,rows)=>Array.isArray(rows)?rows.filter(row=>!M.isPresentationExcluded(d,row)):[];
+function promotionPerson(d,row) {
+  return [...(d.members||[]),...(d.roster||[]),...(d.currentTree||[]),...(d.tree||[])].find(person=>person.id===row.memberId)||{...row,id:row.memberId};
+}
 // Layout text is authoritative, including an intentionally empty string.
 function layoutText(d,v,path,fallback){const key=String(v.key||'').replace(/[.#$\/\[\]]/g,'_'),value=d.layout?.[key]?.[path];return typeof value?.t==='string'?value.t:fallback;}
 function box(slide,value,x,y,w,h,size=16,options={}) {
@@ -82,7 +94,7 @@ function contents(slide) {
     box(slide,ko,x+.68,y,3.1,.53,19,{bold:true});box(slide,en,x+.68,y+.63,3.1,.23,10,{color:C.muted});line(slide,x,y+1.13,3.76,0);});
 }
 function sales(slide,d,v) {
-  const all=[...d.members].sort((a,b)=>(M.financialMemberMetric(d,b).sales??0)-(M.financialMemberMetric(d,a).sales??0)),rows=v.items||all,t=M.financialTotals(d);
+  const all=performanceRows(d).sort((a,b)=>(M.financialMemberMetric(d,b).sales??0)-(M.financialMemberMetric(d,a).sales??0)),rows=v.items?performanceRows(d,v.items):all,t=M.financialTotals(d);
   box(slide,`${d.sourceNotes?.financialScope?.label?d.sourceNotes.financialScope.label+' · ':''}필드 ${md(d.weeks?.[0]?.start)}–${md(d.weeks?.at(-1)?.end)}`,.7,1.23,11.9,.2,10.5,{color:C.muted});
   if(!rows.length)return empty(slide,'이달의 워크북 기록이 없습니다.');
   const widths=[1.35,.65,2.72,2.03,2.69,.85,1.64],x=.7,y=1.58,rh=rows.length>9?.40:.44;
@@ -105,7 +117,7 @@ function weekly(slide,d,v,pptx) {
       showLegend:false,showTitle:false,showValue:true,dataLabelPosition:'outEnd',dataLabelFormatCode:'0',dataLabelBkgrdColor:C.paper,
       chartColors:[C.blue],showBorder:false,valGridLine:{color:C.line,width:.4},catAxisLineShow:false,
       valAxisLineShow:false,catAxisLabelColor:C.ink,valAxisLabelColor:C.muted,showCatName:false});
-  const rows=v.items||d.members,widths=[1.1,...weeks.map(()=>.76),.86];
+  const rows=performanceRows(d,v.items),widths=[1.1,...weeks.map(()=>.76),.86];
   table(slide,['팀원',...weeks.map((_,i)=>`W${i+1}`),'합계'],rows.map(m=>[m.name,...weeks.map((_,i)=>fmt(m.scores?.[i])),fmt(M.financialMemberMetric(d,m).sales)]),7.25,1.58,widths,{fontSize:12,rowH:.43,footer:['팀 합계',...values.map(fmt),fmt(totals.sales)]});
 }
 function personalRejectionTrend(slide,d,pptx,trend){
@@ -142,8 +154,8 @@ function rejectionTrend(slide,d,pptx) {
 }
 
 function income(slide,d,v) {
-  const t=M.financialTotals(d),all=[...d.members].sort((a,b)=>(M.financialMemberMetric(d,b).income??-1)-(M.financialMemberMetric(d,a).income??-1)),rows=v.items||all;
-  const shown=t.incomeComplete?t.income:d.members.some(m=>m.incomeWeeks.some(x=>n(x)!=null))?t.knownIncome:null;
+  const t=M.financialTotals(d),all=performanceRows(d).sort((a,b)=>(M.financialMemberMetric(d,b).income??-1)-(M.financialMemberMetric(d,a).income??-1)),rows=v.items?performanceRows(d,v.items):all;
+  const shown=t.incomeComplete?t.income:all.some(m=>(m.incomeWeeks||[]).some(x=>n(x)!=null))?t.knownIncome:null;
   rect(slide,.7,1.5,11.93,1.0,C.ink);box(slide,t.incomeComplete?'TEAM INCOME':'확인된 인컴',.94,1.63,3,.2,11,{color:'BBCBE3'});
   box(slide,money(shown),.94,1.97,4.9,.33,29,{bold:true,color:C.paper});
   [['입력 리젝',fmt(t.rawReject)+'건'],['리섭',fmt(t.resub)+'건'],['순리젝',fmt(t.reject)+'건'],['리젝률',pct(t.rejectRate)+(t.partialReject?' *':'')]].forEach(([label,value],i)=>{const x=6.12+i*1.57;box(slide,label,x,1.65,1.43,.18,10,{color:'BBCBE3',align:'center'});box(slide,value,x,1.98,1.43,.28,19,{bold:true,color:C.paper,align:'center'});});
@@ -156,17 +168,17 @@ function income(slide,d,v) {
   else if(!t.incomeComplete)box(slide,'미입력 급여는 0원으로 확정하지 않습니다.',.7,6.65,11.9,.23,10,{color:C.muted});
 }
 function recruit(slide,d,v,rank=false) {
-  const r=M.recruitingSummary(d.recruiting,d.month),cohort=r.firstFieldCohort;
-  if(cohort&&(d.month==='2026-10'||M.compactFinancialTables(d))){const rows=r.rows.filter(row=>(row.booking??row.booked)>=1),external=d.sourceNotes?.salesSnapshot?.confirmed===true?(cohort.externalRecruiters||[]).filter(row=>typeof row.name==='string'&&n(row.starter)!=null):[],max=Math.max(...r.rows.map(x=>x.starter??0)),names=r.rows.filter(x=>x.starter===max).map(x=>x.name).join('·');[['부킹',r.booking],['쇼업',r.showup],[Number(d.month.slice(5))+'월 첫필드',cohort.count]].forEach(([label,value],i)=>{const x=.7+i*4.03;rect(slide,x,1.48,3.85,.68,C.soft);box(slide,label,x+.15,1.63,2.1,.2,12,{color:C.muted});box(slide,fmt(value),x+2.3,1.55,1.35,.4,26,{bold:true,align:'right'});});box(slide,'쇼업률 '+pct(M.ratio(r.showup,r.booking)),4.88,2.18,3.6,.19,10,{color:C.muted});table(slide,['리쿠르터','부킹','쇼업','쇼업률',Number(d.month.slice(5))+'월 첫필드'],rows.map((row,i)=>[row.name,fmt(row.booking??row.booked),fmt(row.showup),(row.booking??row.booked)>0?pct(row.showup/(row.booking??row.booked)*100):'—',fmt(row.starter)]).concat(external.map(row=>[row.name+'(외부)','—','—','—',fmt(row.starter)])),.7,2.5,[2.3,1.0,1.0,1.45,1.5],{fontSize:13,rowH:.32,footer:['전체 합계',fmt(r.booking),fmt(r.showup),'—',fmt(r.knownStarter+total(external.map(row=>n(row.starter))))]});[['booking','부킹 TOP 3','건'],['showup','쇼업 TOP 3','명']].forEach(([key,label,unit],i)=>{const sorted=[...r.rows].sort((a,b)=>(b[key]??b.booked)-(a[key]??a.booked)),top=sorted.slice(0,3),y=2.4+i*1.9;box(slide,label,8.2,y,4.43,.42,17,{bold:true});table(slide,['순위','팀원',key==='booking'?'부킹':'쇼업'],top.map(row=>[(sorted.filter(other=>(other[key]??other.booked)===(row[key]??row.booked)).length>1?'공동':'')+(sorted.findIndex(other=>(other[key]??other.booked)===(row[key]??row.booked))+1)+'위',row.name,fmt(row[key]??row.booked)+unit]),8.2,y+.5,[1.05,1.9,1.48],{fontSize:13,rowH:.31});});if(d.sourceNotes?.recruitingCaption)box(slide,d.sourceNotes.recruitingCaption,.7,6.5,11.93,.38,10.5,{color:C.muted});return;}
+  const r=M.reportRecruiting(d),cohort=r.firstFieldCohort;
+  if(cohort&&(d.month==='2026-10'||M.compactFinancialTables(d))){const rows=r.rows.filter(row=>(row.booking??row.booked)>=1),external=d.sourceNotes?.salesSnapshot?.confirmed===true?(cohort.externalRecruiters||[]).filter(row=>typeof row.name==='string'&&n(row.starter)!=null):[],max=Math.max(...r.rows.map(x=>x.starter??0)),names=r.rows.filter(x=>x.starter===max).map(x=>x.name).join('·');[['부킹',r.booking],['쇼업',r.showup],[Number(d.month.slice(5))+'월 첫필드',cohort.count]].forEach(([label,value],i)=>{const x=.7+i*4.03;rect(slide,x,1.48,3.85,.68,C.soft);box(slide,label,x+.15,1.63,2.1,.2,12,{color:C.muted});box(slide,fmt(value),x+2.3,1.55,1.35,.4,26,{bold:true,align:'right'});});box(slide,'쇼업률 '+pct(M.ratio(r.showup,r.booking)),4.88,2.18,3.6,.19,10,{color:C.muted});table(slide,['리쿠르터','부킹','쇼업','쇼업률',Number(d.month.slice(5))+'월 첫필드'],rows.map((row,i)=>[row.name,fmt(row.booking??row.booked),fmt(row.showup),(row.booking??row.booked)>0?pct(row.showup/(row.booking??row.booked)*100):'—',fmt(row.starter)]).concat(external.map(row=>[row.name+'(외부)','—','—','—',fmt(row.starter)])),.7,2.5,[2.3,1.0,1.0,1.45,1.5],{fontSize:13,rowH:.32,footer:[cohort.unattributed>0?'담당 확인 합계':'전체 합계',fmt(r.booking),fmt(r.showup),'—',fmt(r.knownStarter+total(external.map(row=>n(row.starter))))]});[['booking','부킹 TOP 3','건'],['showup','쇼업 TOP 3','명']].forEach(([key,label,unit],i)=>{const sorted=[...r.rows].sort((a,b)=>(b[key]??b.booked)-(a[key]??a.booked)),top=sorted.slice(0,3),y=2.4+i*1.9;box(slide,label,8.2,y,4.43,.42,17,{bold:true});table(slide,['순위','팀원',key==='booking'?'부킹':'쇼업'],top.map(row=>[(sorted.filter(other=>(other[key]??other.booked)===(row[key]??row.booked)).length>1?'공동':'')+(sorted.findIndex(other=>(other[key]??other.booked)===(row[key]??row.booked))+1)+'위',row.name,fmt(row[key]??row.booked)+unit]),8.2,y+.5,[1.05,1.9,1.48],{fontSize:13,rowH:.31});});if(d.sourceNotes?.recruitingCaption)box(slide,d.sourceNotes.recruitingCaption,.7,6.5,11.93,.38,10.5,{color:C.muted});return;}
 
-  if(rank){const rows=v.items||r.rows;if(!rows.length)return empty(slide,'리쿠르팅 실적 미입력');table(slide,['랭킹 · 팀원','부킹','쇼업',cohort&&(d.month==='2026-10'||M.compactFinancialTables(d))?Number(d.month.slice(5))+'월 첫필드':cohort?'확인된 스타터':'스타터'],rows.map((row,i)=>[`${(v.part||0)*9+i+1}  ${row.name}`,fmt(row.booking??row.booked),fmt(row.showup),fmt(row.starter??row.starters)]),.7,1.65,[4.7,2.4,2.4,2.43],{rowH:cohort&&(d.month==='2026-10'||M.compactFinancialTables(d))?.37:.45,footer:[cohort?'팀 합계 · 스타터 부분 확정':'팀 합계',fmt(r.booking),fmt(r.showup),fmt(cohort?r.knownStarter:r.starter)]});if(cohort&&(d.month==='2026-10'||M.compactFinancialTables(d))){const top=M.recruitingShowupRanks(r.rows);box(slide,'쇼업률 TOP 5',.7,5.4,2,.23,13,{bold:true});table(slide,['순위','팀원','쇼업 / 부킹','쇼업률'],top.map(row=>[row.rank+'위',row.name,`${fmt(row.showup)} / ${fmt(row.booking??row.booked)}`,pct(row.showup/(row.booking??row.booked)*100)]),.7,5.72,[1.3,4.7,3.0,2.93],{fontSize:12,rowH:.17});}if(cohort)box(slide,`${Number(cohort.month.slice(5))}월 첫필드 ${fmt(cohort.count)}명 · 외부 리쿠르터 ${fmt(cohort.externalVerified)}명 · 귀속 확인 중 ${fmt(cohort.unattributed)}명`,.7,6.51,11.9,.25,12,{color:C.muted});return;}
+  if(rank){const rows=presentationRows(d,v.items||r.rows);if(!rows.length)return empty(slide,'리쿠르팅 실적 미입력');table(slide,['랭킹 · 팀원','부킹','쇼업',cohort&&(d.month==='2026-10'||M.compactFinancialTables(d))?Number(d.month.slice(5))+'월 첫필드':cohort?'확인된 스타터':'스타터'],rows.map((row,i)=>[`${(v.part||0)*9+i+1}  ${row.name}`,fmt(row.booking??row.booked),fmt(row.showup),fmt(row.starter??row.starters)]),.7,1.65,[4.7,2.4,2.4,2.43],{rowH:cohort&&(d.month==='2026-10'||M.compactFinancialTables(d))?.37:.45,footer:[cohort?'팀 합계 · 스타터 부분 확정':'팀 합계',fmt(r.booking),fmt(r.showup),fmt(cohort?r.knownStarter:r.starter)]});if(cohort&&(d.month==='2026-10'||M.compactFinancialTables(d))){const top=M.recruitingShowupRanks(r.rows);box(slide,'쇼업률 TOP 5',.7,5.4,2,.23,13,{bold:true});table(slide,['순위','팀원','쇼업 / 부킹','쇼업률'],top.map(row=>[row.rank+'위',row.name,`${fmt(row.showup)} / ${fmt(row.booking??row.booked)}`,pct(row.showup/(row.booking??row.booked)*100)]),.7,5.72,[1.3,4.7,3.0,2.93],{fontSize:12,rowH:.17});}if(cohort)box(slide,`${Number(cohort.month.slice(5))}월 첫필드 ${fmt(cohort.count)}명 · 외부 리쿠르터 ${fmt(cohort.externalVerified)}명 · 귀속 확인 중 ${fmt(cohort.unattributed)}명`,.7,6.51,11.9,.25,12,{color:C.muted});return;}
   [['BOOKING','부킹',r.booking],['SHOW UP','쇼업',r.showup],cohort?[`${Number(cohort.month.slice(5))}월 첫필드`,'첫필드 인원',cohort.count]:['STARTER','스타터',r.starter]].forEach(([en,ko,value],i)=>{const x=.7+i*4.03;rect(slide,x,1.75,3.76,2.55,i===0?C.ink:i===1?C.blue:C.pale);const color=i<2?C.paper:C.ink;
     box(slide,en,x+.25,2.02,3.26,.25,13,{color,bold:true});box(slide,fmt(value),x+.25,2.65,3.26,.8,56,{color,bold:true});box(slide,ko,x+.25,3.72,3.26,.25,16,{color});});
   box(slide,'부킹 → 쇼업',.85,4.92,5.3,.3,18,{color:C.muted});box(slide,pct(M.ratio(r.showup,r.booking)),.85,5.42,5.3,.55,35,{bold:true,color:C.blue});
   box(slide,'쇼업 → 스타터',6.7,4.92,5.3,.3,18,{color:C.muted});box(slide,cohort?'—':pct(M.ratio(r.starter,r.showup)),6.7,5.42,5.3,.55,35,{bold:true,color:C.blue});if(cohort)box(slide,`${Number(cohort.month.slice(5))}월 첫필드에는 이전 달 면접자도 포함됩니다.`,6.7,6.1,5.3,.45,11,{color:C.muted});
 }
 function qc(slide,d,v) {
-  const events=d.events||[],ins=n(d.qc?.inCount)??events.filter(e=>e.type==='In').length,outs=n(d.qc?.outCount)??events.filter(e=>!['In','Retain'].includes(e.type)).length,start=n(d.qc?.startCount);
+  const events=M.reportEvents(d),ins=events.filter(e=>e.type==='In').length,outs=events.filter(e=>!['In','Retain'].includes(e.type)).length,start=n(d.qc?.startCount);
   if(d.month==='2026-10'&&d.sourceNotes?.salesSnapshot?.confirmed===true||M.compactFinancialTables(d)){
     const incoming=events.filter(e=>e.type==='In'),outgoing=events.filter(e=>!['In','Retain'].includes(e.type));
     for(const [i,label,count,color]of [[0,Number(d.month.slice(5))+'월 IN',ins,C.green],[1,Number(d.month.slice(5))+'월 OUT',outs,C.red]]){const x=.7+i*6.1;rect(slide,x,1.48,5.83,1.03,C.soft);box(slide,label,x+.2,1.64,3,.3,18,{color});box(slide,`${fmt(count)}명`,x+3.5,1.62,2,.55,32,{bold:true,align:'right',color});}
@@ -175,7 +187,7 @@ function qc(slide,d,v) {
     box(slide,`월초 ${fmt(start)}명 · 월말 ${start==null?'—':fmt(start+ins-outs)}명`,.7,6.54,11.93,.28,12,{color:C.muted});return;
   }
   kpis(slide,[['월초 인원',fmt(start)],['In',fmt(ins)],['Out',fmt(outs)],['월말 인원',start==null?'—':fmt(start+ins-outs)]]);
-  const rows=v.items||events;if(!rows.length)return box(slide,'이달의 In · Out 기록이 없습니다.',.7,3.8,11.9,.8,22,{align:'center',color:C.muted});
+  const rows=(v.items||events).filter(event=>M.reportEvents({...d,events:[event]}).length);if(!rows.length)return box(slide,'이달의 In · Out 기록이 없습니다.',.7,3.8,11.9,.8,22,{align:'center',color:C.muted});
   const md=v=>{const m=String(v||'').match(/^(?:\d{4}-)?(\d{2})-(\d{2})$/);return m?Number(m[1])+'/'+Number(m[2]):(v||'미입력');};
   if(d.month==='2026-10'&&d.sourceNotes?.salesSnapshot?.confirmed===true){table(slide,['팀원','구분','사유 · 후속 액션','상위리더'],rows.map(e=>[e.name,e.type,[e.reason||'사유 미입력',e.action].filter(Boolean).join('\n'),e.owner||'미지정']),.7,2.87,[1.4,1.2,7.72,1.61],{fontSize:10.5,rowH:rows.length>8?.36:.51});return;}
   table(slide,['팀원','일자','구분','사유 · 후속 액션','상위리더'],rows.map(e=>[e.name,e.displayDate||md(e.date),e.type,[e.reason||'사유 미입력',e.action].filter(Boolean).join('\n'),e.owner||'미지정']),.7,2.87,[1.2,1.0,1.1,7.22,1.41],{fontSize:10.5,rowH:rows.length>8?.36:.51});
@@ -200,9 +212,9 @@ function stories(slide,d,v) {
   });
 }
 function callback(slide,d,v) {
-  const all=d.members.map(m=>({...m,days:M.callbackDays(d,m),submitted:n(d.callbacks?.[m.id])})),days=all.some(m=>m.days!=null)?total(all.map(m=>m.days)):null,submitted=all.some(m=>m.submitted!=null)?total(all.map(m=>m.submitted)):null,missing=all.filter(m=>m.days==null||m.days>0&&m.submitted==null).length;
+  const all=performanceRows(d).map(m=>({...m,days:M.callbackDays(d,m),submitted:n(d.callbacks?.[m.id])})),days=all.some(m=>m.days!=null)?total(all.map(m=>m.days)):null,submitted=all.some(m=>m.submitted!=null)?total(all.map(m=>m.submitted)):null,missing=all.filter(m=>m.days==null||m.days>0&&m.submitted==null).length;
   kpis(slide,[['팀 전체 제출률',missing?'입력 중':pct(M.ratio(submitted,days))],['콜백싯 제출',`${fmt(submitted)}회`],[d.month==='2026-10'?'제출대상일수':'콜백싯 대상일',`${fmt(days)}일`],['미입력',`${missing}명`]]);
-  const groups=v.items||[];if(!groups.length)return box(slide,'콜백 기록이 없습니다.',.7,4,11.9,.6,22,{align:'center'});
+  const groups=(v.items||[]).map(group=>({...group,rows:performanceRows(d,group.rows||[]),all:performanceRows(d,group.all||group.rows||[])})).filter(group=>group.rows.length);if(!groups.length)return box(slide,'콜백 기록이 없습니다.',.7,4,11.9,.6,22,{align:'center'});
   groups.forEach((group,i)=>{const columns=Math.min(3,groups.length),w=(11.93-(columns-1)*.18)/columns,x=.7+i*(w+.18),people=group.all||group.rows||[],sumDays=people.some(m=>m.days!=null)?total(people.map(m=>m.days)):null,sumSub=people.some(m=>m.submitted!=null)?total(people.map(m=>m.submitted)):null,miss=people.filter(m=>m.days==null||m.days>0&&m.submitted==null).length;
     box(slide,group.name+(group.totalParts>1?` · ${group.part+1}/${group.totalParts}`:''),x,2.87,w,.35,22,{bold:true});
     box(slide,`${fmt(sumSub)}회 / ${fmt(sumDays)}일 · ${miss?'입력 중':pct(M.ratio(sumSub,sumDays))}`,x,3.35,w,.26,13,{color:C.muted});
@@ -217,13 +229,13 @@ function learning(slide,d,v) {
     box(slide,[row.owner,row.due,row.status].filter(Boolean).join(' · ')||'담당자 · 일정 미입력',x+.2,6.23,w-.4,.25,10,{color:C.muted});});
 }
 function ic(slide,d,v) {
-  const m=v.items?.[0];if(!m)return empty(slide,'IC 성장 플랜이 없습니다.');const p=d.icPlans?.[m.id]||{},days=(p.firstDays?.length?p.firstDays.map(sales=>({date:'',sales})):m.firstFive||[]).slice(0,5),known=days.filter(row=>n(row.sales)!=null),sales=known.length?total(known.map(row=>row.sales)):null;
+  const m=presentationRows(d,v.items)[0];if(!m)return empty(slide,'IC 성장 플랜이 없습니다.');const p=d.icPlans?.[m.id]||{},days=(p.firstDays?.length?p.firstDays.map(sales=>({date:'',sales})):m.firstFive||[]).slice(0,5),known=days.filter(row=>n(row.sales)!=null),sales=known.length?total(known.map(row=>row.sales)):null;
   rect(slide,.7,1.53,4.0,5.17,C.ink);box(slide,m.name,.95,1.88,3.5,.55,31,{bold:true,color:C.paper});box(slide,[m.team||'팀 미지정',m.role||'IC'].join(' · '),.95,2.55,3.5,.3,16,{color:'C4D1E6'});
   if(m.asOf)box(slide,'현재 IC · '+String(m.asOf).replaceAll('-','.'),.95,1.61,3.5,.18,9.5,{color:'C4D1E6'});
   box(slide,'실제 첫 5일 기록',.95,3.16,3.5,.26,13,{color:C.paper,bold:true});
   for(let i=0;i<5;i++){const x=.95+i*.69;box(slide,`D${i+1}\n${days[i]?.date?.slice(5)||'—'}`,x,3.58,.64,.5,10,{align:'center',color:'C4D1E6'});box(slide,fmt(days[i]?.sales),x,4.18,.64,.38,22,{bold:true,align:'center',color:C.paper});}
   box(slide,`첫 5일 확인 성과   ${fmt(sales)}건\n확인 일수 AVG   ${avg(known.length?sales/known.length:null)}\n확인 ${known.length} / 5일`,.95,5.08,3.5,1.0,16,{color:C.paper});
-  const monthly=d.members.find(row=>row.id===m.id);box(slide,monthly?`월간 세일즈 ${fmt(M.financialMemberMetric(d,monthly).sales)}건 · 필드 ${fmt(monthly.days)}일`:'',.95,6.3,3.5,.2,9,{color:'C4D1E6'});
+  const monthly=performanceRows(d).find(row=>row.id===m.id);box(slide,monthly?`월간 세일즈 ${fmt(M.financialMemberMetric(d,monthly).sales)}건 · 필드 ${fmt(monthly.days)}일`:'',.95,6.3,3.5,.2,9,{color:'C4D1E6'});
   box(slide,'다섯 가지 역량',5.07,1.65,7.1,.4,23,{bold:true});
   ABILITIES.forEach(([key,label],i)=>{const y=2.28+i*.52;box(slide,label,5.07,y,2.25,.27,14,{bold:true});bar(slide,n(p[key]),5,7.56,y+.07,3.2,.14);box(slide,n(p[key])==null?'평가 대기':p.scoreScale===100?`${fmt(p[key]*20)}/100`:p.scoreScale===10?`${fmt(p[key]*2)}/10`:p.scorePercent?`${fmt(p[key]*20)}%`:`${fmt(p[key])}/5`,11.0,y,1.36,.27,13,{align:'right',color:n(p[key])==null?C.muted:C.blue});});
   box(slide,'피치 능력: Tone of Voice · Body Language',5.07,4.96,7.1,.23,10,{color:C.muted});
@@ -231,8 +243,8 @@ function ic(slide,d,v) {
   for(let i=1;i<=3;i++){const x=5.07+(i-1)*2.49;box(slide,`DAY ${i}`,x,6.0,2.26,.2,10,{color:C.blue,bold:true});const value=p[`day${i}`];box(slide,value?.length>70?'상세 계획은 이어지는 페이지에서 확인합니다.':value||'계획 미입력',x,6.3,2.26,.36,12,{valign:'top'});}
 }
 function tree(slide,d,v,pptx,index) {
-  const nodes=v.items||(Array.isArray(d.currentTree)?d.currentTree:d.tree)||[];if(!nodes.length)return empty(slide,'저장된 팀 관계가 없습니다.');
-  if(v.treeRows){const rows=v.items||nodes;return table(slide,['팀원','역할','직접 리더','이끄는 팀','구분'],rows.map(node=>[node.name,node.role,nodes.find(p=>p.id===node.parent)?.name||'최상위',node.team||'—',node.planned?'추가 예정':'기존 팀원']),.7,1.64,[2.5,1.1,2.5,4.4,1.43],{fontSize:14,rowH:.52});}
+  const nodes=presentationRows(d,v.items||(Array.isArray(d.currentTree)?d.currentTree:d.tree)||[]);if(!nodes.length)return empty(slide,'저장된 팀 관계가 없습니다.');
+  if(v.treeRows){const rows=nodes;return table(slide,['팀원','역할','직접 리더','이끄는 팀','구분'],rows.map(node=>[node.name,node.role,nodes.find(p=>p.id===node.parent)?.name||'최상위',node.team||'—',node.planned?'추가 예정':'기존 팀원']),.7,1.64,[2.5,1.1,2.5,4.4,1.43],{fontSize:14,rowH:.52});}
   const map=new Map(nodes.map(node=>[node.id,node])),children=id=>nodes.filter(node=>node.parent===id),roots=nodes.filter(node=>!map.has(node.parent));
   const weights=new Map(),depths=new Map();let maxDepth=0;
   function weigh(node,depth,seen=new Set()){if(seen.has(node.id))throw new Error('순환하는 팀 트리는 PPTX로 내보낼 수 없습니다.');const next=new Set([...seen,node.id]);depths.set(node.id,depth);maxDepth=Math.max(maxDepth,depth);const kids=children(node.id);const value=kids.length?kids.reduce((sum,child)=>sum+weigh(child,depth+1,next),0):1;weights.set(node.id,value);return value;}
@@ -250,7 +262,7 @@ function tree(slide,d,v,pptx,index) {
     slide.addText([{text:node.name+(!node.planned&&depth<=1?'  '+role:''),options:{bold:true,breakLine:true,fontSize:14}},...(!node.planned&&depth<=1?[]:[{text:role,options:{fontSize:10,breakLine:depth<=1&&!!node.team}}]),...(depth<=1&&node.team?[{text:node.team,options:{fontSize:10}}]:[])],
       {...p,shape:'roundRect',fontFace:FONT,color:node.planned?tc:C.paper,align:'center',valign:'mid',margin:.055,fit:'shrink',fill:{color:node.planned?C.paper:tc},line:{color:tc,width:node.planned?2:0,dashType:node.planned?'dash':'solid'},objectName:nodeNames.get(node.id)});});
   if(v.id==='promotion'&&d.month==='2026-10'){
-    const included=nodes.filter(node=>!node.removed&&!node.deleted&&!['deleted','removed'].includes(String(node.status||'').toLowerCase())),plans=new Map((d.promotions||[]).map(row=>[row.memberId,row.targetRole])),counts={};
+    const included=nodes.filter(node=>!node.removed&&!node.deleted&&!['deleted','removed'].includes(String(node.status||'').toLowerCase())),plans=new Map((d.promotions||[]).filter(row=>!M.isPresentationExcluded(d,promotionPerson(d,row))).map(row=>[row.memberId,row.targetRole])),counts={};
     included.forEach(node=>{const role=String(node.targetRole||plans.get(node.id)||node.role||'미지정').trim().toUpperCase();counts[role]=(counts[role]||0)+1;});
     const roles=['OP','AOP','TL','LR','IC'],extra=Object.keys(counts).filter(role=>!roles.includes(role));
     box(slide,[...roles,...extra].map(role=>`${role} ${counts[role]||0}명`).join(' · ')+`  |  Team H/C ${included.length}명`,.7,6.65,11.9,.23,12,{bold:true,color:C.ink});
@@ -259,8 +271,8 @@ function tree(slide,d,v,pptx,index) {
 }
 function promotion(slide,d,v,pptx,index) {
   if(v.kind==='tree')return tree(slide,d,v,pptx,index);
-  const rows=v.items||d.promotions||[];if(!rows.length)return empty(slide,'등록된 프로모션 골이 없습니다.');
-  rows.forEach((row,i)=>{const x=.7+i*6.06,w=5.87,person=[...d.members,...d.roster,...d.tree].find(m=>m.id===row.memberId);rect(slide,x,1.58,w,5.1,C.soft);
+  const rows=(v.items||d.promotions||[]).filter(row=>!M.isPresentationExcluded(d,promotionPerson(d,row)));if(!rows.length)return empty(slide,'등록된 프로모션 골이 없습니다.');
+  rows.forEach((row,i)=>{const x=.7+i*6.06,w=5.87,person=promotionPerson(d,row); rect(slide,x,1.58,w,5.1,C.soft);
     box(slide,person?.name||row.name||'팀원 확인 필요',x+.23,1.88,w-.46,.4,27,{bold:true});box(slide,`${person?.role||'현재 역할 미확인'} → ${row.targetRole||'목표 역할 미입력'}`,x+.23,2.48,w-.46,.3,17,{color:C.blue,bold:true});
     box(slide,row.action||'준비 액션 미입력',x+.23,3.05,w-.46,1.25,17,{valign:'top'});
     box(slide,(row.checks||[]).map(check=>`${check.done?'☑':'☐'} ${check.text}`).join('\n'),x+.23,4.56,w-.46,1.45,14,{valign:'top'});
@@ -287,10 +299,10 @@ function goalPage(slide,d,v){const g=d.goals||{},lines=v=>String(v||'').split(/\
   cols.forEach(([title,body],i)=>{const x=.7+i*4.03;box(slide,title,x,3.1,3.8,.3,15,{bold:true,color:C.blue});line(slide,x,3.48,3.8,0);box(slide,body,x,3.6,3.8,2.6,13,{valign:'top',bold:i===0});});
   if(g.reward){rect(slide,.7,6.35,11.93,.32,C.soft);box(slide,`REWARD   ${layoutText(d,v,'2-0-2-1',g.reward)}`,.85,6.39,11.6,.24,11,{bold:true});}}
 function overview(slide,d) {
-  const t=M.financialTotals(d),r=M.recruitingSummary(d.recruiting,d.month),rows=d.members.map(m=>({...m,days:M.callbackDays(d,m),submitted:n(d.callbacks?.[m.id])})),cbDays=total(rows.map(m=>m.days)),cbSub=total(rows.map(m=>m.submitted)),missing=rows.filter(m=>m.days==null||m.days>0&&m.submitted==null).length,g=d.goals||{};
+  const t=M.financialTotals(d),r=M.reportRecruiting(d),rows=performanceRows(d).map(m=>({...m,days:M.callbackDays(d,m),submitted:n(d.callbacks?.[m.id])})),cbDays=total(rows.map(m=>m.days)),cbSub=total(rows.map(m=>m.submitted)),missing=rows.filter(m=>m.days==null||m.days>0&&m.submitted==null).length,g=d.goals||{};
   rect(slide,.7,1.52,11.93,1.3,C.blue);box(slide,`${Number(d.month.slice(5))}월 팀 성과 요약`,.97,1.85,8.6,.54,29,{bold:true,color:C.paper});box(slide,fmt(t.sales),10.3,1.81,2.0,.64,44,{bold:true,color:C.paper,align:'right'});
   if(d.headline||d.wins?.[0]?.title)box(slide,d.headline||d.wins[0].title,.97,2.47,8.8,.22,12,{color:C.paper});
-  const values=[['AVG',avg(t.avg),`필드 ${fmt(t.days)}일`],[t.incomeComplete?'TEAM INCOME':'확인된 인컴',money(t.incomeComplete?t.income:(d.members.some(m=>(m.incomeWeeks||[]).some(value=>n(value)!=null))?t.knownIncome:null)),'입력 급여 주차 합계'],['REJECTION',pct(t.rate)+(t.partialReject?' *':''),t.partialReject?'* 입력 확인분 기준':'리섭 차감 후 기준'],[r.firstFieldCohort?'첫필드 인원':'RECRUITING',`${fmt(r.firstFieldCohort?r.firstFieldCohort.count:r.starter)}명`,`부킹 ${fmt(r.booking)} · 쇼업 ${fmt(r.showup)}`],['CALLBACK',missing?'입력 중':pct(M.ratio(cbSub,cbDays)),`${missing?'—':fmt(cbSub)}회 / ${cbDays}일 · 미입력 ${missing}명`],['LEARNING',`${(d.learning||[]).length}개`,'회고와 다음 달 계획']];
+  const values=[['AVG',avg(t.avg),`필드 ${fmt(t.days)}일`],[t.incomeComplete?'TEAM INCOME':'확인된 인컴',money(t.incomeComplete?t.income:(performanceRows(d).some(m=>(m.incomeWeeks||[]).some(value=>n(value)!=null))?t.knownIncome:null)),'입력 급여 주차 합계'],['REJECTION',pct(t.rate)+(t.partialReject?' *':''),t.partialReject?'* 입력 확인분 기준':'리섭 차감 후 기준'],[r.firstFieldCohort?'첫필드 인원':'RECRUITING',`${fmt(r.firstFieldCohort?r.firstFieldCohort.count:r.starter)}명`,`부킹 ${fmt(r.booking)} · 쇼업 ${fmt(r.showup)}`],['CALLBACK',missing?'입력 중':pct(M.ratio(cbSub,cbDays)),`${missing?'—':fmt(cbSub)}회 / ${cbDays}일 · 미입력 ${missing}명`],['LEARNING',`${(d.learning||[]).length}개`,'회고와 다음 달 계획']];
   values.forEach(([label,value,note],i)=>{const x=.7+(i%3)*4.03,y=3.07+Math.floor(i/3)*1.15;box(slide,label,x,y,3.78,.24,11,{color:C.muted,bold:true});box(slide,value,x,y+.36,3.78,.43,26,{bold:true});box(slide,note,x,y+.87,3.78,.19,10,{color:C.muted});});
   rect(slide,.7,5.68,11.93,.94,C.soft);box(slide,'NEXT GOAL',.93,5.95,1.6,.28,13,{color:C.blue,bold:true});
   if(t.partialReject)box(slide,'* '+(M.rejectionCoverageNote(d)),.7,6.73,11.93,.18,9.5,{color:C.muted});
@@ -302,15 +314,20 @@ export function buildPptx({draft,views,month,logoData},PptxGenJS) {
   const errors=M.validate(draft);if(errors.length)throw new Error(errors.join('\n'));
   if(month&&month!==draft.month)throw new Error('선택 월과 리캡 월이 다릅니다.');
   if(!Array.isArray(views)||!views.length)throw new Error('내보낼 리캡 페이지가 없습니다.');
-  const d=M.clone(draft),pages=M.clone(views),pptx=new PptxGenJS();
+  const d=M.clone(draft),pages=M.clone(views).filter(v=>{
+    if(v.id!=='ic')return true;
+    if(Array.isArray(v.items)&&v.items.length)return presentationRows(d,v.items).length>0;
+    const id=String(v.key||'').match(/^ic(?:-note)?:([^:]+)/)?.[1];
+    return !id||!M.isPresentationExcluded(d,{id});
+  }),pptx=new PptxGenJS(),members=performanceRows(d);
   if(M.rejectionTrend(d)&&!pages.some(v=>v.id==='rejectionTrend')){
     const at=pages.reduce((last,v,i)=>v.id==='sales'&&v.kind!=='note'?i:last,-1);
     if(at>=0)pages.splice(at+1,0,{id:'rejectionTrend',c:0,title:'3개월 리젝 추이',key:'rejectionTrend:0'});
   }
-  if((d.month==='2026-10'||M.compactFinancialTables(d))&&d.members.length<=10){
+  if((d.month==='2026-10'||M.compactFinancialTables(d))&&members.length<=10){
     for(const id of ['sales','weekly','income']){
       const first=pages.findIndex(v=>v.id===id);if(first<0)continue;
-      const items=[...d.members];
+      const items=[...members];
       if(id!=='weekly')items.sort((a,b)=>(M.financialMemberMetric(d,b)[id==='income'?'income':'sales']??-1)-(M.financialMemberMetric(d,a)[id==='income'?'income':'sales']??-1));
       pages[first]={...pages[first],items,part:0,parts:1};
       for(let i=pages.length-1;i>first;i--)if(pages[i].id===id)pages.splice(i,1);

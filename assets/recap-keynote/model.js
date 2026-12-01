@@ -245,8 +245,8 @@ export function recruitingShowupRanks(rows) {
   return sorted.slice(0,5).map((row,i)=>({...row,rank:sorted.findIndex(other=>other.showup*(row.booking??row.booked)===row.showup*(other.booking??other.booked))+1}));
 }
 export function callbackGroups(draft = {}) {
-  const members = arr(draft.members), ids = new Set(members.map(m => m.id));
-  const people = draft.month==='2026-10'&&draft.sourceNotes?.salesSnapshot?.confirmed===true?members:[...members,...arr(draft.roster).filter(m => !ids.has(m.id)).map(m => ({...m,days:0}))];
+  const members = performanceMembers(draft), ids = new Set(members.map(m => m.id));
+  const people = members;
   const rows = people.map(m => {
     const submitted = num(draft.callbacks?.[m.id]), days = callbackDays(draft,m);
     return {id:m.id, name:m.name, team:m.team || '미지정', days, submitted,
@@ -255,8 +255,45 @@ export function callbackGroups(draft = {}) {
   const names = [...new Set(rows.map(r => r.team))];
   return {...callbackAggregate(rows), teams:names.map(name => ({name,...callbackAggregate(rows.filter(r => r.team === name))}))};
 }
+// Presentation scope never deletes the underlying workbook or recruiting/In-Out evidence.
+export function isPresentationExcluded(draft = {}, person = {}) {
+  const uid=String(person.memberId||person.uid||person.id||''),name=nk(person.name||'');
+  const scope=draft.sourceNotes?.presentation||{},knownPeople=[...arr(draft.lifecycle),...arr(draft.roster),...arr(draft.currentRoster),...arr(draft.members)];
+  const knownIdentity=uid&&knownPeople.some(row=>String(row.memberId||row.uid||row.id||'')===uid);
+  if(arr(scope.excludedMemberUids).some(value=>String(value)===uid)||(!knownIdentity||uid.startsWith('name_'))&&name&&arr(scope.excludedNames).some(value=>nk(value)===name))return true;
+  const asOf=[dateOnly(scope.asOf),dateString(new Date((num(draft.sourceAt)||Date.now())+9*60*60*1000)),dateString(new Date(Date.now()+9*60*60*1000))].filter(Boolean).sort().at(-1);
+  const people=[person,...knownPeople];
+  return people.some(row=>{
+    const identity=String(row.memberId||row.uid||row.id||'');
+    if(!(uid&&identity===uid||(!knownIdentity||uid.startsWith('name_')||!identity||identity.startsWith('name_'))&&name&&nk(row.name)===name))return false;
+    return row.removed===true||['retired','removed','inactive','left','quit'].includes(String(row.status||'').toLowerCase())||!!(dateOnly(row.left||row.leftAt)&&dateOnly(row.left||row.leftAt)<=asOf);
+  });
+}
+export function performanceMembers(draft = {}) {
+  return arr(draft.members).filter(member=>!isPresentationExcluded(draft,member)&&(num(member.days)>0||sum(arr(member.scores))>0||arr(member.incomeWeeks).some(value=>num(value)!=null)||arr(member.rejectWeeks).some(row=>rejectTotals(row).raw!=null||rejectTotals(row).resub!=null)));
+}
+
+export function reportEvents(draft = {}) {
+  return arr(draft.events).filter(event=>{const date=dateOnly(event.date);if(date)return date.slice(0,7)===draft.month;const start=dateOnly(event.dateRange?.start),end=dateOnly(event.dateRange?.end);return !!(start&&end&&start.slice(0,7)===draft.month&&end.slice(0,7)===draft.month);});
+}
+export function reportRecruiting(draft = {}) {
+  const summary=recruitingSummary(draft.recruiting,draft.month),rows=summary.rows.filter(person=>!isPresentationExcluded(draft,person));
+  const cohort=summary.firstFieldCohort?clone(summary.firstFieldCohort):null;
+  if(cohort){
+    const original=arr(cohort.firstFieldVerifiedMembers);
+    for(const [key,value] of Object.entries(cohort))if(Array.isArray(value))cohort[key]=value.filter(person=>!isPresentationExcluded(draft,typeof person==='string'?{name:person}:person));
+    if(original.length&&arr(cohort.firstFieldVerifiedMembers).length!==original.length){
+      cohort.count=arr(cohort.firstFieldVerifiedMembers).length;cohort.registeredJoinCount=cohort.count;
+      cohort.dailyRecordsVerifiedCount=arr(cohort.dailyRecordsVerifiedMembers).length;
+      cohort.presenceVerified=null;cohort.externalVerified=null;cohort.unattributed=cohort.count;
+      for(const row of rows){row.starter=null;row.starters=null;}
+    }
+  }
+  return {...summary,rows,firstFieldCohort:cohort,knownStarter:sum(rows,row=>row.starter),individualScope:'재직 팀원'};
+}
+
 export function totals(draft = {}) {
-  const members = arr(draft.members), metrics = members.map(memberMetric);
+  const members = performanceMembers(draft), metrics = members.map(memberMetric);
   const all = key => totalKnown(metrics.map(m => m[key]));
   const sales = all('sales'), days = all('days'), rawReject = all('rawReject'), resub = all('resub');
   const reject = rawReject == null || resub == null ? null : Math.max(0, rawReject - resub);
@@ -269,7 +306,7 @@ export function totals(draft = {}) {
     weekly:arr(draft.weeks).map((_,i) => totalKnown(members.map(m => m.scores?.[i]))),
     weeks:arr(draft.weeks).map((_,i) => totalKnown(members.map(m => m.scores?.[i]))),
     alerts:members.filter((_,i) => metrics[i].alert),
-    recruiting:recruitingSummary(draft.recruiting), callback:callbackGroups(draft)};
+    recruiting:reportRecruiting(draft), callback:callbackGroups(draft)};
 }
 
 // Optional history is supplied by the private monthly snapshot. Current values
@@ -294,8 +331,8 @@ export function compactFinancialTables(draft) {
 export function financialScopeNote(draft) {
   const scope = draft?.sourceNotes?.financialScope;
   if (!scope || num(scope.sourceAllSales) == null || num(scope.sourceAllDays) == null) return '';
-  const current=draft.liveSource?totals(draft):null;
-  const excluded = (current?arr(draft.members).filter(member=>(num(member.days)>0||sum(arr(member.scores))>0)&&!arr(member.incomeWeeks).some(value=>num(value)!=null)&&!arr(member.rejectWeeks).some(row=>rejectTotals(row).raw!=null)).map(member=>({name:member.name,sales:sum(arr(member.scores)),days:member.days})):arr(scope.additionalFieldRecords || scope.excludedFieldRecords)).filter(row => row?.name && num(row.sales) != null && num(row.days) != null);
+  const current=Array.isArray(draft.members)?totals(draft):null;
+  const excluded = (current?performanceMembers(draft).filter(member=>(num(member.days)>0||sum(arr(member.scores))>0)&&!arr(member.incomeWeeks).some(value=>num(value)!=null)&&!arr(member.rejectWeeks).some(row=>rejectTotals(row).raw!=null)).map(member=>({name:member.name,sales:sum(arr(member.scores)),days:member.days})):arr(scope.additionalFieldRecords || scope.excludedFieldRecords)).filter(row => row?.name && num(row.sales) != null && num(row.days) != null&&!isPresentationExcluded(draft,row));
   return `전체 필드 ${fmt(current?current.sales:scope.sourceAllSales)}건 / ${fmt(current?current.days:scope.sourceAllDays)}일` +
     (excluded.length ? ' · 정산 미확인 필드: ' + excluded.map(row => `${row.name} ${fmt(row.sales)}건/${fmt(row.days)}일`).join(' · ') : '');
 }
@@ -303,12 +340,12 @@ export function financialScopeNote(draft) {
 export function financialTotals(draft = {}) {
   const strict = totals(draft);
   if (draft.sourceNotes?.financialScope?.showKnown !== true) return strict;
-  const metrics = arr(draft.members).map(member => financialMemberMetric(draft,member));
+  const members=performanceMembers(draft),metrics = members.map(member => financialMemberMetric(draft,member));
   const known = key => metrics.some(row => num(row[key]) != null) ? sum(metrics,row => row[key]) : null;
   const rawReject = known('rawReject'),resub = known('resub'),rejectSales=known('rejectSales');
   const reject = rawReject == null || resub == null ? null : Math.max(0,rawReject-resub);
   const knownIds=new Set(draft.liveSource?[]:arr(draft.sourceNotes?.financialScope?.knownMemberUids));
-  const coverageMetrics=metrics.filter((row,i)=>knownIds.size?knownIds.has(arr(draft.members)[i].uid||arr(draft.members)[i].id):row.rejectCoverage.entered>0);
+  const coverageMetrics=metrics.filter((row,i)=>knownIds.size?knownIds.has(members[i].uid||members[i].id):row.rejectCoverage.entered>0);
   return {...strict,income:known('income'),rawReject,raw:rawReject,resub,reject,rejectSales,rejectRate:ratio(reject,rejectSales),rate:ratio(reject,rejectSales),
     partialReject:!strict.rejectComplete,rejectCoverage:{entered:sum(coverageMetrics,row => row.rejectCoverage.entered),expected:sum(coverageMetrics,row => row.rejectCoverage.expected)}};
 }
@@ -322,7 +359,9 @@ export function rejectionTrend(draft = {}) {
     if (!entry || entry.month !== prior[i]) return null;
     const values = ['sales','rawReject','resub'].map(key => num(entry[key]));
     if (values.some(value => value == null || !Number.isInteger(value) || value < 0)) return null;
-    const [sales,rawReject,resub] = values, netReject = Math.max(0,rawReject-resub);
+    let [sales,rawReject,resub] = values;
+    if(Array.isArray(entry.members)&&entry.members.some(member=>isPresentationExcluded(draft,member))){const known=entry.members.filter(member=>!isPresentationExcluded(draft,member)&&['sales','rawReject','resub'].every(key=>num(member[key])!=null));sales=sum(known,row=>row.sales);rawReject=sum(known,row=>row.rawReject);resub=sum(known,row=>row.resub);}
+    const netReject = Math.max(0,rawReject-resub);
     rows.push({month:entry.month,sales,rawReject,resub,netReject,rate:ratio(netReject,sales)});
   }
   const personal = history.some(entry => entry.members != null);
@@ -341,7 +380,7 @@ export function rejectionTrend(draft = {}) {
   const union = new Map();
   if (personal) for (const entry of history) for (const member of entry.members) union.set(member.id,{id:member.id,name:member.name});
   for (const member of arr(draft.members)) if(!personal || union.has(member.id) || financialMemberMetric(draft,member).reject != null) union.set(member.id,member);
-  const people = personal ? [...union.values()].sort((a,b) => String(a.id).localeCompare(String(b.id))).map((member,i) => {
+  const people = personal ? [...union.values()].filter(member=>!isPresentationExcluded(draft,member)).sort((a,b) => String(a.id).localeCompare(String(b.id))).map((member,i) => {
     const months = history.map(entry => {
       const saved = entry.members.find(row => row.id === member.id);
       if (!saved || num(saved.sales) == null) return {month:entry.month,sales:null,netReject:null,rate:null};
@@ -417,7 +456,7 @@ export function buildLive(state = {}, month, saved = null) {
     if (m.join >= `${month}-01` && m.join <= monthEnd) events.push({id:`in_${m.id}_${m.join}`,memberId:m.id,name:m.name,date:m.join,type:'In',reason:'',action:'',owner:'',status:''});
     if (m.left >= `${month}-01` && m.left <= monthEnd) events.push({id:`out_${m.id}_${m.left}`,memberId:m.id,name:m.name,date:m.left,type:'Out · 확인 필요',reason:'',action:'',owner:'',status:''});
   }
-  return {weeks,members,roster,events,recruiting:recruitingFrom(state,month,roster)};
+  return {weeks,members,roster,lifecycle:sourceRoster,events,recruiting:recruitingFrom(state,month,roster)};
 }
 
 // The workbook Team Tree uses allMembers(), not its active user/field roster.
@@ -507,7 +546,7 @@ export function currentReportMonth(at = new Date()) {
 
 export function sourceSignature(draft,sourceOwned = {}) {
   const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value==='object' ? Object.fromEntries(Object.keys(value).sort().map(key=>[key,stable(value[key])])) : value;
-  const value = stable({sourceOwned,month:draft.month,weeks:draft.weeks,members:draft.members,roster:draft.roster,icEvidence:Object.fromEntries(Object.entries(draft.icEvidence||{}).map(([key,row])=>{const copy={...row};delete copy.sourceAt;return[key,copy];}))});
+  const value = stable({sourceOwned,month:draft.month,weeks:draft.weeks,members:draft.members,roster:draft.roster,lifecycle:draft.lifecycle,icEvidence:Object.fromEntries(Object.entries(draft.icEvidence||{}).map(([key,row])=>{const copy={...row};delete copy.sourceAt;return[key,copy];}))});
   let hash=2166136261;for(const c of JSON.stringify(value)){hash^=c.charCodeAt(0);hash=Math.imul(hash,16777619);}
   return 'workbook-v2:'+ (hash>>>0).toString(16);
 }
@@ -523,9 +562,10 @@ export function hydrateLiveDraft(state,month,saved = null) {
   }
   const result=makeDraft({},month,prior),old=new Map(arr(result.members).map(row=>[row.id,row]));
   result.members=fresh.members.map(member=>{const previous=old.get(member.id);return previous?.teamManual?{...member,team:previous.team,teamManual:true}:member;});
+  result.lifecycle=fresh.lifecycle;
   result.roster=fresh.roster.map(person=>{const previous=old.get(person.id);return previous?.teamManual?{...person,team:previous.team,teamManual:true}:person;});
   result.weeks=fresh.weeks;result.sourceAt=fresh.sourceAt;result.icEvidence=icEvidenceFrom(state,result.currentTree||result.tree);
-  result.sourceNotes={...(result.sourceNotes||{}),financialScope:{...(result.sourceNotes?.financialScope||{}),showKnown:true,label:result.members.length+'명 워크북 원본'}};
+  result.sourceNotes={...(result.sourceNotes||{}),financialScope:{...(result.sourceNotes?.financialScope||{}),showKnown:true,label:performanceMembers(result).length+'명 재직 팀원'}};
   // A past attached snapshot remains provenance; it no longer freezes live monthly metrics.
   const overrides=result.sourceNotes?.manualOverrides;
   if(overrides && typeof overrides==='object')for(const member of result.members){const values=overrides[member.id];if(values&&typeof values==='object')for(const key of ['scores','days','incomeWeeks','rejectWeeks','bond','bep'])if(Object.hasOwn(values,key))member[key]=clone(values[key]);}
