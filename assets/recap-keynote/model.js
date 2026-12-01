@@ -43,13 +43,14 @@ const totalKnown = values => values.length && values.every(v => num(v) != null) 
 const rejectKeys = ['cl', 'sw', 'clResub', 'swResub'];
 const rejectRow = row => {
   if (!row || typeof row !== 'object') return null;
-  // The workbook adds the old untyped resubmission count to the newer CL/SW counts.
-  // Preserve that total without inventing how its legacy portion was distributed.
-  if (num(row.resubmitCount) > 0) {
+  // The canonical total is authoritative, including zero. Typed counts are a
+  // fallback for older records, not additional submissions to add to that total.
+  const single = num(row.resubmitCount);
+  if (single != null && single >= 0) {
     const cl = num(row.cl ?? row.rejectCLCount ?? row.clReject ?? row.reject), sw = num(row.sw ?? row.rejectSWCount ?? row.swReject);
     return {cl,sw,clResub:null,swResub:null,
       ...(cl != null && sw != null ? {rawTotal:cl + sw} : num(row.rawTotal) != null ? {rawTotal:num(row.rawTotal)} : {}),
-      resubTotal:num(row.resubmitCount) + (num(row.resubmitCLCount ?? row.clResub) ?? 0) + (num(row.resubmitSWCount ?? row.swResub) ?? 0)};
+      resubTotal:single};
   }
   return {cl:num(row.cl ?? row.rejectCLCount ?? row.clReject ?? row.reject),
     sw:num(row.sw ?? row.rejectSWCount ?? row.swReject),
@@ -265,6 +266,86 @@ export function totals(draft = {}) {
     weeks:arr(draft.weeks).map((_,i) => totalKnown(members.map(m => m.scores?.[i]))),
     alerts:members.filter((_,i) => metrics[i].alert),
     recruiting:recruitingSummary(draft.recruiting), callback:callbackGroups(draft)};
+}
+
+// Optional history is supplied by the private monthly snapshot. Current values
+// always come from the same member totals used elsewhere in this recap.
+export function financialMemberMetric(draft,member) {
+  const strict = memberMetric(member);
+  if (draft?.sourceNotes?.financialScope?.showKnown !== true) return strict;
+  const entered = arr(member.rejectWeeks).map(rejectTotals).filter(row => row.raw != null && row.resub != null);
+  const rawReject = strict.rawReject ?? (entered.length ? sum(entered,row => row.raw) : null);
+  const resub = strict.resub ?? (entered.length ? sum(entered,row => row.resub) : null);
+  const reject = rawReject == null || resub == null ? null : Math.max(0,rawReject-resub);
+  return {...strict,income:strict.income ?? (strict.knownIncomeWeeks ? strict.knownIncome : null),
+    rawReject,raw:rawReject,resub,reject,rejectRate:ratio(reject,strict.sales),rate:ratio(reject,strict.sales),alert:ratio(reject,strict.sales)>35,
+    partialReject:!strict.rejectComplete,rejectCoverage:{entered:entered.length,expected:arr(member.scores).length}};
+}
+
+export function compactFinancialTables(draft) {
+  return draft?.sourceNotes?.financialScope?.compactTables === true;
+}
+
+export function financialScopeNote(draft) {
+  const scope = draft?.sourceNotes?.financialScope;
+  if (!scope || num(scope.sourceAllSales) == null || num(scope.sourceAllDays) == null) return '';
+  const excluded = arr(scope.excludedFieldRecords).filter(row => row?.name && num(row.sales) != null && num(row.days) != null);
+  return `전체 필드 ${fmt(scope.sourceAllSales)}건 / ${fmt(scope.sourceAllDays)}일` +
+    (excluded.length ? ' · 정산 미입력: ' + excluded.map(row => `${row.name} ${fmt(row.sales)}건/${fmt(row.days)}일`).join(' · ') : '');
+}
+
+export function financialTotals(draft = {}) {
+  const strict = totals(draft);
+  if (draft.sourceNotes?.financialScope?.showKnown !== true) return strict;
+  const metrics = arr(draft.members).map(member => financialMemberMetric(draft,member));
+  const known = key => metrics.some(row => num(row[key]) != null) ? sum(metrics,row => row[key]) : null;
+  const rawReject = known('rawReject'),resub = known('resub');
+  const reject = rawReject == null || resub == null ? null : Math.max(0,rawReject-resub);
+  return {...strict,income:known('income'),rawReject,raw:rawReject,resub,reject,rejectRate:ratio(reject,strict.sales),rate:ratio(reject,strict.sales),
+    partialReject:!strict.rejectComplete,rejectCoverage:{entered:sum(metrics,row => row.rejectCoverage.entered),expected:sum(metrics,row => row.rejectCoverage.expected)}};
+}
+
+export function rejectionTrend(draft = {}) {
+  const history = draft.rejectionTrend?.history;
+  if (!monthValid(draft.month) || !Array.isArray(history) || history.length !== 2) return null;
+  const prior = [monthShift(draft.month,-2),monthShift(draft.month,-1)];
+  const rows = [];
+  for (const [i,entry] of history.entries()) {
+    if (!entry || entry.month !== prior[i]) return null;
+    const values = ['sales','rawReject','resub'].map(key => num(entry[key]));
+    if (values.some(value => value == null || !Number.isInteger(value) || value < 0)) return null;
+    const [sales,rawReject,resub] = values, netReject = Math.max(0,rawReject-resub);
+    rows.push({month:entry.month,sales,rawReject,resub,netReject,rate:ratio(netReject,sales)});
+  }
+  const personal = history.some(entry => entry.members != null);
+  if (personal && history.some(entry => !Array.isArray(entry.members) || entry.members.some((member,i,list) =>
+    !member?.id || !member.name || list.findIndex(row => row.id === member.id) !== i ||
+    ['sales','rawReject','resub'].some(key => num(member[key]) == null || !Number.isInteger(num(member[key])) || num(member[key]) < 0)))) return null;
+  const current = financialTotals(draft);
+  rows.push({month:draft.month,sales:current.sales,rawReject:current.rawReject,resub:current.resub,
+    netReject:current.reject,rate:current.rejectRate,partial:current.partialReject === true});
+  const combined = Object.fromEntries(['sales','rawReject','resub','netReject'].map(key => [key,totalKnown(rows.map(row => row[key]))]));
+  combined.rate = ratio(combined.netReject,combined.sales);
+  combined.partial = rows.some(row => row.partial);
+  const colors = ['245AFF','C93232','237E63','B06A00','7849B8','008DA6','BB4D83','576478','A34E22','687C1B','2A6F97','A336A1'];
+  const union = new Map();
+  if (personal) for (const entry of history) for (const member of entry.members) union.set(member.id,{id:member.id,name:member.name});
+  for (const member of arr(draft.members)) union.set(member.id,member);
+  const people = personal ? [...union.values()].sort((a,b) => String(a.id).localeCompare(String(b.id))).map((member,i) => {
+    const months = history.map(entry => {
+      const saved = entry.members.find(row => row.id === member.id);
+      if (!saved) return {month:entry.month,sales:null,netReject:null,rate:null};
+      const netReject = Math.max(0,num(saved.rawReject)-num(saved.resub));
+      return {month:entry.month,sales:num(saved.sales),netReject,rate:ratio(netReject,num(saved.sales))};
+    });
+    const currentMember = arr(draft.members).find(row => row.id === member.id);
+    const current = currentMember ? financialMemberMetric(draft,currentMember) : null;
+    months.push({month:draft.month,sales:current?.sales ?? null,netReject:current?.reject ?? null,rate:current?.rejectRate ?? null,partial:current?.partialReject === true});
+    const known = months.filter(row => row.sales != null && row.netReject != null);
+    const sales = known.length ? sum(known,row => row.sales) : null,netReject = known.length ? sum(known,row => row.netReject) : null;
+    return {id:member.id,name:member.name,color:colors[i%colors.length],months,combined:{sales,netReject,rate:ratio(netReject,sales),knownMonths:known.length,partial:months.some(row => row.partial || row.sales != null && row.netReject == null)}};
+  }) : [];
+  return {rows,combined,people};
 }
 
 export function recruitingSummary(input, month = '') {
@@ -512,6 +593,7 @@ export function validate(draft) {
   if (!draft || !monthValid(draft.month)) return ['올바른 월을 선택해 주세요.'];
   const weeks = schedule(draft.month), members = arr(draft.members), ids = new Set();
   if (draft.version !== 1) errors.push('지원하지 않는 리캡 형식입니다.');
+  if (draft.rejectionTrend != null && !rejectionTrend(draft)) errors.push('리젝 추이는 직전 두 달의 세일즈·입력 리젝·리섭 건수를 확인해 주세요.');
   if (arr(draft.weeks).length !== weeks.length || weeks.some((w,i) => ['pay','we','start','end'].some(k => draft.weeks?.[i]?.[k] !== w[k]))) errors.push('월별 지급일과 필드 기간을 확인해 주세요.');
   for (const m of members) {
     if (!m.id || ids.has(m.id)) errors.push('팀원 ID가 누락되었거나 중복되었습니다.');
@@ -522,7 +604,8 @@ export function validate(draft) {
     if (draft.callbacks?.[m.id] != null && draft.callbacks[m.id] !== '' && submitted == null) errors.push(`${m.name}: 콜백 제출일은 숫자여야 합니다.`);
     if (submitted != null && (!Number.isInteger(submitted) || submitted < 0 || (callbackDays(draft,m)!=null && submitted > callbackDays(draft,m)))) errors.push(`${m.name}: 콜백 제출횟수는 0–${callbackDays(draft,m)} 사이의 정수여야 합니다.`);
     for (const field of ['scores','incomeWeeks','rejectWeeks']) if (arr(m[field]).length !== weeks.length) errors.push(`${m.name}: ${field} 주차 수가 맞지 않습니다.`);
-    for (const value of [...arr(m.scores),...arr(m.incomeWeeks),m.bond,m.bep]) if (value != null && (num(value) == null || num(value) < 0)) errors.push(`${m.name}: 음수 또는 유효하지 않은 숫자가 있습니다.`);
+    for (const value of [...arr(m.scores),...arr(m.incomeWeeks),m.bep]) if (value != null && (num(value) == null || num(value) < 0)) errors.push(`${m.name}: 음수 또는 유효하지 않은 숫자가 있습니다.`);
+    if (m.bond != null && num(m.bond) == null) errors.push(`${m.name}: 본드 잔액을 확인해 주세요.`);
     for (const row of arr(m.rejectWeeks)) if (row) for (const k of [...rejectKeys,'rawTotal','resubTotal']) if (row[k] != null && (!Number.isInteger(num(row[k])) || num(row[k]) < 0)) errors.push(`${m.name}: Reject 건수는 0 이상의 정수여야 합니다.`);
   }
   if (draft.callbackDays != null && (typeof draft.callbackDays !== 'object' || Array.isArray(draft.callbackDays))) errors.push('콜백 기준일수 형식을 확인해 주세요.');

@@ -1,0 +1,105 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {execFileSync} from 'node:child_process';
+
+const root=new URL('../',import.meta.url),read=path=>fs.readFileSync(new URL(path,root),'utf8');
+const source=read('assets/recap-keynote/model.js');
+const modelURL='data:text/javascript;base64,'+Buffer.from(source).toString('base64'),M=await import(modelURL);
+const rowVM={num:M.num};vm.createContext(rowVM);
+vm.runInContext(source.slice(source.indexOf('const rejectRow ='),source.indexOf('const rejectTotals =')).replace('const rejectRow =','globalThis.rejectRow ='),rowVM);
+for(const canonical of [0,3]){
+  const row=rowVM.rejectRow({rejectCLCount:7,rejectSWCount:2,resubmitCount:canonical,resubmitCLCount:2,resubmitSWCount:4});
+  assert.equal(row.resubTotal,canonical);assert.equal(row.clResub,null);assert.equal(row.swResub,null);
+}
+for(const missing of [undefined,null,'',-1,'invalid']){
+  const row=rowVM.rejectRow({rejectCLCount:7,rejectSWCount:2,resubmitCount:missing,resubmitCLCount:2,resubmitSWCount:4});
+  assert.equal(row.clResub+row.swResub,6);
+}
+const absent=rowVM.rejectRow({rejectCLCount:1,rejectSWCount:0});
+assert.equal(absent.clResub,null);assert.equal(absent.swResub,null);
+assert.equal(M.memberMetric({scores:[1],incomeWeeks:[0],rejectWeeks:[absent]}).rejectRate,null);
+
+const make=month=>({version:1,month,weeks:M.schedule(month),members:[{id:'example',name:'예시',role:'LR',days:4,
+  scores:M.schedule(month).map((_,i)=>i?0:80),incomeWeeks:M.schedule(month).map(()=>0),
+  rejectWeeks:M.schedule(month).map((_,i)=>({cl:i?0:40,sw:0,clResub:i?0:8,swResub:0})),bond:-12500,bep:0}],
+  roster:[],tree:[],events:[],wins:[],challenges:[],learning:[],promotions:[],callbacks:{},callbackDays:{},qc:{},icPlans:{},goals:{},notes:{sales:'성과 회고'},recruiting:{rows:[]}});
+const draft=make('2031-03');
+draft.rejectionTrend={history:[{month:'2031-01',sales:20,rawReject:4,resub:2},{month:'2031-02',sales:100,rawReject:20,resub:0}]};
+assert.deepEqual(M.validate(draft),[]);assert.equal(M.memberMetric(draft.members[0]).bond,-12500);
+assert.equal(M.financialScopeNote({}), '');assert.equal(M.financialScopeNote({sourceNotes:{financialScope:{sourceAllSales:310,sourceAllDays:130,excludedFieldRecords:[{name:'미정산 예시',sales:10,days:10}]}}}),'전체 필드 310건 / 130일 · 정산 미입력: 미정산 예시 10건/10일');
+const before=JSON.stringify(draft),trend=M.rejectionTrend(draft);
+assert.equal(trend.rows[2].netReject,32);assert.equal(trend.rows[2].rate,40);
+assert.equal(trend.combined.sales,200);assert.equal(trend.combined.netReject,54);assert.equal(trend.combined.rate,27);
+assert.notEqual(trend.combined.rate,trend.rows.reduce((sum,row)=>sum+row.rate,0)/3);
+assert.equal(JSON.stringify(draft),before);
+const incomplete=structuredClone(draft);incomplete.members[0].rejectWeeks[0]=null;
+assert.equal(M.rejectionTrend(incomplete).combined.rate,null);
+const entered=structuredClone(draft);entered.members[0].rejectWeeks[1]=null;entered.members[0].incomeWeeks[1]=null;
+const enteredBefore=JSON.stringify(entered);
+assert.equal(M.totals(entered).rejectRate,null);assert.equal(M.financialTotals(entered).rejectRate,null);
+entered.sourceNotes={financialScope:{showKnown:true,note:'입력 확인분 기준'}};
+const observed=M.financialMemberMetric(entered,entered.members[0]);
+assert.equal(observed.rejectRate,40);assert.equal(observed.partialReject,true);assert.deepEqual(observed.rejectCoverage,{entered:3,expected:4});
+assert.equal(M.financialTotals(entered).rejectRate,40);assert.equal(M.financialTotals(entered).partialReject,true);
+assert.equal(M.totals(entered).rejectRate,null);assert.equal(entered.members[0].rejectWeeks[1],null);assert.equal(entered.members[0].incomeWeeks[1],null);
+assert.equal(M.rejectionTrend(entered).rows[2].partial,true);assert.equal(M.rejectionTrend(entered).combined.partial,true);
+const withoutFlag=structuredClone(entered);delete withoutFlag.sourceNotes;assert.equal(JSON.stringify(withoutFlag),enteredBefore);
+const zero=structuredClone(draft);zero.rejectionTrend.history[0]={month:'2031-01',sales:0,rawReject:0,resub:0};
+assert.equal(M.rejectionTrend(zero).rows[0].rate,null);
+for(const history of [[draft.rejectionTrend.history[1],draft.rejectionTrend.history[0]],[{month:'2031-01',sales:20,rawReject:-1,resub:0},draft.rejectionTrend.history[1]]]){
+  const invalid={...draft,rejectionTrend:{history}};assert.equal(M.rejectionTrend(invalid),null);assert(M.validate(invalid).some(error=>error.includes('리젝 추이')));
+}
+
+const app=read('assets/recap-keynote/app.js');
+const original=execFileSync('git',['show','HEAD:assets/recap-keynote/app.js'],{cwd:root,encoding:'utf8'});
+function viewList(source,d){
+  const context={draft:d,views:[],page:0,M,INTRO:[{id:'cover',key:'cover'},{id:'contents',key:'contents'}],
+    baseViews:[{id:'sales',c:0},{id:'weekly',c:0},{id:'income',c:0},{id:'rank',c:1},{id:'qc',c:2}],
+    batches:(items,size)=>items.length?Array.from({length:Math.ceil(items.length/size)},(_,i)=>items.slice(i*size,(i+1)*size)):[[]],
+    sortedMembers:()=>d.members,incomeMembers:()=>d.members,textParts:value=>[value],narrativeParts:rows=>rows,recruiting:()=>M.recruitingSummary(d.recruiting)};
+  vm.createContext(context);vm.runInContext(source.slice(source.indexOf('function rebuildViews(){'),source.indexOf('function renderCover(){')),context);
+  context.rebuildViews();return JSON.parse(JSON.stringify(context.views));
+}
+for(const month of ['2031-01','2031-02']){
+  const snapshot=make(month);assert.equal(M.rejectionTrend(snapshot),null);
+  assert.deepEqual(viewList(app,snapshot),viewList(original,snapshot));
+}
+const views=viewList(app,draft),index=views.findIndex(view=>view.id==='rejectionTrend');
+assert.equal(views.filter(view=>view.id==='rejectionTrend').length,1);
+assert.equal(views[index-1].id,'sales');assert.equal(views[index+1].kind,'note');
+assert.equal(views[index+1].noteTitle,'세일즈 회고');
+const compact=structuredClone(draft);compact.sourceNotes={financialScope:{compactTables:true}};compact.members=Array.from({length:10},(_,i)=>({...structuredClone(draft.members[0]),id:'example'+i}));compact.events=Array.from({length:13},(_,i)=>({type:i<6?'In':'OUT'}));compact.recruiting={rows:[],firstFieldCohort:{month:compact.month,count:6,conversion:null}};const compactViews=viewList(app,compact);assert.equal(compactViews.filter(v=>v.id==='sales'&&v.kind!=='note').length,1);assert.equal(compactViews.filter(v=>v.id==='weekly').length,1);assert.equal(compactViews.filter(v=>v.id==='qc').length,1);assert.equal(compactViews.filter(v=>v.id==='rank').length,0);
+
+// Exercise the actual exporter against an in-memory native-object recorder.
+class Slide {constructor(){this.calls=[];}addText(...args){this.calls.push(['text',...args]);}addShape(...args){this.calls.push(['shape',...args]);}addTable(...args){this.calls.push(['table',...args]);}addChart(...args){this.calls.push(['chart',...args]);}addNotes(){} }
+class Pptx {constructor(){this._slides=[];this.ChartType={line:'line'};}addSlide(){const slide=new Slide();this._slides.push(slide);return slide;}}
+const pptxSource=read('assets/recap-keynote/pptx-export.js').replace(/from '\.\/model\.js\?[^']+';/,`from '${modelURL}';`);
+const P=await import('data:text/javascript;base64,'+Buffer.from(pptxSource).toString('base64'));
+const oldViews=[{id:'sales',c:0,title:'팀원별 성과',key:'sales:0',items:draft.members},{id:'sales',c:0,kind:'note',noteTitle:'세일즈 회고',items:'성과 회고'}];
+const pptx=P.buildPptx({draft,views:oldViews},Pptx);
+assert.equal(pptx._slides.length,3);assert.equal(pptx._slides[1].calls.filter(call=>call[0]==='chart').length,1);
+const chart=pptx._slides[1].calls.find(call=>call[0]==='chart');assert.equal(chart[1],'line');assert.deepEqual(chart[2][0].values,[10,20,40]);
+assert.equal(pptx._slides[1].calls.filter(call=>call[0]==='table').length,1);
+assert(pptx._slides[1].calls.some(call=>call[0]==='text'&&call[1]==='27.0%'));
+assert.equal(P.buildPptx({draft,views:[oldViews[0],{id:'rejectionTrend',c:0},oldViews[1]]},Pptx)._slides.length,3);
+const partialPptx=P.buildPptx({draft:entered,views:oldViews},Pptx);
+assert(partialPptx._slides[1].calls.some(call=>call[0]==='text'&&call[1]==='27.0% *'));
+const personal=structuredClone(draft);personal.members=Array.from({length:10},(_,i)=>({...structuredClone(draft.members[0]),id:'example'+i,name:'예시'+i}));
+personal.rejectionTrend.history.forEach((entry,monthIndex)=>{entry.members=personal.members.slice(0,8+monthIndex).map((member,i)=>({id:member.id,name:member.name,sales:100,rawReject:10+i*3+monthIndex,resub:1}));});
+const personalTrend=M.rejectionTrend(personal);assert.equal(personalTrend.people.length,10);assert.equal(new Set(personalTrend.people.map(row=>row.color)).size,10);
+const newest=personalTrend.people.find(row=>row.id==='example9');assert.deepEqual(newest.months.map(row=>row.rate),[null,null,40]);assert.equal(newest.combined.rate,40);
+const personalPptx=P.buildPptx({draft:personal,views:oldViews},Pptx),personalChart=personalPptx._slides[1].calls.find(call=>call[0]==='chart');
+assert.equal(personalPptx._slides.length,3);assert.equal(personalChart[2].length,10);assert.equal(new Set(personalChart[3].chartColors).size,10);assert.equal(personalChart[3].showValue,false);assert.equal(personalChart[3].displayBlanksAs,'gap');
+assert.deepEqual(personalChart[2].find(row=>row.name==='예시9').values,[null,null,40]);
+personal.rejectionTrend.history[0].members.push({id:'former',name:'이전 예시',sales:50,rawReject:5,resub:0});
+const unionTrend=M.rejectionTrend(personal);assert.equal(unionTrend.people.length,11);assert.equal(new Set(unionTrend.people.map(row=>row.color)).size,11);
+const former=unionTrend.people.find(row=>row.id==='former');assert.deepEqual(former.months.map(row=>row.rate),[10,null,null]);assert.equal(former.combined.knownMonths,1);assert.equal(former.combined.rate,10);
+const callbackContext={draft:{month:'2031-03'},callbackRows:()=>[{days:10,submitted:null}],total:values=>values.reduce((sum,value)=>sum+(value??0),0),ratio:M.ratio};vm.createContext(callbackContext);
+vm.runInContext(app.split('\n').find(line=>line.startsWith('const callbackSummary =')).replace('const callbackSummary =','globalThis.callbackSummary ='),callbackContext);
+assert.equal(callbackContext.callbackSummary().submitted,null);assert.equal(callbackContext.callbackSummary().days,10);
+const schedule=make('2031-03');schedule.notes.upcomingSchedule=Array.from({length:6},(_,i)=>({date:'2031-03-'+String(i+1).padStart(2,'0'),title:'예시 일정'}));
+const schedulePptx=P.buildPptx({draft:schedule,views:[{id:'upcomingSchedule',c:8}]},Pptx);
+for(const call of schedulePptx._slides[0].calls.filter(call=>call[0]==='shape'&&call[1]==='rect'))assert(call[2].y+call[2].h<6.7);
+for(const month of ['2031-01','2031-02'])assert.equal(P.buildPptx({draft:make(month),views:[oldViews[0]]},Pptx)._slides.length,1);
+console.log('PASS authoritative resubmit zero/fallback/missing, signed bond, weighted history/current derivation, immutable snapshots, unchanged prior-month views, exactly one editable trend chart/table');

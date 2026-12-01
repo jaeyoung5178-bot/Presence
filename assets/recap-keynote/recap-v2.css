@@ -491,3 +491,53 @@ body.blackout #canvas,body.blackout .present-controls{visibility:hidden}
 .owner-feedback{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.owner-feedback section{min-width:0;padding:20px 24px;border:1px solid #d8dfd9;border-radius:14px;background:#f7f8f4}.owner-feedback span{font-size:14px;font-weight:800;color:#496357}.owner-feedback p{font-size:19px;line-height:1.65;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;margin:9px 0 0}.owner-feedback .owner-feedback-advice{grid-column:1/-1}.owner-feedback .owner-feedback-key{grid-column:1/-1;background:#183b30;color:#fff8e7}.owner-feedback-key span{color:#ead18f}@media(max-width:600px){.owner-feedback{grid-template-columns:1fr;gap:12px}.owner-feedback section{padding:17px 18px}.owner-feedback p{font-size:17px}}
 
 .upcoming-schedule{display:grid;gap:10px;max-width:1050px;margin:0 auto}.upcoming-schedule>h2{font-size:20px;color:#496357;margin:12px 0 2px}.upcoming-schedule article{display:flex;align-items:center;gap:24px;padding:15px 22px;border:1px solid #d8dfd9;border-radius:12px;background:#f7f8f4;min-width:0}.upcoming-schedule time{display:flex;align-items:center;gap:20px;flex:0 0 150px}.upcoming-schedule time b{font-size:30px;color:#183b30}.upcoming-schedule time span{font-size:16px;white-space:nowrap;color:#52675c}.upcoming-schedule h3{font-size:23px;line-height:1.4;word-break:keep-all;margin:0}@media(max-width:600px){.upcoming-schedule article{padding:14px;gap:15px}.upcoming-schedule time{flex-basis:100px;gap:10px}.upcoming-schedule time b{font-size:26px}.upcoming-schedule time span{font-size:14px}.upcoming-schedule h3{font-size:19px}}
+
+/* Optional monthly rejection history shares the saved recap's visual system. */
+#canvas .rejection-trend{display:grid;gap:12px;align-content:start;height:100%}
+#canvas .rejection-trend-top{display:grid;grid-template-columns:minmax(0,1fr) 255px;align-items:center;gap:28px}
+#canvas .rejection-trend-chart{display:block;width:100%;height:280px;overflow:visible}
+#canvas .trend-axis{font:17px Arial,sans-serif;fill:#64748b}
+#canvas .trend-value{font:700 22px Arial,sans-serif;fill:#245aff}
+#canvas .rejection-trend-combined{border-left:3px solid #245aff;padding-left:22px}
+#canvas .rejection-trend-combined>span{font-size:19px;color:#64748b}
+#canvas .rejection-trend-combined>strong{display:block;font-size:54px;line-height:1.3;color:#245aff;margin:10px 0}
+#canvas .rejection-trend-combined>p{font-size:18px;line-height:1.6;color:#64748b}
+#canvas .rejection-trend .data-table :is(th,td){padding:8px 16px;font-size:19px;line-height:1.4}
+#canvas .income-rejection-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;min-width:0;flex:1;max-width:620px;text-align:center}
+#canvas .income-rejection-summary small{display:block;font-size:15px;line-height:22px}
+#canvas .income-rejection-summary b{display:block;font-size:25px;line-height:32px;letter-spacing:0;white-space:nowrap}
+@media(max-width:760px){
+  #canvas .rejection-trend{height:auto;gap:16px}
+  #canvas .rejection-trend-top{grid-template-columns:1fr;gap:18px}
+  #canvas .rejection-trend-chart{height:auto;min-height:170px}
+  #canvas .trend-axis{font-size:28px}
+  #canvas .trend-value{font-size:32px}
+  #canvas .rejection-trend-combined{padding-left:16px}
+  #canvas .rejection-trend-combined>span{font-size:16px}
+  #canvas .rejection-trend-combined>strong{font-size:36px;margin:6px 0}
+  #canvas .rejection-trend-combined>p{font-size:15px;line-height:1.5}
+  #canvas .rejection-trend .data-table{min-width:560px}
+  #canvas .rejection-trend .data-table :is(th,td){font-size:14px;padding:9px 12px}
+  #canvas .income-rejection-summary{margin-top:14px;gap:10px;max-width:none}
+  #canvas .income-rejection-summary small{font-size:12px;line-height:20px}
+  #canvas .income-rejection-summary b{font-size:19px;line-height:27px}
+}
+
+#canvas .income-full:has(.income-coverage-note){grid-template-rows:94px minmax(0,1fr) auto;gap:10px}
+#canvas .income-full:has(.income-coverage-note) .rank-row-wide{min-height:40px}
+#canvas .income-coverage-note{margin:0;font-size:16px;line-height:23px}
+@media(max-width:760px){#canvas .income-full:has(.income-coverage-note){grid-template-rows:auto 1fr auto;gap:16px}#canvas .income-coverage-note{font-size:13px;line-height:21px}}
+
+#canvas .weekly-layout:has(+.weekly-scope-note){height:calc(100% - 48px)}
+#canvas .weekly-scope-note{margin-top:10px;font-size:16px;line-height:23px}
+@media(max-width:760px){#canvas .weekly-layout:has(+.weekly-scope-note){height:auto}#canvas .weekly-scope-note{font-size:13px;line-height:21px}}
+
+#canvas .personal-trend-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:start}
+#canvas .personal-trend-chart{display:block;width:100%;height:390px}
+#canvas .rejection-trend-personal .data-table :is(th,td){padding:7px 8px;font-size:16px;white-space:nowrap}
+#canvas .trend-person-color{display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:50%}
+#canvas .personal-trend-total{display:flex;align-items:baseline;gap:18px;font-size:19px;color:#64748b}
+#canvas .personal-trend-total strong{font-size:35px;color:#245aff}
+#canvas .personal-trend-total span{font-size:17px}
+#canvas .recruiting-source-caption{font-size:15px;line-height:22px;margin-top:8px}
+@media(max-width:760px){#canvas .personal-trend-grid{grid-template-columns:1fr;gap:16px}#canvas .personal-trend-chart{height:auto;min-height:235px}#canvas .rejection-trend-personal .data-table{min-width:460px}#canvas .rejection-trend-personal .data-table :is(th,td){font-size:14px;padding:9px}#canvas .personal-trend-total{display:block;font-size:16px}#canvas .personal-trend-total strong{font-size:30px;margin-left:12px}#canvas .personal-trend-total span{display:block;font-size:14px;margin-top:7px}#canvas .recruiting-source-caption{font-size:13px;line-height:21px}}
