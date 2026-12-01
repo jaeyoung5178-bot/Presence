@@ -265,7 +265,7 @@ export function isPresentationExcluded(draft = {}, person = {}) {
   const people=[person,...knownPeople];
   return people.some(row=>{
     const identity=String(row.memberId||row.uid||row.id||'');
-    if(!(knownIdentity&&identity&&!uid.startsWith('name_')&&!identity.startsWith('name_')?identity===uid:name&&nk(row.name)===name))return false;
+    if(!(uid&&identity===uid||(!knownIdentity||uid.startsWith('name_')||!identity||identity.startsWith('name_'))&&name&&nk(row.name)===name))return false;
     return row.removed===true||['retired','removed','inactive','left','quit'].includes(String(row.status||'').toLowerCase())||!!(dateOnly(row.left||row.leftAt)&&dateOnly(row.left||row.leftAt)<=asOf);
   });
 }
