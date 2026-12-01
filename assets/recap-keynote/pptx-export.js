@@ -1,4 +1,4 @@
-import * as M from './model.js?v=20261202-blank-resub3';
+import * as M from './model.js?v=20261202-recap-footer4';
 
 // All content is drawn as editable PowerPoint text, tables, shapes and charts.
 // The only runtime dependency is the same-origin, locally vendored bundle.

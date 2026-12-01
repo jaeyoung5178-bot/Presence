@@ -539,7 +539,7 @@ export function hydrateLiveDraft(state,month,saved = null) {
 export function rejectionCoverageNote(draft) {
   const t=financialTotals(draft);
   if(!t.partialReject)return '';
-  return `정산 확인 세일즈 ${fmt(t.rejectSales)}건 기준 · 일부 정산 미확인` + (!draft.liveSource&&draft.sourceNotes?.financialScope?.note ? ' · '+draft.sourceNotes.financialScope.note : '');
+  return `정산 확인 세일즈 ${fmt(t.rejectSales)}건 기준 · 일부 정산 확인 중`;
 }
 
 export function makeDraft(state = {}, month, legacy = null) {
