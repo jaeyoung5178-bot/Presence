@@ -16,9 +16,16 @@ for(const missing of [undefined,null,'',-1,'invalid']){
   const row=rowVM.rejectRow({rejectCLCount:7,rejectSWCount:2,resubmitCount:missing,resubmitCLCount:2,resubmitSWCount:4});
   assert.equal(row.clResub+row.swResub,6);
 }
-const absent=rowVM.rejectRow({rejectCLCount:1,rejectSWCount:0});
-assert.equal(absent.clResub,null);assert.equal(absent.swResub,null);
-assert.equal(M.memberMetric({scores:[1],incomeWeeks:[0],rejectWeeks:[absent]}).rejectRate,null);
+const blank=rowVM.rejectRow({rejectCLCount:1,rejectSWCount:0});
+assert.equal(blank.clResub,0);assert.equal(blank.swResub,0);
+assert.equal(M.memberMetric({scores:[2],incomeWeeks:[0],rejectWeeks:[blank]}).rejectRate,50);
+const absent=rowVM.rejectRow(null);assert.equal(absent,null);
+assert.equal(M.memberMetric({scores:[1],incomeWeeks:[null],rejectWeeks:[absent]}).rejectRate,null);
+for(const value of ['bad',-1,false]){const invalid=rowVM.rejectRow({rejectCLCount:1,rejectSWCount:0,resubmitCount:value});assert.equal(invalid.clResub,null);assert.equal(invalid.swResub,null);}
+assert.equal(M.memberMetric({scores:[10],rejectWeeks:[{cl:4,sw:0,clResub:2,swResub:''}]}).resub,2);
+assert.equal(M.memberMetric({scores:[10],rejectWeeks:[{cl:4,sw:0,clResub:'bad',swResub:''}]}).resub,null);
+assert.equal(M.memberMetric({scores:[10],rejectWeeks:[{cl:4,sw:0,resubTotal:3,clResub:null,swResub:null}]}).resub,3);
+assert.equal(M.memberMetric({scores:[10],rejectWeeks:[{cl:4,sw:0,resubTotal:-1}]}).resub,null);
 
 const make=month=>({version:1,month,weeks:M.schedule(month),members:[{id:'example',name:'예시',role:'LR',days:4,
   scores:M.schedule(month).map((_,i)=>i?0:80),incomeWeeks:M.schedule(month).map(()=>0),

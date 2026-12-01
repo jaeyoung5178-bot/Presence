@@ -43,26 +43,26 @@ const totalKnown = values => values.length && values.every(v => num(v) != null) 
 const rejectKeys = ['cl', 'sw', 'clResub', 'swResub'];
 const rejectRow = row => {
   if (!row || typeof row !== 'object') return null;
-  // The canonical total is authoritative, including zero. Typed counts are a
-  // fallback for older records, not additional submissions to add to that total.
-  const single = num(row.resubmitCount);
-  if (single != null && single >= 0) {
-    const cl = num(row.cl ?? row.rejectCLCount ?? row.clReject ?? row.reject), sw = num(row.sw ?? row.rejectSWCount ?? row.swReject);
-    return {cl,sw,clResub:null,swResub:null,
-      ...(cl != null && sw != null ? {rawTotal:cl + sw} : num(row.rawTotal) != null ? {rawTotal:num(row.rawTotal)} : {}),
-      resubTotal:single};
-  }
-  return {cl:num(row.cl ?? row.rejectCLCount ?? row.clReject ?? row.reject),
-    sw:num(row.sw ?? row.rejectSWCount ?? row.swReject),
-    clResub:num(row.clResub ?? row.resubmitCLCount ?? row.resub),
-    swResub:num(row.swResub ?? row.resubmitSWCount),
-    ...(num(row.rawTotal) != null ? {rawTotal:num(row.rawTotal)} : {}),
-    ...(num(row.resubTotal) != null ? {resubTotal:num(row.resubTotal)} : {})};
+  const blank=value=>value==null||typeof value==='string'&&!value.trim();
+  const cl=num(row.cl ?? row.rejectCLCount ?? row.clReject ?? row.reject),sw=num(row.sw ?? row.rejectSWCount ?? row.swReject);
+  const rawTotal=cl!=null&&sw!=null?cl+sw:num(row.rawTotal);
+  // Canonical or normalized totals remain authoritative, including explicit zero.
+  const single = num(row.resubmitCount),normalized=num(row.resubTotal);
+  const authoritative=single!=null&&single>=0?single:normalized!=null&&normalized>=0?normalized:null;
+  if(authoritative!=null)return {cl,sw,clResub:null,swResub:null,...(rawTotal!=null?{rawTotal}:{}),resubTotal:authoritative};
+  const rawCL=row.clResub ?? row.resubmitCLCount ?? row.resub,rawSW=row.swResub ?? row.resubmitSWCount;
+  const typedPresent=num(rawCL)!=null||num(rawSW)!=null;
+  // Business rule: blank resub fields mean zero only on an existing raw-reject record.
+  // A whole missing week or invalid nonblank input stays unknown.
+  const allowBlank=rawTotal!=null&&rawTotal>=0&&(blank(row.resubmitCount)&&blank(row.resubTotal)||typedPresent);
+  return {cl,sw,clResub:blank(rawCL)&&allowBlank?0:num(rawCL),swResub:blank(rawSW)&&allowBlank?0:num(rawSW),
+    ...(rawTotal!=null?{rawTotal}:{})};
 };
-const rejectTotals = row => ({
-  raw:row && num(row.cl) != null && num(row.sw) != null ? num(row.cl) + num(row.sw) : num(row?.rawTotal),
-  resub:row && num(row.clResub) != null && num(row.swResub) != null ? num(row.clResub) + num(row.swResub) : num(row?.resubTotal),
-});
+const rejectTotals = source => {
+  const row=rejectRow(source);
+  return {raw:row && num(row.cl)!=null && num(row.sw)!=null ? num(row.cl)+num(row.sw) : num(row?.rawTotal),
+    resub:row && num(row.clResub)!=null && num(row.swResub)!=null ? num(row.clResub)+num(row.swResub) : num(row?.resubTotal)};
+};
 
 export function monthShift(month, n) {
   if (!monthValid(month)) throw new Error('올바른 월을 선택해 주세요.');
