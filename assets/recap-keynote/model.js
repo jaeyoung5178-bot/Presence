@@ -246,7 +246,7 @@ export function recruitingShowupRanks(rows) {
 }
 export function callbackGroups(draft = {}) {
   const members = performanceMembers(draft), ids = new Set(members.map(m => m.id));
-  const people = draft.month==='2026-10'&&draft.sourceNotes?.salesSnapshot?.confirmed===true?members:[...members,...arr(draft.roster).filter(m => !ids.has(m.id)&&!isPresentationExcluded(draft,m)).map(m => ({...m,days:0}))];
+  const people = members;
   const rows = people.map(m => {
     const submitted = num(draft.callbacks?.[m.id]), days = callbackDays(draft,m);
     return {id:m.id, name:m.name, team:m.team || '미지정', days, submitted,
@@ -258,18 +258,38 @@ export function callbackGroups(draft = {}) {
 // Presentation scope never deletes the underlying workbook or recruiting/In-Out evidence.
 export function isPresentationExcluded(draft = {}, person = {}) {
   const uid=String(person.memberId||person.uid||person.id||''),name=nk(person.name||'');
-  const scope=draft.sourceNotes?.presentation||{};
-  if(arr(scope.excludedMemberUids).some(value=>String(value)===uid)||(!uid||uid.startsWith('name_'))&&name&&arr(scope.excludedNames).some(value=>nk(value)===name))return true;
-  const asOf=dateOnly(scope.asOf)||dateString(new Date((num(draft.sourceAt)||Date.now())+9*60*60*1000));
-  const people=[person,...arr(draft.lifecycle),...arr(draft.roster),...arr(draft.currentRoster),...arr(draft.members)];
+  const scope=draft.sourceNotes?.presentation||{},knownPeople=[...arr(draft.lifecycle),...arr(draft.roster),...arr(draft.currentRoster),...arr(draft.members)];
+  const knownIdentity=uid&&knownPeople.some(row=>String(row.memberId||row.uid||row.id||'')===uid);
+  if(arr(scope.excludedMemberUids).some(value=>String(value)===uid)||(!knownIdentity||uid.startsWith('name_'))&&name&&arr(scope.excludedNames).some(value=>nk(value)===name))return true;
+  const asOf=[dateOnly(scope.asOf),dateString(new Date((num(draft.sourceAt)||Date.now())+9*60*60*1000)),dateString(new Date(Date.now()+9*60*60*1000))].filter(Boolean).sort().at(-1);
+  const people=[person,...knownPeople];
   return people.some(row=>{
     const identity=String(row.memberId||row.uid||row.id||'');
-    if(!(uid&&identity&&!uid.startsWith('name_')&&!identity.startsWith('name_')?identity===uid:name&&nk(row.name)===name))return false;
+    if(!(knownIdentity&&identity&&!uid.startsWith('name_')&&!identity.startsWith('name_')?identity===uid:name&&nk(row.name)===name))return false;
     return row.removed===true||['retired','removed','inactive','left','quit'].includes(String(row.status||'').toLowerCase())||!!(dateOnly(row.left||row.leftAt)&&dateOnly(row.left||row.leftAt)<=asOf);
   });
 }
 export function performanceMembers(draft = {}) {
   return arr(draft.members).filter(member=>!isPresentationExcluded(draft,member)&&(num(member.days)>0||sum(arr(member.scores))>0||arr(member.incomeWeeks).some(value=>num(value)!=null)||arr(member.rejectWeeks).some(row=>rejectTotals(row).raw!=null||rejectTotals(row).resub!=null)));
+}
+
+export function reportEvents(draft = {}) {
+  return arr(draft.events).filter(event=>{const date=dateOnly(event.date);if(date)return date.slice(0,7)===draft.month;const start=dateOnly(event.dateRange?.start),end=dateOnly(event.dateRange?.end);return !!(start&&end&&start.slice(0,7)===draft.month&&end.slice(0,7)===draft.month);});
+}
+export function reportRecruiting(draft = {}) {
+  const summary=recruitingSummary(draft.recruiting,draft.month),rows=summary.rows.filter(person=>!isPresentationExcluded(draft,person));
+  const cohort=summary.firstFieldCohort?clone(summary.firstFieldCohort):null;
+  if(cohort){
+    const original=arr(cohort.firstFieldVerifiedMembers);
+    for(const [key,value] of Object.entries(cohort))if(Array.isArray(value))cohort[key]=value.filter(person=>!isPresentationExcluded(draft,typeof person==='string'?{name:person}:person));
+    if(original.length&&arr(cohort.firstFieldVerifiedMembers).length!==original.length){
+      cohort.count=arr(cohort.firstFieldVerifiedMembers).length;cohort.registeredJoinCount=cohort.count;
+      cohort.dailyRecordsVerifiedCount=arr(cohort.dailyRecordsVerifiedMembers).length;
+      cohort.presenceVerified=null;cohort.externalVerified=null;cohort.unattributed=cohort.count;
+      for(const row of rows){row.starter=null;row.starters=null;}
+    }
+  }
+  return {...summary,rows,firstFieldCohort:cohort,knownStarter:sum(rows,row=>row.starter),individualScope:'재직 팀원'};
 }
 
 export function totals(draft = {}) {
@@ -286,7 +306,7 @@ export function totals(draft = {}) {
     weekly:arr(draft.weeks).map((_,i) => totalKnown(members.map(m => m.scores?.[i]))),
     weeks:arr(draft.weeks).map((_,i) => totalKnown(members.map(m => m.scores?.[i]))),
     alerts:members.filter((_,i) => metrics[i].alert),
-    recruiting:recruitingSummary(draft.recruiting), callback:callbackGroups(draft)};
+    recruiting:reportRecruiting(draft), callback:callbackGroups(draft)};
 }
 
 // Optional history is supplied by the private monthly snapshot. Current values
