@@ -48,6 +48,7 @@ assert.equal(M.totals(entered).rejectRate,null);assert.equal(M.financialTotals(e
 entered.sourceNotes={financialScope:{showKnown:true,note:'입력 확인분 기준'}};
 const observed=M.financialMemberMetric(entered,entered.members[0]);
 assert.equal(observed.rejectRate,40);assert.equal(observed.partialReject,true);assert.deepEqual(observed.rejectCoverage,{entered:3,expected:4});
+assert(!M.rejectionCoverageNote(entered).includes('입력 확인분 기준'));
 assert.equal(M.financialTotals(entered).rejectRate,40);assert.equal(M.financialTotals(entered).partialReject,true);
 assert.equal(M.totals(entered).rejectRate,null);assert.equal(entered.members[0].rejectWeeks[1],null);assert.equal(entered.members[0].incomeWeeks[1],null);
 assert.equal(M.rejectionTrend(entered).rows[2].partial,true);assert.equal(M.rejectionTrend(entered).combined.partial,true);
