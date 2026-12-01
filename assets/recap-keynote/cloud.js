@@ -1,4 +1,4 @@
-import {clone, validate, recruitingSummary, workbookTreeAudit, mergeRecapFinancialSource} from './model.js?v=20261113-callback17v24';
+import {clone, validate, recruitingSummary, workbookTreeAudit, mergeRecapFinancialSource} from './model.js?v=20261202-rejection-trend1';
 
 const CFG = {
   apiKey:'AIzaSyCYKKnK8myrSM-eip9HEJxYRq_hzpfPUY0',
