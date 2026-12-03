@@ -572,3 +572,13 @@ body.blackout #canvas,body.blackout .present-controls{visibility:hidden}
 #canvas .callback-auto-reset{min-width:44px;min-height:44px;margin-top:8px;padding:5px 8px;background:#f0f4ff;color:#23437b;font-size:12px}
 #canvas .callback-days-input:invalid{outline:2px solid #c93232;outline-offset:1px}
 @media(max-width:760px){#canvas .callback-calendar-range{font-size:12px;line-height:1.5}#canvas .callback-days-input{width:100%;padding:7px 3px}#canvas .callback-days-source{font-size:12px}#canvas .callback-auto-reset{width:100%;min-width:0;padding:5px 2px}}
+
+/* Callback entry is a working form, so its hit areas must not shrink with slide zoom. */
+body:not(.presenting) #canvasViewport:has(.slide[data-view="callback"]){height:auto!important}
+body:not(.presenting) #canvas:has(.slide[data-view="callback"]){position:static!important;width:100%!important;max-width:100%!important;height:auto!important;transform:none!important}
+body:not(.presenting) #canvas .slide[data-view="callback"]{display:flex;width:100%;height:auto!important;min-height:650px!important;max-height:none;aspect-ratio:auto!important;gap:18px;padding:28px}
+body:not(.presenting) #canvas .slide[data-view="callback"] .slide-content{height:auto!important;max-height:none!important;min-height:0;overflow:visible;flex:none}
+body:not(.presenting) #canvas .callback-input,body:not(.presenting) #canvas .callback-days-input{height:44px;min-height:44px;font-size:16px}
+body:not(.presenting) #canvas .callback-days-cell{padding-top:8px;padding-bottom:8px}
+@media(min-width:761px) and (max-width:1200px){body:not(.presenting) #canvas .callback-teams{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){body:not(.presenting) #canvas .slide[data-view="callback"]{padding:24px 18px;min-height:0!important}}

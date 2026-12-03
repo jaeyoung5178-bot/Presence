@@ -296,7 +296,7 @@ function schedulePresentationFit(){if(presentationFitFrame)cancelAnimationFrame(
 function fitSlide(){const content=$('#canvas .slide .slide-content');if(!content)return;const board=content.querySelector('.story-rows');if(board&&board.children.length)board.style.gridTemplateRows=`repeat(${board.children.length},minmax(min-content,1fr))`;
 const texts=[...content.querySelectorAll('h3,h4,p,td,th,li,small,b,strong,span,em,div')].filter(el=>[...el.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()));
 texts.forEach(el=>{if(el.dataset.fitBase)el.style.fontSize=el.dataset.fitBase+'px';});[...content.children].forEach(k=>{k.style.zoom='';});
-const fixed=document.body.classList.contains('presenting')||document.body.classList.contains('viewer-fixed');if(!fixed)return;
+const fixed=document.body.classList.contains('presenting')||document.body.classList.contains('viewer-fixed');if(!fixed||content.closest('.slide[data-view="callback"]')&&!presenting)return;
 const boxes=[content,...(board?[board]:[])],over=()=>boxes.some(b=>b.scrollHeight>b.clientHeight+2)||[...content.querySelectorAll('.story-cell')].some(c=>c.scrollHeight>c.clientHeight+2);if(!over())return;
 texts.forEach(el=>{if(!el.dataset.fitBase)el.dataset.fitBase=parseFloat(getComputedStyle(el).fontSize)||16;});
 if(board){for(let f=.95;f>=.6&&over();f=Math.round((f-.05)*100)/100)texts.forEach(el=>{el.style.fontSize=(el.dataset.fitBase*f).toFixed(2)+'px';});}if(over()){const kids=[...content.children];for(let z=.96;z>=.6&&over();z=Math.round((z-.03)*100)/100)kids.forEach(k=>{k.style.zoom=z;});}}
