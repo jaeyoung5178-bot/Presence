@@ -1,4 +1,4 @@
-import * as M from './model.js?v=20261202-active-cohort5';
+import * as M from './model.js?v=20261203-tenure-trend1';
 
 // All content is drawn as editable PowerPoint text, tables, shapes and charts.
 // The only runtime dependency is the same-origin, locally vendored bundle.
@@ -121,23 +121,48 @@ function weekly(slide,d,v,pptx) {
   table(slide,['팀원',...weeks.map((_,i)=>`W${i+1}`),'합계'],rows.map(m=>[m.name,...weeks.map((_,i)=>fmt(m.scores?.[i])),fmt(M.financialMemberMetric(d,m).sales)]),7.25,1.58,widths,{fontSize:12,rowH:.43,footer:['팀 합계',...values.map(fmt),fmt(totals.sales)]});
 }
 function personalRejectionTrend(slide,d,pptx,trend){
-  const {rows,combined,people}=trend,labels=rows.map(row=>Number(row.month.slice(5))+'월'),rate=row=>(row.rate==null?'—':pct(row.rate))+(row.partial?' *':'');
-  const maximum=Math.max(50,Math.ceil(Math.max(...people.flatMap(person=>person.months.map(row=>row.rate||0)))/10)*10);
-  slide.addChart(pptx.ChartType.line,people.map(person=>({name:person.name,labels,values:person.months.map(row=>row.rate)})),{
-    x:.7,y:1.6,w:6.8,h:4.55,showLegend:false,showTitle:false,showValue:false,
-    chartColors:people.map(person=>person.color),lineSize:2.2,lineDataSymbol:'circle',lineDataSymbolSize:5,
-    catAxisLabelFontFace:FONT,catAxisLabelFontSize:13,valAxisLabelFontSize:10,valAxisMinVal:0,valAxisMaxVal:maximum,
-    valAxisLabelFormatCode:'0"%"',displayBlanksAs:'gap',valGridLine:{color:C.line,width:.4},
-    catAxisLineShow:false,valAxisLineShow:false,catAxisLabelColor:C.ink,valAxisLabelColor:C.muted});
-  table(slide,['팀원',...labels,'확인월 합산'],people.map(person=>[{text:person.name,options:{color:person.color,bold:true}},...person.months.map(rate),rate(person.combined)]),7.65,1.7,[1.45,.87,.87,.87,.97],{fontSize:11,rowH:.35});
-  box(slide,'3개월 통합 리젝률',.7,6.2,2.4,.24,13,{color:C.muted});
-  box(slide,rate(combined),3.08,6.1,2.4,.42,27,{bold:true,color:C.blue});
-  box(slide,`순리젝 ${fmt(combined.netReject)}건 / 세일즈 ${fmt(combined.sales)}건`,5.65,6.23,6.98,.22,12,{color:C.muted});
-  box(slide,'— 해당 월 비교 기록 없음 · 통합 리젝률 = 순리젝 합계 ÷ 세일즈 합계'+(combined.partial?' · * '+(M.rejectionCoverageNote(d)):''),.7,6.57,11.93,.38,9.5,{color:C.muted});
+  const {rows,combined,groups,maximum,asOf}=trend,labels=rows.map(row=>Number(row.month.slice(5))+'월'),rate=row=>(row?.rate==null?'—':pct(row.rate))+(row?.partial?' *':'');
+  const visible=groups.filter(group=>group.id!=='unknown'),unknown=groups.find(group=>group.id==='unknown'),lastLabel=labels.at(-1);
+  box(slide,(asOf||'기준일 미확인')+' 필드 종료일 기준 · 실제 근무 시작일로 4개월 구분 · 경력순 정렬',.7,1.4,11.93,.19,10,{color:C.muted});
+  visible.forEach((group,i)=>{
+    const x=.7+i*6.1,w=5.83;
+    box(slide,group.label+' · '+group.people.length+'명',x,1.75,2.1,.28,18,{bold:true});
+    const extreme=(people,title)=>lastLabel+' '+(people.length>1?'공동 ':'')+title+'  '+(people.length?people.map(person=>person.name+' '+rate(person.months.at(-1))).join(' · '):'확인 기록 없음');
+    box(slide,extreme(group.highest,'최고'),x+2.15,1.7,w-2.15,.2,10,{color:C.red,align:'right'});
+    box(slide,extreme(group.lowest,'최저'),x+2.15,1.96,w-2.15,.2,10,{color:C.green,align:'right'});
+    if(group.people.length){
+      slide.addChart(pptx.ChartType.line,group.people.map(person=>({name:person.name,labels,values:person.months.map(row=>row.rate)})),{
+        x,y:2.2,w,h:1.7,showLegend:false,showTitle:false,showValue:false,
+        chartColors:group.people.map(person=>person.color),lineSize:2.1,lineDataSymbol:'circle',lineDataSymbolSize:4.5,
+        catAxisLabelFontFace:FONT,catAxisLabelFontSize:11,valAxisLabelFontSize:9,valAxisMinVal:0,valAxisMaxVal:maximum,valAxisMajorUnit:maximum/4,
+        valAxisLabelFormatCode:'0"%"',displayBlanksAs:'gap',valGridLine:{color:C.line,width:.4},
+        catAxisLineShow:false,valAxisLineShow:false,catAxisLabelColor:C.ink,valAxisLabelColor:C.muted});
+      table(slide,['팀원',...labels,'3개월 합산'],group.people.map(person=>[{text:person.name,options:{color:person.color,bold:true}},...person.months.map(rate),rate(person.combined)]),x,4.08,[1.25,1,1,1,1.58],{fontSize:10.5,rowH:.22});
+    }else box(slide,'해당 경력의 비교 기록이 없습니다.',x,2.8,w,.3,13,{color:C.muted});
+  });
+  box(slide,'3개월 통합 리젝률',.7,6.57,2.3,.22,12,{color:C.muted});
+  box(slide,rate(combined),2.9,6.45,1.7,.4,25,{bold:true,color:C.blue});
+  box(slide,'순리젝 '+fmt(combined.netReject)+'건 / 세일즈 '+fmt(combined.sales)+'건',4.9,6.58,7.73,.2,11,{color:C.muted});
+  box(slide,'리젝률은 낮을수록 좋습니다 · — 비교 기록 없음 · 통합 리젝률 = 순리젝 합계 ÷ 세일즈 합계'+(unknown?' · 시작일 확인 필요: '+unknown.people.map(person=>person.name).join('·'):'')+(combined.partial?' · * '+M.rejectionCoverageNote(d):''),.7,6.9,11.93,.22,9,{color:C.muted});
 }
 
-function rejectionTrend(slide,d,pptx) {
+function unknownRejectionTrend(slide,d,pptx,trend,items){
+  const people=items||trend.groups.find(group=>group.id==='unknown')?.people||[],labels=trend.rows.map(row=>Number(row.month.slice(5))+'월'),rate=row=>(row?.rate==null?'—':pct(row.rate))+(row?.partial?' *':'');
+  box(slide,'근무 시작일이 확인되기 전까지 4개월 그룹에 임의 배정하지 않습니다.',.7,1.46,11.93,.3,13,{color:C.muted});
+  slide.addChart(pptx.ChartType.line,people.map(person=>({name:person.name,labels,values:person.months.map(row=>row.rate)})),{
+    x:.7,y:2.06,w:6.4,h:3.9,showLegend:false,showTitle:false,showValue:false,chartColors:people.map(person=>person.color),
+    lineSize:2.1,lineDataSymbol:'circle',lineDataSymbolSize:5,catAxisLabelFontFace:FONT,catAxisLabelFontSize:12,
+    valAxisLabelFontSize:10,valAxisMinVal:0,valAxisMaxVal:trend.maximum,valAxisMajorUnit:trend.maximum/4,valAxisLabelFormatCode:'0"%"',
+    displayBlanksAs:'gap',valGridLine:{color:C.line,width:.4},catAxisLineShow:false,valAxisLineShow:false,
+    catAxisLabelColor:C.ink,valAxisLabelColor:C.muted});
+  table(slide,['팀원',...labels,'3개월 합산'],people.map(person=>[{text:person.name,options:{color:person.color,bold:true}},...person.months.map(rate),rate(person.combined)]),7.35,2.1,[1.38,.85,.85,.85,1.2],{fontSize:11.5,rowH:.35});
+  box(slide,'근무 시작일 확인 필요 · '+people.map(person=>person.name).join(' · '),.7,6.42,11.93,.27,12,{color:C.muted});
+  box(slide,'리젝률은 낮을수록 좋습니다 · — 해당 월 비교 기록 없음',.7,6.82,11.93,.23,10,{color:C.muted});
+}
+
+function rejectionTrend(slide,d,pptx,v) {
   const trend=M.rejectionTrend(d);if(!trend)return empty(slide,'리젝 추이 원본을 확인해 주세요.');
+  if(v?.kind==='unknown')return unknownRejectionTrend(slide,d,pptx,trend,v.items);
   if(trend.people.length)return personalRejectionTrend(slide,d,pptx,trend);const {rows,combined}=trend,labels=rows.map(row=>Number(row.month.slice(5))+'월');
   slide.addChart(pptx.ChartType.line,[{name:'순리젝률',labels,values:rows.map(row=>row.rate)}],
     {x:.7,y:1.62,w:8.02,h:2.9,catAxisLabelFontFace:FONT,catAxisLabelFontSize:13,valAxisLabelFontSize:10,
@@ -324,6 +349,11 @@ export function buildPptx({draft,views,month,logoData},PptxGenJS) {
     const at=pages.reduce((last,v,i)=>v.id==='sales'&&v.kind!=='note'?i:last,-1);
     if(at>=0)pages.splice(at+1,0,{id:'rejectionTrend',c:0,title:'3개월 리젝 추이',key:'rejectionTrend:0'});
   }
+  const unknownTrend=M.rejectionTrend(d)?.groups.find(group=>group.id==='unknown');
+  if(unknownTrend?.people.length&&!pages.some(v=>v.id==='rejectionTrend'&&v.kind==='unknown')){
+    const at=pages.findIndex(v=>v.id==='rejectionTrend');
+    if(at>=0)for(let start=0;start<unknownTrend.people.length;start+=7)pages.splice(at+1+start/7,0,{id:'rejectionTrend',c:0,kind:'unknown',title:'리젝 추이 · 근무 시작일 확인 필요',items:unknownTrend.people.slice(start,start+7),part:start/7,parts:Math.ceil(unknownTrend.people.length/7)});
+  }
   if((d.month==='2026-10'||M.compactFinancialTables(d))&&members.length<=10){
     for(const id of ['sales','weekly','income']){
       const first=pages.findIndex(v=>v.id===id);if(first<0)continue;
@@ -340,7 +370,7 @@ export function buildPptx({draft,views,month,logoData},PptxGenJS) {
     slide.addNotes(`Presence Team Recap · ${d.month}\n원본 페이지 ${index+1}/${pages.length}: ${v.noteTitle||v.title}\n저장 버전 ${d.revision||0}\n모든 수치는 전달된 리캡 스냅샷 기준입니다. 빈값은 미확인 상태입니다.`);
     if(v.kind==='goals'){goalPage(slide,d,v);return;}
     if(v.kind==='note'){box(slide,v.items||v.noteText||'기록된 내용이 없습니다.',.85,1.75,11.63,4.8,24,{valign:'top',breakLine:false});return;}
-    switch(v.id){case'cover':cover(slide,d);break;case'contents':contents(slide);break;case'sales':sales(slide,d,v);break;case'rejectionTrend':rejectionTrend(slide,d,pptx);break;case'weekly':weekly(slide,d,v,pptx);break;case'income':income(slide,d,v);break;case'recruit':recruit(slide,d,v);break;case'rank':recruit(slide,d,v,true);break;case'qc':qc(slide,d,v);break;case'wins':case'challenges':stories(slide,d,v);break;case'callback':callback(slide,d,v);break;case'learning':learning(slide,d,v);break;case'ic':ic(slide,d,v);break;case'tree':tree(slide,d,v,pptx,index);break;case'promotion':promotion(slide,d,v,pptx,index);break;case'upcomingSchedule':upcomingSchedule(slide,d);break;case'ownerFeedback':ownerFeedback(slide,d);break;case'overview':overview(slide,d);break;default:throw new Error(`지원하지 않는 리캡 페이지: ${v.id}`);}
+    switch(v.id){case'cover':cover(slide,d);break;case'contents':contents(slide);break;case'sales':sales(slide,d,v);break;case'rejectionTrend':rejectionTrend(slide,d,pptx,v);break;case'weekly':weekly(slide,d,v,pptx);break;case'income':income(slide,d,v);break;case'recruit':recruit(slide,d,v);break;case'rank':recruit(slide,d,v,true);break;case'qc':qc(slide,d,v);break;case'wins':case'challenges':stories(slide,d,v);break;case'callback':callback(slide,d,v);break;case'learning':learning(slide,d,v);break;case'ic':ic(slide,d,v);break;case'tree':tree(slide,d,v,pptx,index);break;case'promotion':promotion(slide,d,v,pptx,index);break;case'upcomingSchedule':upcomingSchedule(slide,d);break;case'ownerFeedback':ownerFeedback(slide,d);break;case'overview':overview(slide,d);break;default:throw new Error(`지원하지 않는 리캡 페이지: ${v.id}`);}
   });
   if(pptx._slides.length!==pages.length)throw new Error('PPTX 페이지 수를 확인해 주세요.');
   return pptx;

@@ -278,17 +278,9 @@ export function reportEvents(draft = {}) {
 }
 export function reportRecruiting(draft = {}) {
   const summary=recruitingSummary(draft.recruiting,draft.month),rows=summary.rows.filter(person=>!isPresentationExcluded(draft,person));
+  // A monthly first-field cohort is historical evidence, including people who later left.
+  // Current performance and recruiter rows continue to use the active presentation scope.
   const cohort=summary.firstFieldCohort?clone(summary.firstFieldCohort):null;
-  if(cohort){
-    const original=arr(cohort.firstFieldVerifiedMembers);
-    for(const [key,value] of Object.entries(cohort))if(Array.isArray(value))cohort[key]=value.filter(person=>!isPresentationExcluded(draft,typeof person==='string'?{name:person}:person));
-    if(original.length&&arr(cohort.firstFieldVerifiedMembers).length!==original.length){
-      cohort.count=arr(cohort.firstFieldVerifiedMembers).length;cohort.registeredJoinCount=cohort.count;
-      cohort.dailyRecordsVerifiedCount=arr(cohort.dailyRecordsVerifiedMembers).length;
-      cohort.presenceVerified=null;cohort.externalVerified=null;cohort.unattributed=cohort.count;
-      for(const row of rows){row.starter=null;row.starters=null;}
-    }
-  }
   return {...summary,rows,firstFieldCohort:cohort,knownStarter:sum(rows,row=>row.starter),individualScope:'재직 팀원'};
 }
 
@@ -350,6 +342,36 @@ export function financialTotals(draft = {}) {
     partialReject:!strict.rejectComplete,rejectCoverage:{entered:sum(coverageMetrics,row => row.rejectCoverage.entered),expected:sum(coverageMetrics,row => row.rejectCoverage.expected)}};
 }
 
+// Tenure is measured at the selected recap's final field day, using calendar months.
+const calendarDate = value => {
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return null;
+  const parsed=new Date(value+'T00:00:00Z');
+  return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===value?value:null;
+};
+function calendarMonthsAfter(value,count){
+  const date=new Date(value+'T00:00:00Z'),day=date.getUTCDate();
+  date.setUTCDate(1);date.setUTCMonth(date.getUTCMonth()+count);
+  const last=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).getUTCDate();
+  date.setUTCDate(Math.min(day,last));return date.toISOString().slice(0,10);
+}
+export function rejectionTrendGroups(draft,people=[]){
+  const fieldEnds=arr(draft.weeks).map(week=>calendarDate(week.end)).filter(Boolean).sort();
+  const asOf=fieldEnds.at(-1)||(monthValid(draft.month)?new Date(Date.UTC(Number(draft.month.slice(0,4)),Number(draft.month.slice(5)),0)).toISOString().slice(0,10):null);
+  const definitions=[['experienced','4개월 이상'],['developing','4개월 미만'],['unknown','근무 시작일 확인 필요']];
+  const groups=definitions.map(([id,label])=>({id,label,people:[]}));
+  for(const person of people){
+    const join=calendarDate(person.join),key=!join||!asOf||join>asOf?'unknown':calendarMonthsAfter(join,4)<=asOf?'experienced':'developing';
+    groups.find(group=>group.id===key).people.push(person);
+  }
+  for(const group of groups){
+    group.people.sort((a,b)=>(calendarDate(a.join)||'9999').localeCompare(calendarDate(b.join)||'9999')||a.name.localeCompare(b.name,'ko'));
+    const current=group.people.filter(person=>num(person.months.at(-1)?.rate)!=null);
+    const extreme=which=>{if(!current.length)return [];const target=Math[which](...current.map(person=>person.months.at(-1).rate));return current.filter(person=>Math.abs(person.months.at(-1).rate-target)<1e-9);};
+    group.highest=extreme('max');group.lowest=extreme('min');
+  }
+  return {asOf,groups:groups.filter(group=>group.id!=='unknown'||group.people.length),maximum:Math.max(120,Math.ceil(Math.max(0,...people.flatMap(person=>person.months.map(row=>row.rate??0)))/20)*20)};
+}
+
 export function rejectionTrend(draft = {}) {
   const history = draft.rejectionTrend?.history;
   if (!monthValid(draft.month) || !Array.isArray(history) || history.length !== 2) return null;
@@ -380,7 +402,8 @@ export function rejectionTrend(draft = {}) {
   const union = new Map();
   if (personal) for (const entry of history) for (const member of entry.members) union.set(member.id,{id:member.id,name:member.name});
   for (const member of arr(draft.members)) if(!personal || union.has(member.id) || financialMemberMetric(draft,member).reject != null) union.set(member.id,member);
-  const people = personal ? [...union.values()].filter(member=>!isPresentationExcluded(draft,member)).sort((a,b) => String(a.id).localeCompare(String(b.id))).map((member,i) => {
+  const colorById = new Map([...union.keys()].sort((a,b)=>String(a).localeCompare(String(b))).map((id,i)=>[id,colors[i%colors.length]]));
+  const people = personal ? [...union.values()].filter(member=>!isPresentationExcluded(draft,member)).sort((a,b) => String(a.id).localeCompare(String(b.id))).map(member => {
     const months = history.map(entry => {
       const saved = entry.members.find(row => row.id === member.id);
       if (!saved || num(saved.sales) == null) return {month:entry.month,sales:null,netReject:null,rate:null};
@@ -392,9 +415,9 @@ export function rejectionTrend(draft = {}) {
     months.push({month:draft.month,sales:current?.rejectSales ?? current?.sales ?? null,netReject:current?.reject ?? null,rate:current?.rejectRate ?? null,partial:current?.partialReject === true});
     const known = months.filter(row => row.sales != null && row.netReject != null);
     const sales = known.length ? sum(known,row => row.sales) : null,netReject = known.length ? sum(known,row => row.netReject) : null;
-    return {id:member.id,name:member.name,color:colors[i%colors.length],months,combined:{sales,netReject,rate:ratio(netReject,sales),knownMonths:known.length,partial:months.some(row => row.partial || row.sales != null && row.netReject == null)}};
+    return {id:member.id,name:member.name,join:calendarDate(member.join)||calendarDate(arr(draft.roster).find(row=>(row.id||row.uid)===member.id)?.join)||null,color:colorById.get(member.id),months,combined:{sales,netReject,rate:ratio(netReject,sales),knownMonths:known.length,partial:months.some(row => row.partial || row.sales != null && row.netReject == null)}};
   }).filter(person=>person.months.some(row=>row.rate!=null)) : [];
-  return {rows,combined,people};
+  return {rows,combined,people,...rejectionTrendGroups(draft,people)};
 }
 
 export function recruitingSummary(input, month = '') {
