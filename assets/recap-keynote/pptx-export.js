@@ -1,4 +1,4 @@
-import * as M from './model.js?v=20261203-optional-stories1';
+import * as M from './model.js?v=20261203-categorical-trend1';
 
 // All content is drawn as editable PowerPoint text, tables, shapes and charts.
 // The only runtime dependency is the same-origin, locally vendored bundle.
@@ -140,10 +140,10 @@ function personalRejectionTrend(slide,d,pptx,trend){
       table(slide,['팀원',...labels,'3개월 합산'],group.people.map(person=>[{text:person.name,options:{color:person.color,bold:true}},...person.months.map(rate),rate(person.combined)]),x,4.08,[1.25,1,1,1,1.58],{fontSize:10.5,rowH:.22});
     }else box(slide,'해당 경력의 비교 기록이 없습니다.',x,2.8,w,.3,13,{color:C.muted});
   });
-  box(slide,'3개월 통합 리젝률',.7,6.57,2.3,.22,12,{color:C.muted});
-  box(slide,rate(combined),2.9,6.45,1.7,.4,25,{bold:true,color:C.blue});
-  box(slide,'순리젝 '+fmt(combined.netReject)+'건 / 세일즈 '+fmt(combined.sales)+'건',4.9,6.58,7.73,.2,11,{color:C.muted});
-  box(slide,'리젝률은 낮을수록 좋습니다 · — 비교 기록 없음 · 통합 리젝률 = 순리젝 합계 ÷ 세일즈 합계'+(unknown?' · 시작일 확인 필요: '+unknown.people.map(person=>person.name).join('·'):'')+(combined.partial?' · * '+M.rejectionCoverageNote(d):''),.7,6.9,11.93,.22,9,{color:C.muted});
+  box(slide,'3개월 통합 리젝률',.7,6.42,2.3,.22,12,{color:C.muted});
+  box(slide,rate(combined),2.9,6.3,1.7,.4,25,{bold:true,color:C.blue});
+  box(slide,'순리젝 '+fmt(combined.netReject)+'건 / 세일즈 '+fmt(combined.sales)+'건',4.9,6.43,7.73,.2,11,{color:C.muted});
+  box(slide,'리젝률은 낮을수록 좋습니다 · — 비교 기록 없음 · 통합 리젝률 = 순리젝 합계 ÷ 세일즈 합계'+(unknown?' · 시작일 확인 필요: '+unknown.people.map(person=>person.name).join('·'):'')+(combined.partial?' · * '+M.rejectionCoverageNote(d):''),.7,6.77,11.93,.18,9,{color:C.muted});
 }
 
 function unknownRejectionTrend(slide,d,pptx,trend,items){
@@ -157,7 +157,7 @@ function unknownRejectionTrend(slide,d,pptx,trend,items){
     catAxisLabelColor:C.ink,valAxisLabelColor:C.muted});
   table(slide,['팀원',...labels,'3개월 합산'],people.map(person=>[{text:person.name,options:{color:person.color,bold:true}},...person.months.map(rate),rate(person.combined)]),7.35,2.1,[1.38,.85,.85,.85,1.2],{fontSize:11.5,rowH:.35});
   box(slide,'근무 시작일 확인 필요 · '+people.map(person=>person.name).join(' · '),.7,6.42,11.93,.27,12,{color:C.muted});
-  box(slide,'리젝률은 낮을수록 좋습니다 · — 해당 월 비교 기록 없음',.7,6.82,11.93,.23,10,{color:C.muted});
+  box(slide,'리젝률은 낮을수록 좋습니다 · — 해당 월 비교 기록 없음',.7,6.76,11.93,.18,10,{color:C.muted});
 }
 
 function rejectionTrend(slide,d,pptx,v) {

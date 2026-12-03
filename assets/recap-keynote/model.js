@@ -386,11 +386,12 @@ export function rejectionTrendGroups(draft,people=[]){
 }
 
 export function rejectionPersonColor(value){
-  let hash=2166136261;for(const char of String(value)){hash^=char.charCodeAt(0);hash=Math.imul(hash,16777619);}hash>>>=0;
-  const hue=(hash%360)/60,saturation=(58+(hash>>>10)%14)/100,lightness=(34+(hash>>>19)%9)/100;
-  const chroma=(1-Math.abs(2*lightness-1))*saturation,x=chroma*(1-Math.abs(hue%2-1)),offset=lightness-chroma/2;
-  const rgb=hue<1?[chroma,x,0]:hue<2?[x,chroma,0]:hue<3?[0,chroma,x]:hue<4?[0,x,chroma]:hue<5?[x,0,chroma]:[chroma,0,x];
-  return rgb.map(channel=>Math.round((channel+offset)*255).toString(16).padStart(2,'0')).join('').toUpperCase();
+  // A fixed seed and categorical slots keep identities stable when the cohort changes.
+  const palette=['1F64B5','B85C0B','22833C','BF3434','8552AD','815B40','087C8C','BA4792','626B73','6B751E'];
+  let hash=(2166136261^4750)>>>0;for(const char of String(value))hash=Math.imul(hash^char.charCodeAt(0),16777619);
+  hash^=hash>>>16;hash=Math.imul(hash,2246822507);hash^=hash>>>13;hash=Math.imul(hash,3266489909);hash=(hash^(hash>>>16))>>>0;
+  const base=palette[hash%palette.length],delta=((hash>>>8)%13)-6;
+  return base.match(/../g).map(channel=>Math.max(0,Math.min(255,parseInt(channel,16)+delta)).toString(16).padStart(2,'0')).join('').toUpperCase();
 }
 
 export function rejectionTrend(draft = {}) {
