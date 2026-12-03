@@ -27,7 +27,7 @@ assert.equal(M.memberMetric({scores:[10],rejectWeeks:[{cl:4,sw:0,clResub:'bad',s
 assert.equal(M.memberMetric({scores:[10],rejectWeeks:[{cl:4,sw:0,resubTotal:3,clResub:null,swResub:null}]}).resub,3);
 assert.equal(M.memberMetric({scores:[10],rejectWeeks:[{cl:4,sw:0,resubTotal:-1}]}).resub,null);
 
-const make=month=>({version:1,month,weeks:M.schedule(month),members:[{id:'example',name:'예시',role:'LR',days:4,
+const make=month=>({version:1,month,weeks:M.schedule(month),members:[{id:'example',name:'예시',join:'2030-01-01',role:'LR',days:4,
   scores:M.schedule(month).map((_,i)=>i?0:80),incomeWeeks:M.schedule(month).map(()=>0),
   rejectWeeks:M.schedule(month).map((_,i)=>({cl:i?0:40,sw:0,clResub:i?0:8,swResub:0})),bond:-12500,bep:0}],
   roster:[],tree:[],events:[],wins:[],challenges:[],learning:[],promotions:[],callbacks:{},callbackDays:{},qc:{},icPlans:{},goals:{},notes:{sales:'성과 회고'},recruiting:{rows:[]}});
@@ -93,13 +93,13 @@ assert(pptx._slides[1].calls.some(call=>call[0]==='text'&&call[1]==='27.0%'));
 assert.equal(P.buildPptx({draft,views:[oldViews[0],{id:'rejectionTrend',c:0},oldViews[1]]},Pptx)._slides.length,3);
 const partialPptx=P.buildPptx({draft:entered,views:oldViews},Pptx);
 assert(partialPptx._slides[1].calls.some(call=>call[0]==='text'&&call[1]==='27.0% *'));
-const personal=structuredClone(draft);personal.members=Array.from({length:10},(_,i)=>({...structuredClone(draft.members[0]),id:'example'+i,name:'예시'+i}));
+const personal=structuredClone(draft);personal.members=Array.from({length:10},(_,i)=>({...structuredClone(draft.members[0]),id:'example'+i,name:'예시'+i,join:i<7?'2030-01-01':'2031-02-01'}));
 personal.rejectionTrend.history.forEach((entry,monthIndex)=>{entry.members=personal.members.slice(0,8+monthIndex).map((member,i)=>({id:member.id,name:member.name,sales:100,rawReject:10+i*3+monthIndex,resub:1}));});
 const personalTrend=M.rejectionTrend(personal);assert.equal(personalTrend.people.length,10);assert.equal(new Set(personalTrend.people.map(row=>row.color)).size,10);
 const newest=personalTrend.people.find(row=>row.id==='example9');assert.deepEqual(newest.months.map(row=>row.rate),[null,null,40]);assert.equal(newest.combined.rate,40);
-const personalPptx=P.buildPptx({draft:personal,views:oldViews},Pptx),personalChart=personalPptx._slides[1].calls.find(call=>call[0]==='chart');
-assert.equal(personalPptx._slides.length,3);assert.equal(personalChart[2].length,10);assert.equal(new Set(personalChart[3].chartColors).size,10);assert.equal(personalChart[3].showValue,false);assert.equal(personalChart[3].displayBlanksAs,'gap');
-assert.deepEqual(personalChart[2].find(row=>row.name==='예시9').values,[null,null,40]);
+const personalPptx=P.buildPptx({draft:personal,views:oldViews},Pptx),personalCharts=personalPptx._slides[1].calls.filter(call=>call[0]==='chart'),personalChart=personalCharts[0];
+assert.equal(personalPptx._slides.length,3);assert.deepEqual(personalCharts.map(call=>call[2].length),[7,3]);assert.equal(new Set(personalCharts.flatMap(call=>call[3].chartColors)).size,10);assert.equal(personalChart[3].showValue,false);assert.equal(personalChart[3].displayBlanksAs,'gap');
+assert.deepEqual(personalCharts[1][2].find(row=>row.name==='예시9').values,[null,null,40]);
 personal.rejectionTrend.history[0].members.push({id:'former',name:'이전 예시',sales:50,rawReject:5,resub:0});
 const unionTrend=M.rejectionTrend(personal);assert.equal(unionTrend.people.length,11);assert.equal(new Set(unionTrend.people.map(row=>row.color)).size,11);
 const former=unionTrend.people.find(row=>row.id==='former');assert.deepEqual(former.months.map(row=>row.rate),[10,null,null]);assert.equal(former.combined.knownMonths,1);assert.equal(former.combined.rate,10);
@@ -113,3 +113,20 @@ const schedulePptx=P.buildPptx({draft:schedule,views:[{id:'upcomingSchedule',c:8
 for(const call of schedulePptx._slides[0].calls.filter(call=>call[0]==='shape'&&call[1]==='rect'))assert(call[2].y+call[2].h<6.7);
 for(const month of ['2031-01','2031-02'])assert.equal(P.buildPptx({draft:make(month),views:[oldViews[0]]},Pptx)._slides.length,1);
 console.log('PASS authoritative resubmit zero/fallback/missing, signed bond, weighted history/current derivation, immutable snapshots, unchanged prior-month views, exactly one editable trend chart/table');
+
+const boundaryPeople=[
+{id:'old',name:'경력',join:'2030-11-23',months:[{rate:null},{rate:0},{rate:40}]},
+{id:'edge',name:'경계',join:'2030-11-24',months:[{rate:0},{rate:0},{rate:0}]},
+{id:'new',name:'신입',join:'2030-11-25',months:[{rate:null},{rate:0},{rate:40}]},
+{id:'unknown',name:'확인중',join:null,months:[{rate:null},{rate:null},{rate:null}]}
+];
+const end='2031-03-24',cohorts=M.rejectionTrendGroups({month:'2031-03',weeks:[{end}]},boundaryPeople);
+assert.equal(cohorts.asOf,end);assert.deepEqual(cohorts.groups.map(g=>g.people.map(p=>p.id)),[['old','edge'],['new'],['unknown']]);
+assert.deepEqual(cohorts.groups[0].lowest.map(p=>p.id),['edge']);assert.deepEqual(cohorts.groups[0].highest.map(p=>p.id),['old']);assert.deepEqual(cohorts.groups[2].lowest,[]);
+assert.equal(cohorts.maximum,120);
+const monthEnd=M.rejectionTrendGroups({month:'2031-02'},[{...boundaryPeople[0],join:'2030-10-31'}]);
+assert.equal(monthEnd.groups[0].people.length,1);
+const historical=structuredClone(personal);historical.recruiting={rows:[],firstFieldCohort:{month:historical.month,count:1,conversion:null,firstFieldVerifiedMembers:[{name:'퇴사 예시'}]}};
+historical.lifecycle={excludedNames:['퇴사 예시']};
+assert.equal(M.reportRecruiting(historical).firstFieldCohort.count,1);assert.equal(M.reportRecruiting(historical).firstFieldCohort.firstFieldVerifiedMembers.length,1);
+console.log('PASS calendar-month tenure boundary, missing join separate, zero/null extrema, common axis and historical first-field retention');
