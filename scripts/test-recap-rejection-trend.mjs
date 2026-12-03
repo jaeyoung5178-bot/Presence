@@ -140,3 +140,29 @@ const originalColors=new Map(M.rejectionTrend(missingJoin).people.map(person=>[p
 const lifecycle=structuredClone(missingJoin);lifecycle.members[0].status='retired';
 for(const person of M.rejectionTrend(lifecycle).people)assert.equal(person.color,originalColors.get(person.id));
 console.log('PASS unknown-tenure native chart/table fallback and cohort-independent stable identity colors');
+
+const calendarSource={users:{example:{uid:'example',name:'예시',role:'LR',status:'active'}},memberInfo:{예시:{join:'2031-03-05'}},sales:{
+ '2031-02-28|예시':{uid:'example',count:2,checked:true},
+ '2031-03-01|예시':{uid:'example',count:3,checked:true},
+ '2031-03-05|예시':{uid:'example',count:0,checked:true},
+ '2031-03-06|예시':{uid:'example',count:2,checked:true},
+ '2031-03-07|예시':{uid:'example',count:2,na:true},
+ '2031-03-08|예시':{uid:'example',count:2,rally:true},
+ '2031-03-09|예시':{uid:'example',count:2,cleared:true},
+ '2031-03-10|예시':{uid:'example',count:2,excluded:true},
+ '2031-03-11|예시':{uid:'example',count:2,beforeFirstField:true},
+ '2031-03-12|예시':{uid:'example',count:0,checked:false},
+ '2031-03-31|예시':{uid:'example',count:1,checked:true}
+}};
+const cal=M.hydrateLiveDraft(calendarSource,'2031-03'),cm=cal.members.find(m=>m.id==='example');
+assert.equal(cal.callbackCalendar.start,'2031-03-01');assert.equal(cal.callbackCalendar.end,'2031-03-31');assert.equal(M.callbackDays(cal,cm),3);assert.notEqual(cm.days,3);
+cal.callbackDays.example=0;cal.callbacks.example=0;
+const synced=M.hydrateLiveDraft(calendarSource,'2031-03',cal);assert.equal(M.callbackDays(synced,synced.members[0]),0);assert.equal(synced.callbacks.example,0);
+delete synced.callbackDays.example;assert.equal(M.callbackDays(synced,synced.members[0]),3);
+assert.equal(M.callbackDays({month:'2031-03'},cm),null);
+const beforeSign=cal.liveSource.signature;calendarSource.sales['2031-03-30|예시']={uid:'example',count:0,checked:true};
+assert.notEqual(M.hydrateLiveDraft(calendarSource,'2031-03',cal).liveSource.signature,beforeSign);
+for(const id of ['a','b','c'])assert.equal(M.rejectionPersonColor(id),M.rejectionPersonColor(id));
+const added=structuredClone(personal);added.members.push({...structuredClone(added.members[0]),id:'0',name:'새 인원'});
+const beforeAdded=new Map(M.rejectionTrend(personal).people.map(p=>[p.id,p.color]));for(const p of M.rejectionTrend(added).people)if(beforeAdded.has(p.id))assert.equal(p.color,beforeAdded.get(p.id));
+console.log('PASS full calendar month callback field days, checked-zero/ineligible dates, explicit zero override persistence, late full-month sync and UID-derived stable colors');
