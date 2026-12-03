@@ -289,6 +289,12 @@ export function performanceMembers(draft = {}) {
 export function reportEvents(draft = {}) {
   return arr(draft.events).filter(event=>{const date=dateOnly(event.date);if(date)return date.slice(0,7)===draft.month;const start=dateOnly(event.dateRange?.start),end=dateOnly(event.dateRange?.end);return !!(start&&end&&start.slice(0,7)===draft.month&&end.slice(0,7)===draft.month);});
 }
+// Remove presentation-only attribution clauses without changing source evidence or counts.
+export function cleanRecruitingCaption(value){
+  const attribution=/^(?:외부\s*리쿠르터\s*[\d,]+\s*명|귀속\s*(?:확인\s*중|미확정)\s*[\d,]+\s*명|담당\s*확인\s*[\d,]+\s*명|(?:담당\s*)?미확인\s*[\d,]+\s*명)$/;
+  return String(value??'').split(/\s*·\s*/).map(part=>part.trim()).filter(part=>part&&!attribution.test(part)).map(part=>/^담당\s*확인\s*합계$/.test(part)?'기록 합계':part).join(' · ');
+}
+
 export function reportRecruiting(draft = {}) {
   const summary=recruitingSummary(draft.recruiting,draft.month),rows=summary.rows.filter(person=>!isPresentationExcluded(draft,person));
   // A monthly first-field cohort is historical evidence, including people who later left.
