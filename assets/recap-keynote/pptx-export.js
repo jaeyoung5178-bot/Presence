@@ -132,12 +132,12 @@ function personalRejectionTrend(slide,d,pptx,trend){
     box(slide,extreme(group.lowest,'최저'),x+2.15,1.96,w-2.15,.2,10,{color:C.green,align:'right'});
     if(group.people.length){
       slide.addChart(pptx.ChartType.line,group.people.map(person=>({name:person.name,labels,values:person.months.map(row=>row.rate)})),{
-        x,y:2.27,w,h:2.12,showLegend:false,showTitle:false,showValue:false,
+        x,y:2.2,w,h:1.7,showLegend:false,showTitle:false,showValue:false,
         chartColors:group.people.map(person=>person.color),lineSize:2.1,lineDataSymbol:'circle',lineDataSymbolSize:4.5,
         catAxisLabelFontFace:FONT,catAxisLabelFontSize:11,valAxisLabelFontSize:9,valAxisMinVal:0,valAxisMaxVal:maximum,valAxisMajorUnit:maximum/4,
         valAxisLabelFormatCode:'0"%"',displayBlanksAs:'gap',valGridLine:{color:C.line,width:.4},
         catAxisLineShow:false,valAxisLineShow:false,catAxisLabelColor:C.ink,valAxisLabelColor:C.muted});
-      table(slide,['팀원',...labels,'3개월 합산'],group.people.map(person=>[{text:person.name,options:{color:person.color,bold:true}},...person.months.map(rate),rate(person.combined)]),x,4.55,[1.25,1,1,1,1.58],{fontSize:10.5,rowH:.22});
+      table(slide,['팀원',...labels,'3개월 합산'],group.people.map(person=>[{text:person.name,options:{color:person.color,bold:true}},...person.months.map(rate),rate(person.combined)]),x,4.08,[1.25,1,1,1,1.58],{fontSize:10.5,rowH:.22});
     }else box(slide,'해당 경력의 비교 기록이 없습니다.',x,2.8,w,.3,13,{color:C.muted});
   });
   box(slide,'3개월 통합 리젝률',.7,6.57,2.3,.22,12,{color:C.muted});

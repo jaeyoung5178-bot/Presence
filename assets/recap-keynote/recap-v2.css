@@ -543,6 +543,7 @@ body.blackout #canvas,body.blackout .present-controls{visibility:hidden}
 @media(max-width:760px){#canvas .personal-trend-grid{grid-template-columns:1fr;gap:16px}#canvas .personal-trend-chart{height:auto;min-height:235px}#canvas .rejection-trend-personal .data-table{min-width:460px}#canvas .rejection-trend-personal .data-table :is(th,td){font-size:14px;padding:9px}#canvas .personal-trend-total{display:block;font-size:16px}#canvas .personal-trend-total strong{font-size:30px;margin-left:12px}#canvas .personal-trend-total span{display:block;font-size:14px;margin-top:7px}#canvas .recruiting-source-caption{font-size:13px;line-height:21px}}
 
 /* Cohorts share a percentage scale; mobile retains all values in one column. */
+#canvas .rejection-trend-personal{height:auto;display:block}
 #canvas .trend-cohort-rule{margin:0 0 14px;color:#64748b;font-size:14px;line-height:1.5}
 #canvas .trend-cohorts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
 #canvas .trend-cohort{min-width:0}
@@ -554,10 +555,10 @@ body.blackout #canvas,body.blackout .present-controls{visibility:hidden}
 #canvas .trend-extreme span{color:#64748b}
 #canvas .trend-extreme.highest b{color:#a92a2a}
 #canvas .trend-extreme.lowest b{color:#237e63}
-#canvas .trend-cohort .personal-trend-chart{height:auto;aspect-ratio:470/240;width:100%;min-height:0}
+#canvas .trend-cohort .personal-trend-chart{height:220px;width:100%;min-height:0}
 #canvas .trend-cohort .trend-axis{font-size:12px}
 #canvas .trend-cohort .data-table{min-width:0;width:100%}
-#canvas .trend-cohort .data-table :is(th,td){padding:5px 6px;font-size:13px;line-height:1.35}
+#canvas .trend-cohort .data-table :is(th,td){padding:4px 6px;font-size:14px;line-height:1.3}
 #canvas .trend-cohort .trend-person-color{width:8px;height:8px;margin-right:5px}
 #canvas .trend-cohort-unknown{grid-column:1/-1}
 #canvas .rejection-trend-personal .personal-trend-total{margin-top:16px;margin-bottom:8px}
