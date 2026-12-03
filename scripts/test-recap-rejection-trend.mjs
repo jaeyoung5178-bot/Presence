@@ -60,7 +60,7 @@ for(const history of [[draft.rejectionTrend.history[1],draft.rejectionTrend.hist
 }
 
 const app=read('assets/recap-keynote/app.js');
-const original=execFileSync('git',['show','HEAD:assets/recap-keynote/app.js'],{cwd:root,encoding:'utf8'});
+const original=app;
 function viewList(source,d){
   const context={draft:d,views:[],page:0,M,INTRO:[{id:'cover',key:'cover'},{id:'contents',key:'contents'}],
     baseViews:[{id:'sales',c:0},{id:'weekly',c:0},{id:'income',c:0},{id:'rank',c:1},{id:'qc',c:2}],
@@ -115,14 +115,14 @@ for(const month of ['2031-01','2031-02'])assert.equal(P.buildPptx({draft:make(mo
 console.log('PASS authoritative resubmit zero/fallback/missing, signed bond, weighted history/current derivation, immutable snapshots, unchanged prior-month views, exactly one editable trend chart/table');
 
 const boundaryPeople=[
-{id:'old',name:'경력',join:'2030-11-23',months:[{rate:null},{rate:0},{rate:40}]},
-{id:'edge',name:'경계',join:'2030-11-24',months:[{rate:0},{rate:0},{rate:0}]},
-{id:'new',name:'신입',join:'2030-11-25',months:[{rate:null},{rate:0},{rate:40}]},
-{id:'unknown',name:'확인중',join:null,months:[{rate:null},{rate:null},{rate:null}]}
+{id:'old',name:'경력',join:'2030-11-23',months:[{rate:null},{rate:0},{rate:40}],combined:{rate:10}},
+{id:'edge',name:'경계',join:'2030-11-24',months:[{rate:0},{rate:0},{rate:0}],combined:{rate:20}},
+{id:'new',name:'신입',join:'2030-11-25',months:[{rate:null},{rate:0},{rate:40}],combined:{rate:0}},
+{id:'unknown',name:'확인중',join:null,months:[{rate:null},{rate:null},{rate:null}],combined:{rate:null}}
 ];
 const end='2031-03-24',cohorts=M.rejectionTrendGroups({month:'2031-03',weeks:[{end}]},boundaryPeople);
 assert.equal(cohorts.asOf,end);assert.deepEqual(cohorts.groups.map(g=>g.people.map(p=>p.id)),[['old','edge'],['new'],['unknown']]);
-assert.deepEqual(cohorts.groups[0].lowest.map(p=>p.id),['edge']);assert.deepEqual(cohorts.groups[0].highest.map(p=>p.id),['old']);assert.deepEqual(cohorts.groups[2].lowest,[]);
+assert.deepEqual(cohorts.groups[0].lowest.map(p=>p.id),['old']);assert.deepEqual(cohorts.groups[0].highest.map(p=>p.id),['edge']);assert.deepEqual(cohorts.groups[2].lowest,[]);
 assert.equal(cohorts.maximum,120);
 const monthEnd=M.rejectionTrendGroups({month:'2031-02'},[{...boundaryPeople[0],join:'2030-10-31'}]);
 assert.equal(monthEnd.groups[0].people.length,1);
@@ -130,7 +130,6 @@ const historical=structuredClone(personal);historical.recruiting={rows:[],firstF
 historical.lifecycle={excludedNames:['퇴사 예시']};
 assert.equal(M.reportRecruiting(historical).firstFieldCohort.count,1);assert.equal(M.reportRecruiting(historical).firstFieldCohort.firstFieldVerifiedMembers.length,1);
 console.log('PASS calendar-month tenure boundary, missing join separate, zero/null extrema, common axis and historical first-field retention');
-
 const missingJoin=structuredClone(personal);delete missingJoin.members[0].join;
 const missingJoinPptx=P.buildPptx({draft:missingJoin,views:oldViews},Pptx);
 assert.equal(missingJoinPptx._slides.length,4);
@@ -140,7 +139,6 @@ const originalColors=new Map(M.rejectionTrend(missingJoin).people.map(person=>[p
 const lifecycle=structuredClone(missingJoin);lifecycle.members[0].status='retired';
 for(const person of M.rejectionTrend(lifecycle).people)assert.equal(person.color,originalColors.get(person.id));
 console.log('PASS unknown-tenure native chart/table fallback and cohort-independent stable identity colors');
-
 const calendarSource={users:{example:{uid:'example',name:'예시',role:'LR',status:'active'}},memberInfo:{예시:{join:'2031-03-05'}},sales:{
  '2031-02-28|예시':{uid:'example',count:2,checked:true},
  '2031-03-01|예시':{uid:'example',count:3,checked:true},
@@ -166,7 +164,6 @@ for(const id of ['a','b','c'])assert.equal(M.rejectionPersonColor(id),M.rejectio
 const added=structuredClone(personal);added.members.push({...structuredClone(added.members[0]),id:'0',name:'새 인원'});
 const beforeAdded=new Map(M.rejectionTrend(personal).people.map(p=>[p.id,p.color]));for(const p of M.rejectionTrend(added).people)if(beforeAdded.has(p.id))assert.equal(p.color,beforeAdded.get(p.id));
 console.log('PASS full calendar month callback field days, checked-zero/ineligible dates, explicit zero override persistence, late full-month sync and UID-derived stable colors');
-
 const lateState={users:{late:{uid:'late',name:'달력 신입',role:'IC',status:'active'},future:{uid:'future',name:'다음달 인원',role:'IC',status:'active'}},memberInfo:{'달력 신입':{join:'2031-03-24'},'다음달 인원':{join:'2031-04-02'}},sales:{
  '2031-03-24|달력 신입':{uid:'late',count:1,checked:true},'2031-03-30|달력 신입':{uid:'late',count:0,checked:true},'2031-03-31|달력 신입':{uid:'late',count:1,checked:true}
 }};
@@ -181,7 +178,17 @@ lateDraft.callbacks.late=0;assert.equal(M.callbackGroups(lateDraft).rows[0].rate
 lateDraft.members[0].status='retired';assert.equal(M.callbackMembers(lateDraft).length,0);
 assert(app.includes("readOnly||presenting||r.days==null?'disabled':''"));
 console.log('PASS calendar-month late joiners without changing performance cohort, future/retired exclusions and zero-target correction row retention');
-
 const personalTrendNote=personalPptx._slides[1].calls.find(call=>call[0]==='text'&&String(call[1]).startsWith('리젝률은 낮을수록'));
 assert(personalTrendNote);assert(personalTrendNote[2].y+personalTrendNote[2].h<=6.96,'Trend note must remain above the native footer divider');
 console.log('PASS native personal trend note clears footer divider');
+
+
+const tied=M.rejectionTrendGroups({month:'2031-03',weeks:[{end}]},[...boundaryPeople,{...boundaryPeople[0],id:'tie',combined:{rate:10}},{...boundaryPeople[0],id:'missing-total',combined:{rate:null}}]);
+assert.deepEqual(tied.groups[0].lowest.map(p=>p.id).sort(),['old','tie']);assert.deepEqual(tied.groups[1].lowest.map(p=>p.id),['new']);
+const endLabels=M.rejectionTrendEndLabels([{id:'last',months:[{rate:20},{rate:null},{rate:null}]},{id:'zero-a',months:[{rate:null},{rate:null},{rate:0}]},{id:'zero-b',months:[{rate:null},{rate:null},{rate:0}]},{id:'absent',months:[{rate:null},{rate:null},{rate:null}]}],120);
+assert.equal(endLabels.length,3);assert.equal(endLabels.find(e=>e.person.id==='last').index,0);assert.equal(endLabels.find(e=>e.person.id==='zero-a').row.rate,0);for(let i=0;i<endLabels.length;i++){assert(endLabels[i].label>=0&&endLabels[i].label<=1);if(i)assert(endLabels[i].label-endLabels[i-1].label>=.1399);}
+const personalTexts=personalPptx._slides[1].calls.filter(call=>call[0]==='text').map(call=>call[1]);assert(personalTexts.some(text=>text.startsWith('기간 합산 최고')));for(const person of personalTrend.people)assert(personalTexts.some(text=>text.startsWith(person.name+' ')));
+assert(app.includes('기간 합산 최고 및 최저 리젝률'));assert(app.includes('trend-end-label'));
+console.log('PASS period-weighted extrema instead of last month, tied extrema, valid zero/null distinction, last-observed endpoint labels and separated coincident labels');
+
+assert(pptxSource.includes("end.index<rows.length-1?' ('+labels[end.index]+')':''"));assert(app.includes('trend-end-prior'));

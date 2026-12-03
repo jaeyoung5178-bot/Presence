@@ -1,4 +1,4 @@
-import * as M from './model.js?v=20261203-story-cause1';
+import * as M from './model.js?v=20261203-cumulative-extremes1';
 
 // All content is drawn as editable PowerPoint text, tables, shapes and charts.
 // The only runtime dependency is the same-origin, locally vendored bundle.
@@ -122,21 +122,26 @@ function weekly(slide,d,v,pptx) {
 }
 function personalRejectionTrend(slide,d,pptx,trend){
   const {rows,combined,groups,maximum,asOf}=trend,labels=rows.map(row=>Number(row.month.slice(5))+'월'),rate=row=>(row?.rate==null?'—':pct(row.rate))+(row?.partial?' *':'');
-  const visible=groups.filter(group=>group.id!=='unknown'),unknown=groups.find(group=>group.id==='unknown'),lastLabel=labels.at(-1);
+  const visible=groups.filter(group=>group.id!=='unknown'),unknown=groups.find(group=>group.id==='unknown');
   box(slide,(asOf||'기준일 미확인')+' 필드 종료일 기준 · 실제 근무 시작일로 4개월 구분 · 경력순 정렬',.7,1.4,11.93,.19,10,{color:C.muted});
   visible.forEach((group,i)=>{
     const x=.7+i*6.1,w=5.83;
     box(slide,group.label+' · '+group.people.length+'명',x,1.75,2.1,.28,18,{bold:true});
-    const extreme=(people,title)=>lastLabel+' '+(people.length>1?'공동 ':'')+title+'  '+(people.length?people.map(person=>person.name+' '+rate(person.months.at(-1))).join(' · '):'확인 기록 없음');
+    const extreme=(people,title)=>'기간 합산 '+(people.length>1?'공동 ':'')+title+'  '+(people.length?people.map(person=>person.name+' '+rate(person.combined)).join(' · '):'확인 기록 없음');
     box(slide,extreme(group.highest,'최고'),x+2.15,1.7,w-2.15,.2,10,{color:C.red,align:'right'});
     box(slide,extreme(group.lowest,'최저'),x+2.15,1.96,w-2.15,.2,10,{color:C.green,align:'right'});
     if(group.people.length){
       slide.addChart(pptx.ChartType.line,group.people.map(person=>({name:person.name,labels,values:person.months.map(row=>row.rate)})),{
-        x,y:2.2,w,h:1.7,showLegend:false,showTitle:false,showValue:false,
+        x,y:2.2,w,h:1.7,layout:{x:.1,y:.04,w:.62,h:.77},showLegend:false,showTitle:false,showValue:false,
         chartColors:group.people.map(person=>person.color),lineSize:2.1,lineDataSymbol:'circle',lineDataSymbolSize:4.5,
         catAxisLabelFontFace:FONT,catAxisLabelFontSize:11,valAxisLabelFontSize:9,valAxisMinVal:0,valAxisMaxVal:maximum,valAxisMajorUnit:maximum/4,
         valAxisLabelFormatCode:'0"%"',displayBlanksAs:'gap',valGridLine:{color:C.line,width:.4},
         catAxisLineShow:false,valAxisLineShow:false,catAxisLabelColor:C.ink,valAxisLabelColor:C.muted});
+      M.rejectionTrendEndLabels(group.people,maximum).forEach(end=>{
+        const pointX=x+w*(.1+.62*end.index/Math.max(1,rows.length-1)),pointY=2.2+1.7*(.04+.77*end.point),labelY=2.2+1.7*(.04+.77*end.label),labelX=x+w*.765;
+        slide.addShape('line',{x:pointX,y:Math.min(pointY,labelY),w:labelX-pointX-.04,h:Math.max(.001,Math.abs(labelY-pointY)),flipV:labelY<pointY,line:{color:end.person.color,width:.7}});
+        box(slide,end.person.name+' '+rate(end.row)+(end.index<rows.length-1?' ('+labels[end.index]+')':''),labelX,labelY-.085,w*.235,.17,9,{bold:true,color:end.person.color});
+      });
       table(slide,['팀원',...labels,'3개월 합산'],group.people.map(person=>[{text:person.name,options:{color:person.color,bold:true}},...person.months.map(rate),rate(person.combined)]),x,4.08,[1.25,1,1,1,1.58],{fontSize:10.5,rowH:.22});
     }else box(slide,'해당 경력의 비교 기록이 없습니다.',x,2.8,w,.3,13,{color:C.muted});
   });

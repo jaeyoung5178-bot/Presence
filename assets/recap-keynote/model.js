@@ -378,11 +378,21 @@ export function rejectionTrendGroups(draft,people=[]){
   }
   for(const group of groups){
     group.people.sort((a,b)=>(calendarDate(a.join)||'9999').localeCompare(calendarDate(b.join)||'9999')||a.name.localeCompare(b.name,'ko'));
-    const current=group.people.filter(person=>num(person.months.at(-1)?.rate)!=null);
-    const extreme=which=>{if(!current.length)return [];const target=Math[which](...current.map(person=>person.months.at(-1).rate));return current.filter(person=>Math.abs(person.months.at(-1).rate-target)<1e-9);};
+    const eligible=group.people.filter(person=>num(person.combined?.rate)!=null);
+    const extreme=which=>{if(!eligible.length)return [];const target=Math[which](...eligible.map(person=>person.combined.rate));return eligible.filter(person=>Math.abs(person.combined.rate-target)<1e-9);};
     group.highest=extreme('max');group.lowest=extreme('min');
   }
   return {asOf,groups:groups.filter(group=>group.id!=='unknown'||group.people.length),maximum:Math.max(120,Math.ceil(Math.max(0,...people.flatMap(person=>person.months.map(row=>row.rate??0)))/20)*20)};
+}
+
+
+// End labels use the last observed monthly point; badge extrema use period totals.
+export function rejectionTrendEndLabels(people=[],maximum=120){
+  const ends=people.flatMap(person=>{const index=person.months.findLastIndex(row=>num(row.rate)!=null);if(index<0)return [];const row=person.months[index];return [{person,row,index,point:1-row.rate/Math.max(1,maximum)}];}).sort((a,b)=>a.point-b.point||String(a.person.id).localeCompare(String(b.person.id)));
+  const gap=Math.min(.14,1/Math.max(1,ends.length-1));
+  ends.forEach((end,i)=>{end.label=Math.max(end.point,i?ends[i-1].label+gap:0);});
+  if(ends.length&&ends.at(-1).label>1){ends.at(-1).label=1;for(let i=ends.length-2;i>=0;i--)ends[i].label=Math.min(ends[i].label,ends[i+1].label-gap);}
+  return ends;
 }
 
 export function rejectionPersonColor(value){
