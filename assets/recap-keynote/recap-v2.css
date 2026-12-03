@@ -572,7 +572,6 @@ body.blackout #canvas,body.blackout .present-controls{visibility:hidden}
 #canvas .callback-auto-reset{min-width:44px;min-height:44px;margin-top:8px;padding:5px 8px;background:#f0f4ff;color:#23437b;font-size:12px}
 #canvas .callback-days-input:invalid{outline:2px solid #c93232;outline-offset:1px}
 @media(max-width:760px){#canvas .callback-calendar-range{font-size:12px;line-height:1.5}#canvas .callback-days-input{width:100%;padding:7px 3px}#canvas .callback-days-source{font-size:12px}#canvas .callback-auto-reset{width:100%;min-width:0;padding:5px 2px}}
-
 /* Callback entry is a working form, so its hit areas must not shrink with slide zoom. */
 body:not(.presenting) #canvasViewport:has(.slide[data-view="callback"]){height:auto!important}
 body:not(.presenting) #canvas:has(.slide[data-view="callback"]){position:static!important;width:100%!important;max-width:100%!important;height:auto!important;transform:none!important}
@@ -582,3 +581,15 @@ body:not(.presenting) #canvas .callback-input,body:not(.presenting) #canvas .cal
 body:not(.presenting) #canvas .callback-days-cell{padding-top:8px;padding-bottom:8px}
 @media(min-width:761px) and (max-width:1200px){body:not(.presenting) #canvas .callback-teams{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){body:not(.presenting) #canvas .slide[data-view="callback"]{padding:24px 18px;min-height:0!important}}
+
+
+
+/* Keep narrative DOM slots stable while omitting optional empty copy. */
+.story-row [hidden]{display:none!important}
+.story-row.story-columns-1{grid-template-columns:minmax(0,1fr)}
+.story-row.story-columns-2{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+.story-row.story-title-only .story-title-cell{min-height:146px}
+.direct-edit #canvas .story-row [data-le-empty]{border:0;min-width:0;min-height:0}
+.direct-edit #canvas .story-row [data-le-empty]:empty::before{content:none}
+@container storyBoard (max-width:900px){.story-row.story-columns-2{grid-template-columns:1fr}}
+@media(max-width:760px){.story-row.story-columns-2{grid-template-columns:1fr}}

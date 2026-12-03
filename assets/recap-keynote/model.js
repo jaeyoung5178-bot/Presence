@@ -782,3 +782,13 @@ export function validate(draft) {
   }
   return [...new Set(errors)];
 }
+
+
+// Narrative descriptions are optional; saved empty layout text remains intentional.
+export function storyContent(draft,view,row,index=0,includeHidden=false){
+  const win=view.id==='wins',key=String(view.key||'').replace(/[.#$\/\[\]]/g,'_'),layout=draft.layout?.[key]||{},prefix='2-0-'+index+'-';
+  const value=(slot,fallback)=>{const override=layout[prefix+slot];return !includeHidden&&override?.h?'':typeof override?.t==='string'?override.t:String(fallback??'');};
+  const fields={title:value('0-1',row.title||'제목 없음'),cause:win?'':value('0-2',row.cause),meta:win?'':value('0-3',[row.owner,row.due,row.status].filter(Boolean).join(' · ')),leftLabel:value('1-0',win?'WIN':'Sol.'),left:value('1-1',row[win?'win':'action']),rightLabel:value('2-0',win?'HOW':'Res. 목표'),right:value('2-1',row[win?'how':'result']),nextLabel:win?value('2-2-0','NEXT'):'',next:win?value('2-2-1',row.next):''};
+  fields.hasLeft=!!fields.left.trim();fields.hasRight=!!(fields.right.trim()||fields.next.trim());fields.titleOnly=![fields.cause,fields.meta,fields.left,fields.right,fields.next].some(text=>text.trim());
+  return fields;
+}
