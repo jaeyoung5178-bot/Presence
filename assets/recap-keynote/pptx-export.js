@@ -1,4 +1,4 @@
-import * as M from './model.js?v=20261203-categorical-trend1';
+import * as M from './model.js?v=20261203-story-cards1';
 
 // All content is drawn as editable PowerPoint text, tables, shapes and charts.
 // The only runtime dependency is the same-origin, locally vendored bundle.
@@ -222,7 +222,7 @@ function stories(slide,d,v) {
   slide.background={color:'EEF7FF'};
   const baseWidths=[5.01,3.29,3.29],gap=.17,h=1.56;
   rows.forEach((row,i)=>{
-    const f=M.storyContent(d,v,row,i),active=[0,...(f.hasLeft?[1]:[]),...(f.hasRight?[2]:[])],widths=active.length===3?baseWidths:active.length===2?[7.02,4.57]:[11.93],xs=[.7];
+    const f=M.storyContent(d,v,row,i),active=[0,1,2],widths=baseWidths,xs=[.7];
     widths.slice(0,-1).forEach(w=>xs.push(xs.at(-1)+w+gap));
     const y=1.57+i*1.73,position=new Map(active.map((slot,j)=>[slot,{x:xs[j],w:widths[j]}]));
     active.forEach((slot,j)=>slide.addShape('roundRect',{x:xs[j],y,w:widths[j],h,rectRadius:.13,fill:{color:C.paper},line:{color:C.paper,width:0}}));
@@ -234,9 +234,9 @@ function stories(slide,d,v) {
     if(f.meta.trim())box(slide,f.meta,title.x+.27,y+1.32,title.w-.54,.16,9,{align:'center',color:C.muted});
     for(const [slot,label,value] of [[1,f.leftLabel,f.left],[2,f.rightLabel,f.right]]){
       const p=position.get(slot);if(!p)continue;
-      if(value.trim()&&label.trim())box(slide,label,p.x+.19,y+.15,p.w-.38,.3,18,{bold:true,color:'1475D1'});
+      if(label.trim())box(slide,label,p.x+.19,y+.15,p.w-.38,.3,18,{bold:true,color:'1475D1'});
       const detail=slot===2?[value,f.next.trim()&&[f.nextLabel,f.next].filter(Boolean).join('\n')].filter(Boolean).join('\n\n'):value;
-      if(detail.trim())box(slide,detail,p.x+.19,y+(value.trim()?.61:.22),p.w-.38,value.trim()?.8:1.12,14.5);
+      if(detail.trim())box(slide,detail,p.x+.19,y+.61,p.w-.38,.8,14.5);
     }
   });
 }
