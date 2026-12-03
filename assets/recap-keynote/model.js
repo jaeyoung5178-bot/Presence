@@ -402,7 +402,8 @@ export function rejectionTrend(draft = {}) {
   const union = new Map();
   if (personal) for (const entry of history) for (const member of entry.members) union.set(member.id,{id:member.id,name:member.name});
   for (const member of arr(draft.members)) if(!personal || union.has(member.id) || financialMemberMetric(draft,member).reject != null) union.set(member.id,member);
-  const people = personal ? [...union.values()].filter(member=>!isPresentationExcluded(draft,member)).sort((a,b) => String(a.id).localeCompare(String(b.id))).map((member,i) => {
+  const colorById = new Map([...union.keys()].sort((a,b)=>String(a).localeCompare(String(b))).map((id,i)=>[id,colors[i%colors.length]]));
+  const people = personal ? [...union.values()].filter(member=>!isPresentationExcluded(draft,member)).sort((a,b) => String(a.id).localeCompare(String(b.id))).map(member => {
     const months = history.map(entry => {
       const saved = entry.members.find(row => row.id === member.id);
       if (!saved || num(saved.sales) == null) return {month:entry.month,sales:null,netReject:null,rate:null};
@@ -414,7 +415,7 @@ export function rejectionTrend(draft = {}) {
     months.push({month:draft.month,sales:current?.rejectSales ?? current?.sales ?? null,netReject:current?.reject ?? null,rate:current?.rejectRate ?? null,partial:current?.partialReject === true});
     const known = months.filter(row => row.sales != null && row.netReject != null);
     const sales = known.length ? sum(known,row => row.sales) : null,netReject = known.length ? sum(known,row => row.netReject) : null;
-    return {id:member.id,name:member.name,join:calendarDate(member.join)||calendarDate(arr(draft.roster).find(row=>(row.id||row.uid)===member.id)?.join)||null,color:colors[i%colors.length],months,combined:{sales,netReject,rate:ratio(netReject,sales),knownMonths:known.length,partial:months.some(row => row.partial || row.sales != null && row.netReject == null)}};
+    return {id:member.id,name:member.name,join:calendarDate(member.join)||calendarDate(arr(draft.roster).find(row=>(row.id||row.uid)===member.id)?.join)||null,color:colorById.get(member.id),months,combined:{sales,netReject,rate:ratio(netReject,sales),knownMonths:known.length,partial:months.some(row => row.partial || row.sales != null && row.netReject == null)}};
   }).filter(person=>person.months.some(row=>row.rate!=null)) : [];
   return {rows,combined,people,...rejectionTrendGroups(draft,people)};
 }

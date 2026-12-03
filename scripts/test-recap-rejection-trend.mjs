@@ -130,3 +130,13 @@ const historical=structuredClone(personal);historical.recruiting={rows:[],firstF
 historical.lifecycle={excludedNames:['퇴사 예시']};
 assert.equal(M.reportRecruiting(historical).firstFieldCohort.count,1);assert.equal(M.reportRecruiting(historical).firstFieldCohort.firstFieldVerifiedMembers.length,1);
 console.log('PASS calendar-month tenure boundary, missing join separate, zero/null extrema, common axis and historical first-field retention');
+
+const missingJoin=structuredClone(personal);delete missingJoin.members[0].join;
+const missingJoinPptx=P.buildPptx({draft:missingJoin,views:oldViews},Pptx);
+assert.equal(missingJoinPptx._slides.length,4);
+const unknownSlide=missingJoinPptx._slides[2],unknownChart=unknownSlide.calls.find(call=>call[0]==='chart');
+assert(unknownChart);assert(unknownChart[2].some(row=>row.name==='예시0'));
+const originalColors=new Map(M.rejectionTrend(missingJoin).people.map(person=>[person.id,person.color]));
+const lifecycle=structuredClone(missingJoin);lifecycle.members[0].status='retired';
+for(const person of M.rejectionTrend(lifecycle).people)assert.equal(person.color,originalColors.get(person.id));
+console.log('PASS unknown-tenure native chart/table fallback and cohort-independent stable identity colors');
