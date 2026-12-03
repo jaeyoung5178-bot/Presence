@@ -1,4 +1,4 @@
-import * as M from './model.js?v=20261203-calendar-callback3';
+import * as M from './model.js?v=20261203-optional-stories1';
 
 // All content is drawn as editable PowerPoint text, tables, shapes and charts.
 // The only runtime dependency is the same-origin, locally vendored bundle.
@@ -220,20 +220,24 @@ function qc(slide,d,v) {
 function stories(slide,d,v) {
   const rows=v.items||[],win=v.id==='wins';if(!rows.length)return empty(slide);
   slide.background={color:'EEF7FF'};
-  const widths=[5.01,3.29,3.29],gap=.17,xs=[.7,5.88,9.34],h=1.56;
+  const baseWidths=[5.01,3.29,3.29],gap=.17,h=1.56;
   rows.forEach((row,i)=>{
-    const y=1.57+i*1.73;
-    widths.forEach((w,j)=>slide.addShape('roundRect',{x:xs[j],y,w,h,rectRadius:.13,fill:{color:C.paper},line:{color:C.paper,width:0}}));
-    rect(slide,xs[0]+.17,y+.13,.7,.31,'1475D1');
-    box(slide,String((v.part||0)*3+i+1).padStart(2,'0'),xs[0]+.17,y+.13,.7,.31,14,{bold:true,color:C.paper,align:'center'});
-    box(slide,layoutText(d,v,`2-0-${i}-0-1`,row.title||'제목 없음'),xs[0]+.24,y+(win?.58:.52),widths[0]-.48,win?.66:.38,19,{bold:true,align:'center'});
-    if(!win)box(slide,layoutText(d,v,`2-0-${i}-0-2`,row.cause||'아직 기록하지 않았습니다.'),xs[0]+.27,y+.92,widths[0]-.54,.4,12,{align:'center'});
-    if(!win)box(slide,layoutText(d,v,`2-0-${i}-0-3`,[row.owner,row.due,row.status].filter(Boolean).join(' · ')),xs[0]+.27,y+1.32,widths[0]-.54,.16,9,{align:'center',color:C.muted});
-    box(slide,layoutText(d,v,`2-0-${i}-1-0`,win?'WIN':'Sol.'),xs[1]+.19,y+.15,widths[1]-.38,.3,18,{bold:true,color:'1475D1'});
-    box(slide,layoutText(d,v,`2-0-${i}-1-1`,(win?row.win:row.action)||'아직 기록하지 않았습니다.'),xs[1]+.19,y+.61,widths[1]-.38,.8,14.5);
-    box(slide,layoutText(d,v,`2-0-${i}-2-0`,win?'HOW':'Res. 목표'),xs[2]+.19,y+.15,widths[2]-.38,.3,18,{bold:true,color:'1475D1'});
-    const value=win?[row.how,row.next&&'NEXT\n'+row.next].filter(Boolean).join('\n\n'):row.result;
-    box(slide,layoutText(d,v,`2-0-${i}-2-1`,value||'아직 기록하지 않았습니다.'),xs[2]+.19,y+.61,widths[2]-.38,win?.8:.61,14.5);
+    const f=M.storyContent(d,v,row,i),active=[0,...(f.hasLeft?[1]:[]),...(f.hasRight?[2]:[])],widths=active.length===3?baseWidths:active.length===2?[7.02,4.57]:[11.93],xs=[.7];
+    widths.slice(0,-1).forEach(w=>xs.push(xs.at(-1)+w+gap));
+    const y=1.57+i*1.73,position=new Map(active.map((slot,j)=>[slot,{x:xs[j],w:widths[j]}]));
+    active.forEach((slot,j)=>slide.addShape('roundRect',{x:xs[j],y,w:widths[j],h,rectRadius:.13,fill:{color:C.paper},line:{color:C.paper,width:0}}));
+    rect(slide,.87,y+.13,.7,.31,'1475D1');
+    box(slide,String((v.part||0)*3+i+1).padStart(2,'0'),.87,y+.13,.7,.31,14,{bold:true,color:C.paper,align:'center'});
+    const title=position.get(0),hasDetails=!win&&!!(f.cause.trim()||f.meta.trim());
+    if(f.title.trim())box(slide,f.title,title.x+.24,y+(hasDetails?.52:.58),title.w-.48,hasDetails?.38:.66,19,{bold:true,align:'center'});
+    if(f.cause.trim())box(slide,f.cause,title.x+.27,y+.92,title.w-.54,.4,12,{align:'center'});
+    if(f.meta.trim())box(slide,f.meta,title.x+.27,y+1.32,title.w-.54,.16,9,{align:'center',color:C.muted});
+    for(const [slot,label,value] of [[1,f.leftLabel,f.left],[2,f.rightLabel,f.right]]){
+      const p=position.get(slot);if(!p)continue;
+      if(value.trim()&&label.trim())box(slide,label,p.x+.19,y+.15,p.w-.38,.3,18,{bold:true,color:'1475D1'});
+      const detail=slot===2?[value,f.next.trim()&&[f.nextLabel,f.next].filter(Boolean).join('\n')].filter(Boolean).join('\n\n'):value;
+      if(detail.trim())box(slide,detail,p.x+.19,y+(value.trim()?.61:.22),p.w-.38,value.trim()?.8:1.12,14.5);
+    }
   });
 }
 function callback(slide,d,v) {
@@ -428,3 +432,4 @@ export async function exportPptx(payload) {
   const anchor=document.createElement('a');anchor.href=url;anchor.download=fileName;document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   return {fileName,slides:pptx._slides.length};
 }
+
