@@ -181,3 +181,7 @@ lateDraft.callbacks.late=0;assert.equal(M.callbackGroups(lateDraft).rows[0].rate
 lateDraft.members[0].status='retired';assert.equal(M.callbackMembers(lateDraft).length,0);
 assert(app.includes("readOnly||presenting||r.days==null?'disabled':''"));
 console.log('PASS calendar-month late joiners without changing performance cohort, future/retired exclusions and zero-target correction row retention');
+
+const personalTrendNote=personalPptx._slides[1].calls.find(call=>call[0]==='text'&&String(call[1]).startsWith('리젝률은 낮을수록'));
+assert(personalTrendNote);assert(personalTrendNote[2].y+personalTrendNote[2].h<=6.96,'Trend note must remain above the native footer divider');
+console.log('PASS native personal trend note clears footer divider');
