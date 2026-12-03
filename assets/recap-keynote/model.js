@@ -241,6 +241,11 @@ export function callbackDays(draft, member) {
   if(manual!=null)return manual;
   return draft?.callbackCalendar?.available===true?num(draft.callbackCalendar.days?.[member.id]):null;
 }
+export function callbackMembers(draft = {}){
+  const performanceIds=new Set(performanceMembers(draft).map(member=>member.id));
+  const monthEnd=monthValid(draft.month)?dateString(new Date(Date.UTC(Number(draft.month.slice(0,4)),Number(draft.month.slice(5)),0))):'';
+  return arr(draft.members).filter(member=>!isPresentationExcluded(draft,member)&&(!dateOnly(member.join)||!monthEnd||dateOnly(member.join)<=monthEnd)&&(performanceIds.has(member.id)||callbackDays(draft,member)>0||num(draft.callbackDays?.[member.id])!=null||num(draft.callbacks?.[member.id])!=null));
+}
 export function callbackDaySource(draft,member){
   return num(draft?.callbackDays?.[member.id])!=null?'manual':draft?.callbackCalendar?.available===true&&num(draft.callbackCalendar.days?.[member.id])!=null?'automatic':'unknown';
 }
@@ -254,8 +259,7 @@ export function recruitingShowupRanks(rows) {
   return sorted.slice(0,5).map((row,i)=>({...row,rank:sorted.findIndex(other=>other.showup*(row.booking??row.booked)===row.showup*(other.booking??other.booked))+1}));
 }
 export function callbackGroups(draft = {}) {
-  const members = performanceMembers(draft), ids = new Set(members.map(m => m.id));
-  const people = members;
+  const people = callbackMembers(draft);
   const rows = people.map(m => {
     const submitted = num(draft.callbacks?.[m.id]), days = callbackDays(draft,m);
     return {id:m.id, name:m.name, team:m.team || '미지정', days, submitted,daySource:callbackDaySource(draft,m),

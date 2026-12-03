@@ -166,3 +166,18 @@ for(const id of ['a','b','c'])assert.equal(M.rejectionPersonColor(id),M.rejectio
 const added=structuredClone(personal);added.members.push({...structuredClone(added.members[0]),id:'0',name:'새 인원'});
 const beforeAdded=new Map(M.rejectionTrend(personal).people.map(p=>[p.id,p.color]));for(const p of M.rejectionTrend(added).people)if(beforeAdded.has(p.id))assert.equal(p.color,beforeAdded.get(p.id));
 console.log('PASS full calendar month callback field days, checked-zero/ineligible dates, explicit zero override persistence, late full-month sync and UID-derived stable colors');
+
+const lateState={users:{late:{uid:'late',name:'달력 신입',role:'IC',status:'active'},future:{uid:'future',name:'다음달 인원',role:'IC',status:'active'}},memberInfo:{'달력 신입':{join:'2031-03-24'},'다음달 인원':{join:'2031-04-02'}},sales:{
+ '2031-03-24|달력 신입':{uid:'late',count:1,checked:true},'2031-03-30|달력 신입':{uid:'late',count:0,checked:true},'2031-03-31|달력 신입':{uid:'late',count:1,checked:true}
+}};
+const lateDraft=M.hydrateLiveDraft(lateState,'2031-03'),lateMember=lateDraft.members.find(member=>member.id==='late');
+assert.equal(lateMember.days,0);assert.equal(M.callbackDays(lateDraft,lateMember),3);
+assert.equal(M.performanceMembers(lateDraft).some(member=>member.id==='late'),false);
+assert.deepEqual(M.callbackMembers(lateDraft).map(member=>member.id),['late']);
+assert.equal(M.callbackGroups(lateDraft).rows[0].days,3);
+const beforeCallbackOverride=M.performanceMembers(lateDraft).length;lateDraft.callbackDays.late=0;lateDraft.callbacks.late=2;
+assert.equal(M.callbackMembers(lateDraft).length,1);assert.equal(M.performanceMembers(lateDraft).length,beforeCallbackOverride);
+lateDraft.callbacks.late=0;assert.equal(M.callbackGroups(lateDraft).rows[0].rate,null);
+lateDraft.members[0].status='retired';assert.equal(M.callbackMembers(lateDraft).length,0);
+assert(app.includes("readOnly||presenting||r.days==null?'disabled':''"));
+console.log('PASS calendar-month late joiners without changing performance cohort, future/retired exclusions and zero-target correction row retention');
