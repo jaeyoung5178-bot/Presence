@@ -237,9 +237,18 @@ function callbackAggregate(rows) {
     knownRate:ratio(knownSubmitted, sum(applicable.filter(r => r.submitted != null), r => r.days))};
 }
 export function callbackDays(draft, member) {
-  if(draft?.month==='2026-10'&&draft.sourceNotes?.salesSnapshot?.confirmed===true)return num(draft?.callbackDays?.[member.id])??num(member.days)??0;
-  return num(draft?.callbackDays?.[member.id]) ?? num(member.days) ?? 0;
+  const manual=num(draft?.callbackDays?.[member.id]);
+  if(manual!=null)return manual;
+  return draft?.callbackCalendar?.available===true?num(draft.callbackCalendar.days?.[member.id]):null;
 }
+export function callbackDaySource(draft,member){
+  return num(draft?.callbackDays?.[member.id])!=null?'manual':draft?.callbackCalendar?.available===true&&num(draft.callbackCalendar.days?.[member.id])!=null?'automatic':'unknown';
+}
+export function callbackCalendarRange(draft){
+  if(!monthValid(draft?.month))return '';
+  return draft.month+'-01 ~ '+dateString(new Date(Date.UTC(Number(draft.month.slice(0,4)),Number(draft.month.slice(5)),0)));
+}
+
 export function recruitingShowupRanks(rows) {
   const sorted=arr(rows).filter(r=>(r.booking??r.booked)>=5&&num(r.showup)!=null).sort((a,b)=>b.showup*(a.booking??a.booked)-a.showup*(b.booking??b.booked));
   return sorted.slice(0,5).map((row,i)=>({...row,rank:sorted.findIndex(other=>other.showup*(row.booking??row.booked)===row.showup*(other.booking??other.booked))+1}));
@@ -249,7 +258,7 @@ export function callbackGroups(draft = {}) {
   const people = members;
   const rows = people.map(m => {
     const submitted = num(draft.callbacks?.[m.id]), days = callbackDays(draft,m);
-    return {id:m.id, name:m.name, team:m.team || '미지정', days, submitted,
+    return {id:m.id, name:m.name, team:m.team || '미지정', days, submitted,daySource:callbackDaySource(draft,m),
       rate:ratio(submitted,days), missing:days == null || days > 0 && submitted == null};
   });
   const names = [...new Set(rows.map(r => r.team))];
@@ -372,6 +381,14 @@ export function rejectionTrendGroups(draft,people=[]){
   return {asOf,groups:groups.filter(group=>group.id!=='unknown'||group.people.length),maximum:Math.max(120,Math.ceil(Math.max(0,...people.flatMap(person=>person.months.map(row=>row.rate??0)))/20)*20)};
 }
 
+export function rejectionPersonColor(value){
+  let hash=2166136261;for(const char of String(value)){hash^=char.charCodeAt(0);hash=Math.imul(hash,16777619);}hash>>>=0;
+  const hue=(hash%360)/60,saturation=(58+(hash>>>10)%14)/100,lightness=(34+(hash>>>19)%9)/100;
+  const chroma=(1-Math.abs(2*lightness-1))*saturation,x=chroma*(1-Math.abs(hue%2-1)),offset=lightness-chroma/2;
+  const rgb=hue<1?[chroma,x,0]:hue<2?[x,chroma,0]:hue<3?[0,chroma,x]:hue<4?[0,x,chroma]:hue<5?[x,0,chroma]:[chroma,0,x];
+  return rgb.map(channel=>Math.round((channel+offset)*255).toString(16).padStart(2,'0')).join('').toUpperCase();
+}
+
 export function rejectionTrend(draft = {}) {
   const history = draft.rejectionTrend?.history;
   if (!monthValid(draft.month) || !Array.isArray(history) || history.length !== 2) return null;
@@ -402,7 +419,7 @@ export function rejectionTrend(draft = {}) {
   const union = new Map();
   if (personal) for (const entry of history) for (const member of entry.members) union.set(member.id,{id:member.id,name:member.name});
   for (const member of arr(draft.members)) if(!personal || union.has(member.id) || financialMemberMetric(draft,member).reject != null) union.set(member.id,member);
-  const colorById = new Map([...union.keys()].sort((a,b)=>String(a).localeCompare(String(b))).map((id,i)=>[id,colors[i%colors.length]]));
+  const colorById = new Map([...union.keys()].map(id=>[id,rejectionPersonColor(id)]));
   const people = personal ? [...union.values()].filter(member=>!isPresentationExcluded(draft,member)).sort((a,b) => String(a.id).localeCompare(String(b.id))).map(member => {
     const months = history.map(entry => {
       const saved = entry.members.find(row => row.id === member.id);
@@ -479,7 +496,9 @@ export function buildLive(state = {}, month, saved = null) {
     if (m.join >= `${month}-01` && m.join <= monthEnd) events.push({id:`in_${m.id}_${m.join}`,memberId:m.id,name:m.name,date:m.join,type:'In',reason:'',action:'',owner:'',status:''});
     if (m.left >= `${month}-01` && m.left <= monthEnd) events.push({id:`out_${m.id}_${m.left}`,memberId:m.id,name:m.name,date:m.left,type:'Out · 확인 필요',reason:'',action:'',owner:'',status:''});
   }
-  return {weeks,members,roster,lifecycle:sourceRoster,events,recruiting:recruitingFrom(state,month,roster)};
+  const callbackAvailable=Object.hasOwn(state,'sales')&&state.sales!=null;
+  const callbackCalendar={month,start:month+'-01',end:monthEnd,available:callbackAvailable,days:callbackAvailable?Object.fromEntries(roster.map(person=>[person.id||person.uid,new Set(sales.filter(row=>(row.uid||row.memberUid?(row.uid||row.memberUid)===(person.uid||person.id):nk(row.name)===nk(person.name))&&row.date>=month+'-01'&&row.date<=monthEnd&&(!person.join||row.date>=person.join)&&isField(row)).map(row=>row.date)).size])):{}};
+  return {weeks,members,roster,lifecycle:sourceRoster,events,recruiting:recruitingFrom(state,month,roster),callbackCalendar};
 }
 
 // The workbook Team Tree uses allMembers(), not its active user/field roster.
@@ -569,7 +588,7 @@ export function currentReportMonth(at = new Date()) {
 
 export function sourceSignature(draft,sourceOwned = {}) {
   const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value==='object' ? Object.fromEntries(Object.keys(value).sort().map(key=>[key,stable(value[key])])) : value;
-  const value = stable({sourceOwned,month:draft.month,weeks:draft.weeks,members:draft.members,roster:draft.roster,lifecycle:draft.lifecycle,icEvidence:Object.fromEntries(Object.entries(draft.icEvidence||{}).map(([key,row])=>{const copy={...row};delete copy.sourceAt;return[key,copy];}))});
+  const value = stable({sourceOwned,month:draft.month,weeks:draft.weeks,callbackCalendar:draft.callbackCalendar,members:draft.members,roster:draft.roster,lifecycle:draft.lifecycle,icEvidence:Object.fromEntries(Object.entries(draft.icEvidence||{}).map(([key,row])=>{const copy={...row};delete copy.sourceAt;return[key,copy];}))});
   let hash=2166136261;for(const c of JSON.stringify(value)){hash^=c.charCodeAt(0);hash=Math.imul(hash,16777619);}
   return 'workbook-v2:'+ (hash>>>0).toString(16);
 }
@@ -586,6 +605,7 @@ export function hydrateLiveDraft(state,month,saved = null) {
   const result=makeDraft({},month,prior),old=new Map(arr(result.members).map(row=>[row.id,row]));
   result.members=fresh.members.map(member=>{const previous=old.get(member.id);return previous?.teamManual?{...member,team:previous.team,teamManual:true}:member;});
   result.lifecycle=fresh.lifecycle;
+  if(fresh.callbackCalendar?.available===true)result.callbackCalendar=fresh.callbackCalendar;
   result.roster=fresh.roster.map(person=>{const previous=old.get(person.id);return previous?.teamManual?{...person,team:previous.team,teamManual:true}:person;});
   result.weeks=fresh.weeks;result.sourceAt=fresh.sourceAt;result.icEvidence=icEvidenceFrom(state,result.currentTree||result.tree);
   result.sourceNotes={...(result.sourceNotes||{}),financialScope:{...(result.sourceNotes?.financialScope||{}),showKnown:true,label:performanceMembers(result).length+'명 재직 팀원'}};
@@ -626,6 +646,7 @@ export function makeDraft(state = {}, month, legacy = null) {
     result.treeSource = clone(saved.treeSource || {status:'saved',source:'saved-snapshot',sourceAt:saved.sourceAt || 0});
     result.callbacks = saved.callbacks || {};
     result.callbackDays = clone(saved.callbackDays || {});
+    if(live.callbackCalendar?.available===true)result.callbackCalendar=live.callbackCalendar;
     result.icPlans = saved.icPlans || {};
     result.icEvidence = clone(saved.icEvidence || {});
     result.qc = {...base.qc,...saved.qc}; result.goals = {...base.goals,...saved.goals}; result.notes = {...base.notes,...saved.notes};

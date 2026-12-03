@@ -565,3 +565,20 @@ body.blackout #canvas,body.blackout .present-controls{visibility:hidden}
 #canvas .rejection-trend-personal>.table-note{font-size:12px;line-height:1.5;margin-top:8px}
 @media(max-width:1100px){#canvas .trend-cohort-heading{display:block}#canvas .trend-extremes{text-align:left;margin-top:7px}#canvas .trend-extreme{justify-content:flex-start}}
 @media(max-width:760px){#canvas .trend-cohorts{grid-template-columns:1fr;gap:28px}#canvas .trend-cohort-rule{font-size:12px}#canvas .trend-cohort-heading h3{font-size:20px}#canvas .trend-cohort .data-table :is(th,td){font-size:12px;padding:7px 4px}#canvas .trend-cohort .personal-trend-chart{min-height:190px}#canvas .trend-cohort .trend-person-color{margin-right:3px}#canvas .trend-cohort-unknown{grid-column:auto}}
+
+#canvas .callback-calendar-range{margin:0 0 12px;color:#64748b;font-size:15px;line-height:1.5}
+#canvas .callback-days-input{display:block;width:72px;max-width:100%;min-width:0;min-height:44px;padding:8px 6px;font-size:16px;text-align:center}
+#canvas .callback-days-source{display:block;margin-top:4px;font-size:12px;line-height:1.45;color:#64748b;white-space:normal}
+#canvas .callback-auto-reset{min-width:44px;min-height:44px;margin-top:8px;padding:5px 8px;background:#f0f4ff;color:#23437b;font-size:12px}
+#canvas .callback-days-input:invalid{outline:2px solid #c93232;outline-offset:1px}
+@media(max-width:760px){#canvas .callback-calendar-range{font-size:12px;line-height:1.5}#canvas .callback-days-input{width:100%;padding:7px 3px}#canvas .callback-days-source{font-size:12px}#canvas .callback-auto-reset{width:100%;min-width:0;padding:5px 2px}}
+
+/* Callback entry is a working form, so its hit areas must not shrink with slide zoom. */
+body:not(.presenting) #canvasViewport:has(.slide[data-view="callback"]){height:auto!important}
+body:not(.presenting) #canvas:has(.slide[data-view="callback"]){position:static!important;width:100%!important;max-width:100%!important;height:auto!important;transform:none!important}
+body:not(.presenting) #canvas .slide[data-view="callback"]{display:flex;width:100%;height:auto!important;min-height:650px!important;max-height:none;aspect-ratio:auto!important;gap:18px;padding:28px}
+body:not(.presenting) #canvas .slide[data-view="callback"] .slide-content{height:auto!important;max-height:none!important;min-height:0;overflow:visible;flex:none}
+body:not(.presenting) #canvas .callback-input,body:not(.presenting) #canvas .callback-days-input{height:44px;min-height:44px;font-size:16px}
+body:not(.presenting) #canvas .callback-days-cell{padding-top:8px;padding-bottom:8px}
+@media(min-width:761px) and (max-width:1200px){body:not(.presenting) #canvas .callback-teams{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){body:not(.presenting) #canvas .slide[data-view="callback"]{padding:24px 18px;min-height:0!important}}
