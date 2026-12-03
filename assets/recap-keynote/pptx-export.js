@@ -1,4 +1,4 @@
-import * as M from './model.js?v=20261203-cumulative-extremes1';
+import * as M from './model.js?v=20261203-cumulative-extremes2';
 
 // All content is drawn as editable PowerPoint text, tables, shapes and charts.
 // The only runtime dependency is the same-origin, locally vendored bundle.
@@ -138,7 +138,7 @@ function personalRejectionTrend(slide,d,pptx,trend){
         valAxisLabelFormatCode:'0"%"',displayBlanksAs:'gap',valGridLine:{color:C.line,width:.4},
         catAxisLineShow:false,valAxisLineShow:false,catAxisLabelColor:C.ink,valAxisLabelColor:C.muted});
       M.rejectionTrendEndLabels(group.people,maximum).forEach(end=>{
-        const pointX=x+w*(.1+.62*end.index/Math.max(1,rows.length-1)),pointY=2.2+1.7*(.04+.77*end.point),labelY=2.2+1.7*(.04+.77*end.label),labelX=x+w*.765;
+        const pointX=x+w*(.1+.62*(end.index+.5)/Math.max(1,rows.length)),pointY=2.2+1.7*(.04+.77*end.point),labelY=2.2+1.7*(.04+.77*end.label),labelX=x+w*.765;
         slide.addShape('line',{x:pointX,y:Math.min(pointY,labelY),w:labelX-pointX-.04,h:Math.max(.001,Math.abs(labelY-pointY)),flipV:labelY<pointY,line:{color:end.person.color,width:.7}});
         box(slide,end.person.name+' '+rate(end.row)+(end.index<rows.length-1?' ('+labels[end.index]+')':''),labelX,labelY-.085,w*.235,.17,9,{bold:true,color:end.person.color});
       });
