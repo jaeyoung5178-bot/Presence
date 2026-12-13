@@ -159,3 +159,38 @@ button,.top-actions button,.appointment-actions button,.mission>.quiet,.message-
  .notebook-row .row-delete{min-width:56px;padding-inline:8px}
  #quick-rejection fieldset{grid-template-columns:1fr}
 }
+.pr-panel{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;padding:17px 20px;background:#fffdf6;border-color:#e9e4cd}
+.pr-summary,.pr-tabs,.pr-actions,.pr-copy{display:flex;align-items:center;gap:8px}
+.pr-summary{margin-right:auto;gap:12px;color:#354735}
+.pr-summary svg{color:#72562c;flex-shrink:0}
+.pr-summary strong,.pr-range{display:block;line-height:1.5}
+.pr-summary strong{font-size:16px;letter-spacing:-.4px}
+.pr-range,.pr-hint{font-size:13px;color:#58654c}
+.pr-range{margin-top:2px;font-variant-numeric:tabular-nums}
+.pr-panel button,.pr-preview button{min-width:44px;min-height:46px;padding:10px 14px;font-size:14px;line-height:1.5;white-space:nowrap}
+.pr-tabs{padding:4px;border-radius:16px;background:#f2f2e9}
+.pr-tabs button{background:transparent;border-color:transparent;color:#586451;padding-inline:12px}
+.pr-tabs button[aria-pressed=true]{background:#fff;border-color:#c8d9b7;color:#334c32;box-shadow:0 2px 3px #45553212}
+.pr-panel .quiet{background:#fff}
+.pr-copy{justify-content:center;background:#ffe38b;border-color:#e7cb6d;box-shadow:0 3px 0 #e8cd75;color:#503b22}
+.pr-copy:hover:not(:disabled){background:#ffebaa}
+.pr-panel button:disabled,.pr-copy:disabled{opacity:1;color:#77786b;background:#f4f3eb;box-shadow:none;border-color:#e4e2d7;cursor:default}
+.pr-hint{flex:1 0 100%;line-height:1.55}
+#utility .pr-preview textarea{margin:12px 0;min-height:156px;max-height:45dvh;font-size:16px;line-height:1.7}
+#utility .pr-preview p{color:#58654c;line-height:1.6}
+#utility .pr-preview [role=alert]:not(:empty){margin-bottom:12px;color:#97392d}
+.pr-preview button{width:100%}
+@media(max-width:1140px){
+ .pr-panel{display:grid;grid-template-columns:1fr auto}
+ .pr-actions,.pr-hint{grid-column:1/-1}
+ .pr-actions .pr-copy{flex:1}
+}
+@media(max-width:760px){
+ .pr-panel{grid-template-columns:1fr;gap:12px;padding:16px}
+ .pr-tabs button{flex:1}
+ .pr-actions button,.pr-tabs button{padding-inline:10px}
+}
+@media(max-width:365px){
+ .pr-panel{padding:13px}
+ .pr-actions{flex-direction:column;align-items:stretch}
+}
