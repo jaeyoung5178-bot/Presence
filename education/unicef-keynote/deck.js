@@ -52,6 +52,24 @@
         <span class="foot">${esc(s.foot)}</span>${pg(i)}`;
       case 'list': return `<div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div>
         <ol>${s.items.map((t, k) => `<li data-g="l"><b>${k + 1}</b>${esc(t)}</li>`).join('')}</ol>${pg(i)}`;
+      case 'me': {
+        const qs = s.qs === '__same__' ? D.slides.find(x => x.layout === 'me').qs : s.qs;
+        const q = t => esc(t).replace(/\[\[(.+?)\]\]/g, (m, a) => `<span class="bl"><i>${a}</i></span>`);
+        const letters = [...s.title].map((c, k) => `<span style="--d:${k * 60}ms">${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('');
+        return `<div class="rays"></div>
+          <div class="photo"><div class="ph" data-bg="${s.img}"></div><span class="qm">${s.answer ? '!' : '?'}</span></div>
+          <h2 class="ttl">${letters}</h2>
+          <ol class="qs">${qs.map((t, k) => `<li data-q="${k}"><b>${k + 1}</b><span class="qt">${q(t)}</span><em class="ding">딩동댕~!</em></li>`).join('')}</ol>
+          <span class="cap c1">${s.answer ? '두구두구두구…' : '두.근.두.근'}</span><span class="cap c2">${s.answer ? '몇 개 맞혔어요?!' : '과연 몇 개나 맞힐까?!'}</span>
+          ${s.answer ? '' : `<div class="start"><b>▶ START</b><span>다음 버튼을 누르면 시작해요</span></div>`}${pg(i)}`;
+      }
+      case 'mission': return `<div class="topbar"></div><div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2><p class="lead">${esc(s.line)}</p></div>
+        <div class="rows">${s.rows.map(([a, b], k) => `<div class="r r${k}"><span>${esc(a)}</span><b data-g="m">${esc(b)}</b></div>`).join('')}</div>${pg(i)}`;
+      case 'goals': return `<div class="topbar"></div><div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div>
+        <div class="gl">${s.goals.map(([im, t], k) => `<div class="g g${k}"><small>모든 어린이의</small><strong data-g="g">${esc(t)}</strong><div class="ic" data-bg="${im}"></div></div>`).join('')}</div>
+        <p class="sub">${esc(s.sub)}</p>${pg(i)}`;
+      case 'diff': return `<div class="topbar"></div><div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div><span class="badge">${esc(s.badge)}</span>
+        <div class="dl">${s.cards.map(([w, h, d]) => `<div class="d"><b>${esc(w)}</b><strong data-g="h">${esc(h)}</strong><p data-g="p">${esc(d)}</p></div>`).join('')}</div>${pg(i)}`;
       case 'where': return `<div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div>
         <div class="tabs">${s.tabs.map((t, k) => `<span data-s="${k}">${esc(t.name)}</span>`).join('')}</div>
         ${s.tabs.map((t, k) => `<div class="pane" data-s="${k}">
@@ -98,7 +116,7 @@
   S.forEach((s, i) => {
     const el = document.createElement('section');
     const tone = s.layout === 'photo' ? ` ${s.fit === 'contain' ? 'contain' : ''} ${s.tone || 'dark'}` : '';
-    el.className = `slide ${s.layout}${tone}${s.tone === 'alert' ? ' alert' : ''}`;
+    el.className = `slide ${s.layout}${tone}${s.tone === 'alert' ? ' alert' : ''}${s.answer ? ' ansd' : ''}`;
     el.innerHTML = s.layout === 'cards' ? cardsHtml(s, i) : html(s, i);
     el.setAttribute('aria-hidden', 'true');
     stage.append(el); els.push(el);
@@ -175,6 +193,7 @@
   function go(i) {
     if (i < 0 || i >= N) return;
     if (videoOpen) closeVideo();
+    if (i !== cur) stopMusic();
     els[cur].classList.remove('on'); els[cur].setAttribute('aria-hidden', 'true');
     cur = i;
     const s = S[i], el = els[i];
@@ -194,15 +213,29 @@
   }
 
   /* 한 장면 안의 단계: 퀴즈(문제→정답), 탭, 사진 넘기기 */
-  const stepsOf = s => s.layout === 'quiz' || s.layout === 'updown' ? 2 : s.layout === 'where' ? s.tabs.length : s.layout === 'gallery' ? s.photos.length : 1;
+  const meQs = () => D.slides.find(x => x.layout === 'me').qs;
+  const stepsOf = s => s.layout === 'me' ? (s.answer ? meQs().length + 1 : meQs().length + 2) : s.layout === 'quiz' || s.layout === 'updown' ? 2 : s.layout === 'where' ? s.tabs.length : s.layout === 'gallery' ? s.photos.length : 1;
   function setStep(k) {
     step = k; const el = els[cur], s = S[cur];
     el.classList.toggle('revealed', (s.layout === 'quiz' || s.layout === 'updown') && k > 0);
     el.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('cur', +x.dataset.s === k));
+    if (s.layout === 'me') {
+      el.dataset.step = k;
+      el.querySelectorAll('.qs li').forEach((li, q) => {
+        li.classList.toggle('show', s.answer || q + 2 <= k);
+        li.classList.toggle('ans', !!s.answer && q + 1 <= k);
+        li.classList.toggle('now', s.answer ? q + 1 === k : q + 2 === k);
+      });
+      if (!s.answer && k === 1) playMusic(s.audio);
+    }
     const c = el.querySelector('.cnt'); if (c) c.textContent = `${k + 1} / ${stepsOf(s)}`;
     if (s.layout === 'gallery') { const nx = el.querySelector(`.gp[data-s="${k + 1}"] [data-bg]`); if (nx) { nx.style.backgroundImage = `url('${nx.dataset.bg}')`; nx.removeAttribute('data-bg'); } }
     fitted.delete(cur); fitSlide(cur);
   }
+  /* 나를 맞춰봐 음악: 12초(끝 4초 페이드아웃) 파일, 장면을 떠나면 멈춤 */
+  let music = null;
+  function playMusic(src) { stopMusic(); try { music = new Audio(src); music.volume = 0.9; music.play().catch(() => {}); } catch (e) {} }
+  function stopMusic() { if (music) { music.pause(); music = null; } }
   function next() {
     const s = S[cur];
     if (videoOpen) { closeVideo(); go(cur + 1); return; }   // 영상 중 다음 = 닫고 바로 다음 장면
@@ -236,7 +269,7 @@
     $('videoSlot').append(mount);
     ytReady = loadYT().then(YT => new Promise(res => {
       player = new YT.Player('ytMount', { host: 'https://www.youtube-nocookie.com', width: '100%', height: '100%',
-        playerVars: { rel: 0, playsinline: 1, modestbranding: 1 },
+        playerVars: { rel: 0, playsinline: 1, modestbranding: 1, fs: 0, cc_load_policy: 0, iv_load_policy: 3 },
         events: {
           onReady: () => res(player),
           onStateChange: e => { if (e.data === 0 && videoOpen) next(); },
@@ -280,15 +313,20 @@
       Object.assign(box.style, { left: (w - vw) / 2 + 'px', top: (h - vh) / 2 + 'px', width: vw + 'px', height: vh + 'px', fontSize: vh / 18 + 'px' }); };
     place(); box._place = place; addEventListener('resize', place);
     let last = '';
+    const bs = v.subs.filter(x => x[3] === 'b'), barFrom = Math.min(...bs.map(x => x[0])) - 0.3, barTo = Math.max(...bs.map(x => x[1])) + 0.2;
     subTimer = setInterval(() => {
       const t = player?.getCurrentTime?.(); if (typeof t !== 'number') return;
-      const on = v.subs.filter(([a, b]) => t >= a && t <= b), key = on.map(x => x[2]).join('|');
+      const on = v.subs.filter(([a, b]) => t >= a && t <= b), inBar = t >= barFrom && t <= barTo;
+      const key = (inBar ? 'B' : '') + on.map(x => x[2]).join('|');
       if (key === last) return; last = key;
-      box.innerHTML = on.map(([a, b, txt, k]) => {
-        if (k === 'b') return `<div class="sb"><span>${esc(txt)}</span></div>`;
+      const line = on.find(x => x[3] === 'b');
+      box.innerHTML = (inBar ? `<div class="sb"><span>${line ? esc(line[2]) : ''}</span></div>` : '') + on.map(([a, b, txt, k]) => {
+        if (k === 'b') return '';
         const [x0, y0, x1, y1, an] = v.cards[k];
         return `<div class="sc a${an}" style="left:${x0 - .5}%;top:${y0 - .6}%;width:${x1 - x0 + 1}%;height:${y1 - y0 + 1.2}%"><span>${esc(txt)}</span></div>`;
       }).join('');
+      box.querySelectorAll('span').forEach(sp => { const p = sp.parentElement; let f = 1; sp.style.fontSize = '';
+        while ((sp.scrollWidth > p.clientWidth - 8 || sp.scrollHeight > p.clientHeight - 4) && f > 0.5) { f -= 0.05; sp.style.fontSize = f + 'em'; } });
     }, 120);
   }
   function stopSubs() { clearInterval(subTimer); const b = $('subLayer'); if (b) { removeEventListener('resize', b._place); b.remove(); } }
