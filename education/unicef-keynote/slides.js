@@ -27,8 +27,8 @@ window.DECK = {
    notes:"오늘의 목표 한 문장: 유니세프를 외우는 시간이 아니라, 내 말로 전할 수 있게 되는 시간."},
 
   {layout:"agenda", section:"오프닝", title:"오늘의 목차",
-   items:[["01","유니세프를 소개합니다","무슨 일을, 어떻게 다르게"],["02","유니세프는 어디에","활동 지역 · 구호창고 · 퀴즈"],["03","우리와 다르지 않습니다","받던 나라에서 주는 나라로"],["04","현장의 도구","구호물품 · 업다운 · 본사 체험"],
-          ["05","현장을 바꾸는 도움","전쟁 · 식수 · 2025년의 변화"],["06","함께하는 사람들","홍보대사 · 다음은 여러분"],["07","캠페이너 윤리강령","약속 · VOC · 퀄리티"],["08","마무리","오늘의 한 문장"]],
+   items:[["01","유니세프를 소개합니다","무슨 일을, 어떻게 다르게"],["02","유니세프는 어디에","활동 지역 · 구호창고 · 퀴즈"],["03","우리와 다르지 않습니다","받던 나라에서 주는 나라로"],["04","현장의 도구","구호물품 · 플럼피넛 · 페이커 · 본사 체험"],
+          ["05","현장을 바꾸는 도움","48시간 골든타임 · 전쟁 · 식수 · 2025"],["06","함께하는 사람들","홍보대사 · 다음은 여러분 · 꽃가게"],["07","캠페이너 윤리강령","약속 · VOC · 퀄리티"],["08","마무리","오늘의 한 문장"]],
    notes:"오늘 흐름 한 번 훑기. 설명 → 퀴즈 → 영상 순서로 반복됩니다."},
 
   {layout:"mission", section:"유니세프를 소개합니다", kicker:"ABOUT UNICEF", title:"유니세프, 무슨 일을 하나요?",
@@ -132,6 +132,10 @@ window.DECK = {
    detail:"전 세계 인구와 맞먹는 숫자의 치료식이 어린이에게 닿았습니다.",
    notes:"78억 개는 교육 자료 기준 수치입니다(출처 확인 필요). '구조된 인원'이 아니라 '봉지 수'로 말해 주세요. 한 어린이가 회복하는 데 여러 봉지가 필요합니다."},
 
+  {layout:"video", section:"현장의 도구", title:"'FAKER' 이상혁이\n유니세프 산타가 된 이유",
+   label:"영상", video:{type:"youtube", id:"mxT8oiuq6_Q"},
+   notes:"방금 본 플럼피넛과 연결: 페이커가 유니세프 산타가 된 이유. 유명한 사람도 결국 한 명의 후원자."},
+
   {layout:"kit", section:"현장의 도구", internal:true, kicker:"식수와 위생",
    title:"작은 한 봉지, 한 알이 생명을 지킵니다",
    sub:"",
@@ -162,21 +166,33 @@ window.DECK = {
    notes:"인형마다 권리 하나씩이 적혀 있습니다."},
 
   /* ───────── 04 현장을 바꾸는 도움 ───────── */
+  {layout:"title", section:"현장을 바꾸는 도움", tone:"sky", big:"48", kicker:"EMERGENCY",
+   title:"유니세프의\n48시간 골든타임", sub:"재난이 나면, 가장 먼저 도착합니다",
+   notes:"제목만 보여주고 잠깐 멈춘 뒤 영상으로."},
+
   {layout:"video", section:"현장을 바꾸는 도움", title:"가장 먼저 도착하고,\n가장 늦게 떠납니다",
    label:"FIRST IN, LAST OUT", video:{type:"youtube", id:"u8ePZB6zU7w"},
    notes:"영상 후 30초 정적. '가장 먼저, 가장 늦게'가 왜 중요할까요?"},
+
+  {layout:"title", section:"현장을 바꾸는 도움", tone:"navy", kicker:"WAR & CHILDREN",
+   title:"전쟁의 참혹함", sub:"그 한가운데에도 어린이가 있습니다",
+   notes:"무거운 영상 전에 분위기를 잡는 장면. 짧게 멈추고 다음으로."},
 
   {layout:"video", section:"현장을 바꾸는 도움", title:"세상 모든 전쟁이\n사라지는 날까지",
    label:"영상 · 사마라 편", video:{type:"youtube", id:"B8G9YXEsJw0"},
    notes:"전쟁 속 어린이 이야기. 감정이 무거울 수 있으니 영상 후 잠시 정적."},
 
   {layout:"photo", section:"현장을 바꾸는 도움", img:"assets/child-wall.webp", fit:"cover", focus:"60% 40%",
-   kicker:"SOLUTION", caption:"시민과 함께\n현장을 바꿉니다", sub:"한 사람의 정기후원이, 한 어린이의 내일로",
+   kicker:"SOLUTION", caption:"현장에서 캠페이너가\n만들어내는 ‘도움’", sub:"캠페이너를 만난 시민의 후원이, 깨끗한 물이 됩니다",
    notes:"슬픔에서 해결로 넘어가는 지점. 우리는 동정이 아니라 해결에 참여할 기회를 전합니다."},
 
   {layout:"video", section:"현장을 바꾸는 도움", title:"식수와 위생",
    label:"영상", video:{type:"youtube", id:"bqlPs9GCaXM"},
    notes:"앞에서 본 식수정화제, 물통 체험과 연결."},
+
+  {layout:"title", section:"현장을 바꾸는 도움", tone:"white", big:"2025", kicker:"ANNUAL REPORT",
+   title:"후원자님과 함께\n만든 변화", sub:"후원자님의 손으로, 유니세프가 바꾼 1년",
+   notes:"주어는 후원자입니다. 다음 영상으로."},
 
   {layout:"video", section:"현장을 바꾸는 도움", title:"2025년,\n후원자님이 만드신 변화",
    label:"영상 · 연차보고서", video:{type:"youtube", id:"CM1vrE3GvvU"},
@@ -198,10 +214,6 @@ window.DECK = {
 
   {layout:"you", section:"함께하는 사람들", title:"다음은 여러분입니다!",
    notes:"빈칸을 가리키며 잠시 멈춥니다. 오늘 이 자리의 모두가 다음 얼굴입니다."},
-
-  {layout:"video", section:"함께하는 사람들", title:"'FAKER' 이상혁이\n유니세프 산타가 된 이유",
-   label:"영상", video:{type:"youtube", id:"mxT8oiuq6_Q"},
-   notes:"유명한 사람도 결국 한 명의 후원자."},
 
   {layout:"video", section:"함께하는 사람들", title:"유니세프의 조구만 꽃가게",
    label:"영상 · 고양국제꽃박람회 팝업", video:{type:"youtube", id:"pnQjg1ueepc"},

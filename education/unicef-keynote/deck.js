@@ -55,14 +55,15 @@
       case 'me': {
         const qs = s.qs === '__same__' ? D.slides.find(x => x.layout === 'me').qs : s.qs;
         const q = t => esc(t).replace(/\[\[(.+?)\]\]/g, (m, a) => `<span class="bl"><i>${a}</i></span>`);
-        const letters = [...s.title].map((c, k) => `<span style="--d:${k * 60}ms">${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('');
-        return `<div class="rays"></div>
+        const letters = [...s.title].map((c, k) => `<span style="--d:${k * 45}ms">${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('');
+        return `<div class="topbar"></div><div class="dots"><i></i><i></i><i></i><i></i></div>
           <div class="photo"><div class="ph" data-bg="${s.img}"></div><span class="qm">${s.answer ? '!' : '?'}</span></div>
-          <h2 class="ttl">${letters}</h2>
-          <ol class="qs">${qs.map((t, k) => `<li data-q="${k}"><b>${k + 1}</b><span class="qt">${q(t)}</span><em class="ding">딩동댕~!</em></li>`).join('')}</ol>
-          <span class="cap c1">${s.answer ? '두구두구두구…' : '두.근.두.근'}</span><span class="cap c2">${s.answer ? '몇 개 맞혔어요?!' : '과연 몇 개나 맞힐까?!'}</span>
-          ${s.answer ? '' : `<div class="start"><b>▶ START</b><span>다음 버튼을 누르면 시작해요</span></div>`}${pg(i)}`;
+          <div class="hd"><span class="chip">MINI GAME${s.answer ? ' · 정답' : ''}</span><h2 class="ttl">${letters}</h2></div>
+          <div class="prog">${qs.map((t, k) => `<i data-p="${k}"></i>`).join('')}</div>
+          <ol class="qs">${qs.map((t, k) => `<li data-q="${k}"><b>${k + 1}</b><span class="qt">${q(t)}</span><em class="ding">정답</em></li>`).join('')}</ol>
+          ${s.answer ? '' : `<div class="start"><span class="chip">MINI GAME</span><div class="go">▶</div><b>나를 맞춰봐</b><span class="hint">다음을 누르면 시작해요</span></div>`}${pg(i)}`;
       }
+      case 'title': return `${s.big ? `<div class="big">${esc(s.big)}</div>` : ''}<div class="in"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2>${s.sub ? `<p class="sub">${esc(s.sub)}</p>` : ''}</div>${pg(i)}`;
       case 'mission': return `<div class="topbar"></div><div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2><p class="lead">${esc(s.line)}</p></div>
         <div class="rows">${s.rows.map(([a, b], k) => `<div class="r r${k}"><span>${esc(a)}</span><b data-g="m">${esc(b)}</b></div>`).join('')}</div>${pg(i)}`;
       case 'goals': return `<div class="topbar"></div><div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div>
@@ -115,7 +116,7 @@
 
   S.forEach((s, i) => {
     const el = document.createElement('section');
-    const tone = s.layout === 'photo' ? ` ${s.fit === 'contain' ? 'contain' : ''} ${s.tone || 'dark'}` : '';
+    const tone = s.layout === 'photo' ? ` ${s.fit === 'contain' ? 'contain' : ''} ${s.tone || 'dark'}` : s.layout === 'title' ? ` t-${s.tone || 'sky'}` : '';
     el.className = `slide ${s.layout}${tone}${s.tone === 'alert' ? ' alert' : ''}${s.answer ? ' ansd' : ''}`;
     el.innerHTML = s.layout === 'cards' ? cardsHtml(s, i) : html(s, i);
     el.setAttribute('aria-hidden', 'true');
@@ -197,7 +198,7 @@
     els[cur].classList.remove('on'); els[cur].setAttribute('aria-hidden', 'true');
     cur = i;
     const s = S[i], el = els[i];
-    el.classList.toggle('done', watched.has(i));
+    watched.delete(i); el.classList.remove('done');   // 영상은 다시 오면 다음 한 번에 또 전체화면 재생
     warm(i);
     el.classList.add('on'); el.removeAttribute('aria-hidden');
     setStep(0);                               // 퀴즈·탭·사진은 다시 올 때마다 처음부터
@@ -226,6 +227,7 @@
         li.classList.toggle('ans', !!s.answer && q + 1 <= k);
         li.classList.toggle('now', s.answer ? q + 1 === k : q + 2 === k);
       });
+      el.querySelectorAll('.prog i').forEach((d, q) => d.classList.toggle('on', s.answer ? q + 1 <= k : q + 2 <= k));
       if (!s.answer && k === 1) playMusic(s.audio);
     }
     const c = el.querySelector('.cnt'); if (c) c.textContent = `${k + 1} / ${stepsOf(s)}`;
@@ -272,7 +274,7 @@
         playerVars: { rel: 0, playsinline: 1, modestbranding: 1, fs: 0, cc_load_policy: 0, iv_load_policy: 3 },
         events: {
           onReady: () => res(player),
-          onStateChange: e => { if (e.data === 0 && videoOpen) next(); },
+          onStateChange: e => { keepFocus(); if (e.data === 0 && videoOpen) next(); },
           onError: () => { if (videoOpen) $('videoMsg').hidden = false; } } });
     }));
     ytReady.catch(() => { ytReady = null; document.getElementById('ytMount')?.remove(); });
@@ -292,6 +294,7 @@
       fileEl = document.createElement('video');
       Object.assign(fileEl, { src: v.src, poster: v.poster || '', controls: true, autoplay: true, playsInline: true, preload: 'auto' });
       fileEl.onended = () => { if (videoOpen) next(); };
+      fileEl.addEventListener('play', () => fileEl.blur());
       $('videoSlot').append(fileEl); fileEl.play().catch(() => {});
     } else {
       $('videoOpen').href = 'https://www.youtube.com/watch?v=' + v.id;
@@ -301,8 +304,12 @@
       else ensurePlayer().then(p => { if (!videoOpen || pendingId !== v.id) return; p.getIframe().style.display = ''; p.loadVideoById(v.id); })
         .catch(() => { if (videoOpen) $('videoMsg').hidden = false; });
     }
-    $('videoClose').focus();
+    if (v.type !== 'file') { const sh = document.createElement('div'); sh.id = 'videoShield'; sh.onclick = () => { try { player.getPlayerState() === 1 ? player.pauseVideo() : player.playVideo(); } catch (e) {} }; $('videoLayer').append(sh); }
+    keepFocus();
   }
+  // 프레젠터(포인터) 키가 늘 덱으로 오도록: 영상 프레임이 키보드 포커스를 가져가지 못하게
+  function keepFocus() { const a = document.activeElement; if (a && a !== document.body && (a.tagName === 'IFRAME' || a.tagName === 'SELECT' || a.tagName === 'VIDEO')) a.blur(); window.focus(); }
+  addEventListener('blur', () => setTimeout(() => { if (document.activeElement?.tagName === 'IFRAME') { document.activeElement.blur(); window.focus(); } }, 0));
 
   /* 한국어 자막: 유튜브 영상 위에 시간에 맞춰 덧씌운다(영상 파일은 올리지 않음) */
   let subTimer = 0;
@@ -337,10 +344,10 @@
     videoOpen = false; pendingId = null;
     try { player?.stopVideo?.(); } catch (e) {}
     if (fileEl) { fileEl.pause(); fileEl.remove(); fileEl = null; }
-    $('videoLayer').hidden = true;
+    $('videoLayer').hidden = true; $('videoShield')?.remove();
     if (enteredFs && document.fullscreenElement) document.exitFullscreen().catch(() => {});
     enteredFs = false;
-    $('next').focus();
+    keepFocus();
   }
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) enteredFs = false; });
 
@@ -360,7 +367,7 @@
 
   /* ---------- controls ---------- */
   $('next').onclick = next; $('prev').onclick = prev;
-  $('jump').onchange = () => go(+$('jump').value);
+  $('jump').onchange = () => { go(+$('jump').value); $('jump').blur(); };
   $('videoClose').onclick = closeVideo;
   stage.addEventListener('click', e => { if (e.target.closest('[data-play]')) openVideo(cur); });
   $('notesBtn').onclick = () => { $('notes').hidden = !$('notes').hidden; };
@@ -368,9 +375,10 @@
   $('agendaBtn').onclick = () => $('agenda').showModal();
   $('agendaClose').onclick = () => $('agenda').close();
   document.addEventListener('keydown', e => {
-    if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('select,input,textarea') || $('agenda').open) return;
-    if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
-    else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); prev(); }
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('input,textarea') || $('agenda').open) return;
+    if (e.target.closest('select')) e.target.blur();
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'MediaTrackNext'].includes(e.key)) { e.preventDefault(); next(); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'MediaTrackPrevious'].includes(e.key)) { e.preventDefault(); prev(); }
     else if (e.key === 'Escape' && videoOpen) { e.preventDefault(); closeVideo(); }
     else if (e.key.toLowerCase() === 'n') $('notes').hidden = !$('notes').hidden;
     else if (e.key.toLowerCase() === 'f') $('fullBtn').click();
