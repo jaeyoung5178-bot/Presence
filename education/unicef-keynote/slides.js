@@ -181,7 +181,7 @@ window.DECK = {
    label:"FIRST IN, LAST OUT", video:{type:"youtube", id:"u8ePZB6zU7w"},
    notes:"영상 후 30초 정적. '가장 먼저, 가장 늦게'가 왜 중요할까요?"},
 
-  {layout:"title", section:"현장을 바꾸는 도움", tone:"navy", kicker:"WAR & CHILDREN",
+  {layout:"title", section:"현장을 바꾸는 도움", tone:"navy", kicker:"WAR & CHILDREN", bg:"https://i.ytimg.com/vi/B8G9YXEsJw0/hqdefault.jpg",
    title:"전쟁의 참혹함", sub:"그 한가운데에도 어린이가 있습니다",
    notes:"무거운 영상 전에 분위기를 잡는 장면. 짧게 멈추고 다음으로."},
 

@@ -63,7 +63,7 @@
           <ol class="qs">${qs.map((t, k) => `<li data-q="${k}"><b>${k + 1}</b><span class="qt">${q(t)}</span><em class="ding">정답</em></li>`).join('')}</ol>
           ${s.answer ? '' : `<div class="start"><span class="chip">MINI GAME</span><div class="go">▶</div><b>나를 맞춰봐</b><span class="hint">다음을 누르면 시작해요</span></div>`}${pg(i)}`;
       }
-      case 'title': return `${s.big ? `<div class="big">${esc(s.big)}</div>` : ''}<div class="in"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2>${s.sub ? `<p class="sub">${esc(s.sub)}</p>` : ''}</div>${pg(i)}`;
+      case 'title': return `${s.bg ? `<div class="bgimg" data-bg="${s.bg}"></div><div class="bgshade"></div>` : ''}${s.big ? `<div class="big">${esc(s.big)}</div>` : ''}<div class="in"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2>${s.sub ? `<p class="sub">${esc(s.sub)}</p>` : ''}</div>${pg(i)}`;
       case 'mission': return `<div class="topbar"></div><div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2><p class="lead">${esc(s.line)}</p></div>
         <div class="rows">${s.rows.map(([a, b], k) => `<div class="r r${k}"><span>${esc(a)}</span><b data-g="m">${esc(b)}</b></div>`).join('')}</div>${pg(i)}`;
       case 'goals': return `<div class="topbar"></div><div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div>
