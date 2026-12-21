@@ -173,7 +173,7 @@ window.DECK = {
    notes:"인형마다 권리 하나씩이 적혀 있습니다."},
 
   /* ───────── 04 현장을 바꾸는 도움 ───────── */
-  {layout:"title", section:"현장을 바꾸는 도움", tone:"sky", big:"48", kicker:"EMERGENCY",
+  {layout:"title", section:"현장을 바꾸는 도움", tone:"sky", bg:"assets/bg-48.webp", kicker:"EMERGENCY",
    title:"유니세프의\n48시간 골든타임", sub:"재난이 나면, 가장 먼저 도착합니다",
    notes:"제목만 보여주고 잠깐 멈춘 뒤 영상으로."},
 
@@ -181,7 +181,7 @@ window.DECK = {
    label:"FIRST IN, LAST OUT", video:{type:"youtube", id:"u8ePZB6zU7w"},
    notes:"영상 후 30초 정적. '가장 먼저, 가장 늦게'가 왜 중요할까요?"},
 
-  {layout:"title", section:"현장을 바꾸는 도움", tone:"navy", kicker:"WAR & CHILDREN", bg:"https://i.ytimg.com/vi/B8G9YXEsJw0/hqdefault.jpg",
+  {layout:"title", section:"현장을 바꾸는 도움", tone:"navy", kicker:"WAR & CHILDREN", bg:"assets/bg-war.webp",
    title:"전쟁의 참혹함", sub:"그 한가운데에도 어린이가 있습니다",
    notes:"무거운 영상 전에 분위기를 잡는 장면. 짧게 멈추고 다음으로."},
 
@@ -197,7 +197,7 @@ window.DECK = {
    label:"영상", video:{type:"youtube", id:"bqlPs9GCaXM"},
    notes:"앞에서 본 식수정화제, 물통 체험과 연결."},
 
-  {layout:"title", section:"현장을 바꾸는 도움", tone:"white", big:"2025", kicker:"ANNUAL REPORT", bg:"assets/hq-12.webp",
+  {layout:"title", section:"현장을 바꾸는 도움", tone:"white", big:"2025", kicker:"ANNUAL REPORT", bg:"assets/bg-2025.webp",
    title:"후원자님과 함께\n만든 변화", sub:"후원자님의 손으로, 유니세프가 바꾼 1년",
    notes:"주어는 후원자입니다. 다음 영상으로."},
 
