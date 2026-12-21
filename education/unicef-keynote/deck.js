@@ -72,6 +72,8 @@
       case 'gallery': return s.photos.map(([im, c, sub, f], k) => `<div class="gp" data-s="${k}"><div class="img" data-bg="${im}" style="background-position:${f || 'center'}"></div></div>`).join('') + `
         <div class="grad"></div><div class="top"><div class="kicker">${esc(s.kicker)}</div><span class="cnt"></span></div>
         ${s.photos.map(([im, c, sub], k) => `<div class="cap" data-s="${k}"><h2>${esc(c)}</h2><p>${esc(sub)}</p></div>`).join('')}${pg(i)}`;
+      case 'collage': return `<div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div>
+        <div class="mosaic">${s.photos.map(([im, c, sub, f]) => `<figure><div class="ph" data-bg="${im}" style="background-position:${f || 'center'}"></div><figcaption data-g="m">${esc(sub)}</figcaption></figure>`).join('')}</div>${pg(i)}`;
       case 'ambassadors': return `<div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div>
         <div class="faces">${s.photos.map(([im, n, r, me]) => `<figure class="${me ? 'me' : ''}"><div class="ph" data-bg="${im}"></div><strong data-g="n">${esc(n)}</strong><span data-g="r">${esc(r)}</span></figure>`).join('')}</div>
         <div class="more">${s.more.map(n => `<span>${esc(n)}</span>`).join('')}</div><span class="foot">${esc(s.foot)}</span>${pg(i)}`;

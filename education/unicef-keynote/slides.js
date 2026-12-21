@@ -101,8 +101,8 @@ window.DECK = {
    items:[["assets/ors1.webp","구강수분보충염(ORS)"],["assets/ors2.webp","탈수증 치료 · 소금과 설탕"],["assets/pur1.webp","식수정화제"],["assets/pur2.webp","1정에 물 4–5리터"]],
    notes:"식수정화제는 상하수도 시설 개선과 함께 보급됩니다. 부피가 작아 운송이 쉽습니다."},
 
-  {layout:"gallery", section:"현장의 도구", kicker:"본사 체험",
-   title:"유니세프 본사에서 직접 본 것",
+  {layout:"collage", section:"현장의 도구", kicker:"본사 체험",
+   title:"유니세프 본사에서 직접 보고 왔습니다",
    photos:[
      ["assets/hq-02.webp","1989년 11월 20일, 모든 어린이를 위한 약속","유엔아동권리협약","60% 40%"],
      ["assets/hq-11.webp","1946년부터 이어진 약속","유니세프의 역사 벽","50% 45%"],
@@ -114,11 +114,11 @@ window.DECK = {
      ["assets/hq-08.webp","깨끗한 물을 위해 떠나는 길","물통 들기 체험","55% 50%"],
      ["assets/hq-13.webp","예멘에 사는 아나스의 하루","체험관 영상","50% 40%"],
      ["assets/hq-14.webp","12살, 하루 11시간 철을 자르는 아이","가족의 생계를 맡은 아나스","40% 45%"],
-     ["assets/hq-15.webp","학교에 가지 못하는 이유는?","성별 · 재난 · 장애 · 아동노동","65% 30%"],
+     ["assets/hq-15.webp","학교에 가지 못하는 이유는?","학교에 못 가는 이유","65% 30%"],
      ["assets/hq-09.webp","상자 하나가 교실이 됩니다","학교 상자","55% 55%"],
      ["assets/hq-10.webp","모든 어린이는 배울 권리가 있습니다","체험관 해설","45% 45%"],
      ["assets/hq-01.webp","상자마다 이름이 있습니다","구호물품 선반","60% 40%"]],
-   notes:"다음 버튼으로 사진이 한 장씩 넘어갑니다. 장마다 한 문장만 말하고 넘기세요."},
+   notes:"한 장에 체험 사진을 모았습니다. 두세 장만 짚어서 이야기하고, 다음 영상으로 넘어가세요."},
 
   {layout:"video", section:"현장의 도구", title:"권리 인형이\n들려주는 이야기",
    label:"본사 체험 영상", video:{type:"file", src:"assets/hq-video.mp4", poster:"assets/hq-video-poster.jpg"},
@@ -128,6 +128,10 @@ window.DECK = {
   {layout:"video", section:"현장을 바꾸는 도움", title:"가장 먼저 도착하고,\n가장 늦게 떠납니다",
    label:"FIRST IN, LAST OUT", video:{type:"youtube", id:"u8ePZB6zU7w"},
    notes:"영상 후 30초 정적. '가장 먼저, 가장 늦게'가 왜 중요할까요?"},
+
+  {layout:"video", section:"현장을 바꾸는 도움", title:"세상 모든 전쟁이\n사라지는 날까지",
+   label:"영상 · 사마라 편", video:{type:"youtube", id:"B8G9YXEsJw0"},
+   notes:"전쟁 속 어린이 이야기. 감정이 무거울 수 있으니 영상 후 잠시 정적."},
 
   {layout:"photo", section:"현장을 바꾸는 도움", img:"assets/child-wall.webp", fit:"cover", focus:"60% 40%",
    kicker:"SOLUTION", caption:"시민과 함께\n현장을 바꿉니다", sub:"한 사람의 정기후원이, 한 어린이의 내일로",
@@ -161,6 +165,10 @@ window.DECK = {
   {layout:"video", section:"함께하는 사람들", title:"'FAKER' 이상혁이\n유니세프 산타가 된 이유",
    label:"영상", video:{type:"youtube", id:"mxT8oiuq6_Q"},
    notes:"유명한 사람도 결국 한 명의 후원자."},
+
+  {layout:"video", section:"함께하는 사람들", title:"유니세프의 조구만 꽃가게",
+   label:"영상 · 고양국제꽃박람회 팝업", video:{type:"youtube", id:"pnQjg1ueepc"},
+   notes:"거리 모금 말고도 팝업·캠페인으로 시민을 만납니다. 우리가 만나는 시민이 이미 유니세프를 본 적이 있을 수 있어요."},
 
   /* ───────── 06 모금가의 약속 ───────── */
   {layout:"promise", section:"모금가의 약속", kicker:"모금가의 약속",
