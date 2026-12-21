@@ -18,7 +18,7 @@
         <div class="in"><div class="kicker">${esc(s.kicker)}</div><h1>${esc(s.title)}</h1><p class="sub">${esc(s.sub)}</p></div>`;
       case 'agenda': return `<h2>${esc(s.title)}</h2><ol>${s.items.map(([n, t, d]) => `<li><b>${n}</b><strong data-g="t">${esc(t)}</strong><span data-g="d">${esc(d)}</span></li>`).join('')}</ol>${pg(i)}`;
       case 'section': return `<div class="kicker">CHAPTER ${esc(s.num)}</div><div class="num">${esc(s.num)}</div><h2>${esc(s.title)}</h2><p class="sub">${esc(s.sub)}</p>`;
-      case 'statement': return `<div class="bar-accent"></div><div class="blob"></div><div class="in"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2><p class="sub">${esc(s.sub)}</p></div>${pg(i)}`;
+      case 'statement': return `${s.bg ? `<div class="bgimg" data-bg="${s.bg}"></div><div class="bgshade"></div>` : ''}<div class="bar-accent"></div><div class="blob"></div><div class="in"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2><p class="sub">${esc(s.sub)}</p></div>${pg(i)}`;
       case 'video': {
         const v = s.video, bg = v.type === 'youtube' ? ytThumb(v.id) : v.poster;
         return `<div class="thumb" data-bg="${bg}"></div><div class="shade"></div>

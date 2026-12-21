@@ -106,7 +106,7 @@ window.DECK = {
    label:"영상 · 후원자편", video:{type:"youtube", id:"mVBFfD9DHMQ"},
    notes:"영상 후: '내 주변에도 어려운 사람 많은데'라는 말에 이제 뭐라고 답할까요?"},
 
-  {layout:"statement", section:"우리와 다르지 않습니다", kicker:"1994",
+  {layout:"statement", section:"우리와 다르지 않습니다", kicker:"1994", bg:"assets/korea-1950s-hope.webp",
    title:"받던 나라에서\n주는 나라로",
    sub:"개발도상국에서 공여국이 된, 유일한 나라",
    notes:"1950년부터 도움을 받던 한국에 1994년 유니세프 한국위원회가 출범했습니다."},
