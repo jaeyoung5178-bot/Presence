@@ -263,6 +263,7 @@
     } else {
       $('videoOpen').href = 'https://www.youtube.com/watch?v=' + v.id;
       pendingId = v.id;
+      startSubs(v);
       if (player?.loadVideoById) { player.getIframe().style.display = ''; player.loadVideoById(v.id); }
       else ensurePlayer().then(p => { if (!videoOpen || pendingId !== v.id) return; p.getIframe().style.display = ''; p.loadVideoById(v.id); })
         .catch(() => { if (videoOpen) $('videoMsg').hidden = false; });
@@ -270,8 +271,31 @@
     $('videoClose').focus();
   }
 
+  /* 한국어 자막: 유튜브 영상 위에 시간에 맞춰 덧씌운다(영상 파일은 올리지 않음) */
+  let subTimer = 0;
+  function startSubs(v) {
+    stopSubs(); if (!v.subs) return;
+    const layer = $('videoLayer'), box = document.createElement('div'); box.id = 'subLayer'; layer.append(box);
+    const place = () => { const w = layer.clientWidth, h = layer.clientHeight, vw = Math.min(w, h * 16 / 9), vh = vw * 9 / 16;
+      Object.assign(box.style, { left: (w - vw) / 2 + 'px', top: (h - vh) / 2 + 'px', width: vw + 'px', height: vh + 'px', fontSize: vh / 18 + 'px' }); };
+    place(); box._place = place; addEventListener('resize', place);
+    let last = '';
+    subTimer = setInterval(() => {
+      const t = player?.getCurrentTime?.(); if (typeof t !== 'number') return;
+      const on = v.subs.filter(([a, b]) => t >= a && t <= b), key = on.map(x => x[2]).join('|');
+      if (key === last) return; last = key;
+      box.innerHTML = on.map(([a, b, txt, k]) => {
+        if (k === 'b') return `<div class="sb"><span>${esc(txt)}</span></div>`;
+        const [x0, y0, x1, y1, an] = v.cards[k];
+        return `<div class="sc a${an}" style="left:${x0 - .5}%;top:${y0 - .6}%;width:${x1 - x0 + 1}%;height:${y1 - y0 + 1.2}%"><span>${esc(txt)}</span></div>`;
+      }).join('');
+    }, 120);
+  }
+  function stopSubs() { clearInterval(subTimer); const b = $('subLayer'); if (b) { removeEventListener('resize', b._place); b.remove(); } }
+
   function closeVideo() {
     if (!videoOpen) return;
+    stopSubs();
     videoOpen = false; pendingId = null;
     try { player?.stopVideo?.(); } catch (e) {}
     if (fileEl) { fileEl.pause(); fileEl.remove(); fileEl = null; }
