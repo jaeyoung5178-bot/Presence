@@ -197,7 +197,7 @@ window.DECK = {
    label:"영상", video:{type:"youtube", id:"bqlPs9GCaXM"},
    notes:"앞에서 본 식수정화제, 물통 체험과 연결."},
 
-  {layout:"title", section:"현장을 바꾸는 도움", tone:"white", big:"2025", kicker:"ANNUAL REPORT", bg:"https://i.ytimg.com/vi/CM1vrE3GvvU/hqdefault.jpg",
+  {layout:"title", section:"현장을 바꾸는 도움", tone:"white", big:"2025", kicker:"ANNUAL REPORT", bg:"assets/hq-12.webp",
    title:"후원자님과 함께\n만든 변화", sub:"후원자님의 손으로, 유니세프가 바꾼 1년",
    notes:"주어는 후원자입니다. 다음 영상으로."},
 
