@@ -226,6 +226,7 @@
       {id:"presence-great-sales",tag:"SALES",title:"3 Keys to Great Sales",sub:"멋진 세일즈를 위한 3가지 · 제품, 고객, 자신을 이해하는 25분 키노트",href:"education/sales/great-sales/index.html",target:"_blank",folder:"세일즈"},
       {id:"presence-oxfam-test",tag:"OXFAM",title:"OXFAM 테스트링크",sub:"신입을 위한 옥스팜 후원 연습판과 테스트 참여 기록",href:"oxfam-test.html",target:"",folder:"신입"},
       {id:"presence-charity-training",tag:"OXFAM",title:"옥스팜 체리티교육",sub:"Good & New부터 구호물품 체험까지 · 옥스팜 신입 체리티교육",href:"education/charity-training/index.html?v=20261124-charity-good-new-phuket",target:"_blank",folder:"신입"},
+      {id:"presence-unicef-keynote",tag:"KEYNOTE",title:"유니세프 체리티교육 · 키노트",sub:"영상·퀴즈·본사 체험 사진으로 넘기는 유니세프 신입 키노트",href:"education/unicef-keynote/index.html",target:"_blank",folder:"신입"},
       {id:"presence-unicef-charity-training",tag:"UNICEF",title:"유니세프 체리티교육",sub:"모든 어린이의 권리부터 구호물품·후원 대화 실습까지",href:"education/unicef-charity-training/index.html?v=20261212-unicef1",target:"_blank",folder:"신입"},
       {id:uid(),tag:"CLASS",title:"Onboarding I·II",sub:"인천 신입교육 — 피스메이커 루키 클래스",href:"토픽/topic-onboarding.html",target:"",folder:"신입"},
       {id:"presence-oxfam-new-hire",tag:"NEW",title:"신입교육",sub:"OXFAM 신입교육 · 교육자용 전체화면 프레젠테이션",href:"education/oxfam-new-hire/index.html",target:"_blank",folder:"신입"},
@@ -324,6 +325,17 @@
       d.items.unshift({id:"presence-oxfam-new-hire",tag:"NEW",title:"신입교육",sub:"OXFAM 신입교육 · 교육자용 전체화면 프레젠테이션",href:"education/oxfam-new-hire/index.html",target:"_blank",folder:"신입"});
       changed=true;
     }
+    return changed;
+  }
+
+  // 유니세프 체리티교육 키노트는 원격·로컬 목록과 관계없이 신입 탭에 항상 노출합니다.
+  function ensureUnicefKeynote(d){
+    if(!d || !Array.isArray(d.folders) || !Array.isArray(d.items)) return false;
+    var changed=false;
+    if(d.folders.indexOf("신입")<0){d.folders.unshift("신입");changed=true;}
+    var item=d.items.find(function(it){return it.id==="presence-unicef-keynote" || it.href==="education/unicef-keynote/index.html";});
+    if(!item){d.items.unshift({id:"presence-unicef-keynote",tag:"KEYNOTE",title:"유니세프 체리티교육 · 키노트",sub:"영상·퀴즈·본사 체험 사진으로 넘기는 유니세프 신입 키노트",href:"education/unicef-keynote/index.html",target:"_blank",folder:"신입"});changed=true;}
+    else if(item.folder!=="신입"){item.folder="신입";changed=true;}
     return changed;
   }
 
@@ -588,6 +600,7 @@ function ensureSignatureTraining(d){
       localChanged=ensureCharityTraining(data)||localChanged;
       localChanged=ensureOxfamNewHireGuide(data)||localChanged;
       localChanged=ensureWarHistoryTodayGuide(data)||localChanged;
+      localChanged=ensureUnicefKeynote(data)||localChanged;
       localChanged=ensureCompactTraining(data)||localChanged;
       localChanged=ensureSignatureTraining(data)||localChanged;
       localChanged=ensureFieldRookieGuide(data)||localChanged;
@@ -614,6 +627,7 @@ function ensureSignatureTraining(d){
         remoteChanged=ensureCharityTraining(data)||remoteChanged;
         remoteChanged=ensureOxfamNewHireGuide(data)||remoteChanged;
         remoteChanged=ensureWarHistoryTodayGuide(data)||remoteChanged;
+        remoteChanged=ensureUnicefKeynote(data)||remoteChanged;
         remoteChanged=ensureCompactTraining(data)||remoteChanged;
         remoteChanged=ensureSignatureTraining(data)||remoteChanged;
         remoteChanged=ensureFieldRookieGuide(data)||remoteChanged;
@@ -628,12 +642,12 @@ function ensureSignatureTraining(d){
       }
       else if(!data){
         data=restoreLocalTitles(ensureCallbackGuide(JSON.parse(JSON.stringify(SEED))));
-        ensureNeedsObjectionGuide(data); ensureHiddenValueZero(data); ensureNoZero400(data); ensureGreatSalesGuide(data); ensureStepsTraining(data); ensureCharityTraining(data); ensureOxfamNewHireGuide(data); ensureWarHistoryTodayGuide(data); ensureCompactTraining(data); ensureSignatureTraining(data); ensureFieldRookieGuide(data); ensureTripOperationGuide(data); ensureMyStoryGuide(data); ensurePhuketRR(data); ensureOxfamEarthquakePitch(data); ensureOxfamMartPitch(data); save(true); render();
+        ensureNeedsObjectionGuide(data); ensureHiddenValueZero(data); ensureNoZero400(data); ensureGreatSalesGuide(data); ensureStepsTraining(data); ensureCharityTraining(data); ensureOxfamNewHireGuide(data); ensureWarHistoryTodayGuide(data); ensureUnicefKeynote(data); ensureCompactTraining(data); ensureSignatureTraining(data); ensureFieldRookieGuide(data); ensureTripOperationGuide(data); ensureMyStoryGuide(data); ensurePhuketRR(data); ensureOxfamEarthquakePitch(data); ensureOxfamMartPitch(data); save(true); render();
       }
     }).catch(function(){
       if(data) return;
       data=restoreLocalTitles(ensureCallbackGuide(JSON.parse(JSON.stringify(SEED))));
-      ensureNeedsObjectionGuide(data); ensureHiddenValueZero(data); ensureNoZero400(data); ensureGreatSalesGuide(data); ensureStepsTraining(data); ensureCharityTraining(data); ensureOxfamNewHireGuide(data); ensureWarHistoryTodayGuide(data); ensureCompactTraining(data); ensureSignatureTraining(data); ensureFieldRookieGuide(data); ensureTripOperationGuide(data); ensureMyStoryGuide(data); ensurePhuketRR(data); ensureOxfamEarthquakePitch(data); ensureOxfamMartPitch(data); save(true); render();
+      ensureNeedsObjectionGuide(data); ensureHiddenValueZero(data); ensureNoZero400(data); ensureGreatSalesGuide(data); ensureStepsTraining(data); ensureCharityTraining(data); ensureOxfamNewHireGuide(data); ensureWarHistoryTodayGuide(data); ensureUnicefKeynote(data); ensureCompactTraining(data); ensureSignatureTraining(data); ensureFieldRookieGuide(data); ensureTripOperationGuide(data); ensureMyStoryGuide(data); ensurePhuketRR(data); ensureOxfamEarthquakePitch(data); ensureOxfamMartPitch(data); save(true); render();
     });
   }
   function save(silent){
