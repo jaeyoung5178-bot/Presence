@@ -492,3 +492,5 @@ h1,h2{letter-spacing:-.035em;line-height:1.12;font-weight:800}
 .title.t-sky .bgshade{display:none}
 .title.t-white .bgimg{filter:blur(1.5px);opacity:.5}
 .title.t-white .bgshade{background:linear-gradient(90deg,rgba(255,255,255,.97) 0%,rgba(255,255,255,.86) 45%,rgba(255,255,255,.35) 100%)}
+.title.t-navy .bgimg{inset:auto;right:-80px;bottom:-70px;width:1300px;height:720px}
+.title.t-navy .bgshade{background:linear-gradient(90deg,rgba(11,30,42,1) 0%,rgba(11,30,42,.85) 30%,rgba(11,30,42,.35) 70%,rgba(11,30,42,.25) 100%)}
