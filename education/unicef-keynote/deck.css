@@ -480,3 +480,6 @@ h1,h2{letter-spacing:-.035em;line-height:1.12;font-weight:800}
 #videoClose{z-index:3}
 .title .bgimg{position:absolute;inset:-20px;background-size:cover;background-position:center;filter:grayscale(1) blur(3px);opacity:.32}
 .title .bgshade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,30,42,.92) 0%,rgba(11,30,42,.6) 60%,rgba(11,30,42,.45) 100%)}
+.title.t-white .bgimg{filter:blur(2px) saturate(.8);opacity:.38}
+.title.t-white .bgshade{background:linear-gradient(90deg,rgba(255,255,255,.96) 0%,rgba(255,255,255,.82) 55%,rgba(255,255,255,.55) 100%)}
+.title .big,.title .in{z-index:1}
