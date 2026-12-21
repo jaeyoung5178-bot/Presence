@@ -1,10 +1,11 @@
 (() => {
-  const D = window.DECK, S = D.slides, N = S.length;
+  const D = window.DECK, SHARE = /^\/unicef\/?$/.test(location.pathname);
+  const S = SHARE ? D.slides.filter(s => !s.internal) : D.slides, N = S.length;   // 공유 주소에서는 내부 자료 장면을 뺀다
   const $ = id => document.getElementById(id);
   const stage = $('stage'), viewport = $('viewport');
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  let cur = 0, els = [], videoOpen = false, ytApi = null, player = null;
-  const revealed = new Set(), watched = new Set();
+  let cur = 0, step = 0, els = [], videoOpen = false, ytApi = null, player = null;
+  const watched = new Set();
 
   /* ---------- render ---------- */
   const pg = i => `<span class="pg">${String(i + 1).padStart(2, '0')} / ${N}</span>`;
@@ -51,17 +52,33 @@
         <span class="foot">${esc(s.foot)}</span>${pg(i)}`;
       case 'list': return `<div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div>
         <ol>${s.items.map((t, k) => `<li data-g="l"><b>${k + 1}</b>${esc(t)}</li>`).join('')}</ol>${pg(i)}`;
-      case 'ambassadors': {
-        const initial = n => esc(n.replace('故 ', '').slice(0, 1));
-        const kr = new Set(['김연아', '정명훈']);
-        return `<h2>${esc(s.title)}</h2>
-          <div class="count"><b>${s.korea.length + s.global.length}</b><span>지금 이 화면에 있는 홍보대사</span></div>
-          <div class="label k">유니세프 한국위원회 친선대사</div>
-          <div class="kgrid">${s.korea.map(([n, j, r]) => `<div class="p"><i>${initial(n)}</i><strong data-g="n">${esc(n)}</strong><span>${esc(j)}</span><em>${esc(r)}</em></div>`).join('')}</div>
-          <div class="label g">유니세프 글로벌 친선대사 · 임명 연도</div>
-          <div class="ggrid">${s.global.map(([n, y]) => `<div class="g${kr.has(n) ? ' kr' : ''}"><strong>${esc(n)}</strong><span>${y}</span></div>`).join('')}</div>
-          <span class="foot">${esc(s.foot)}</span>`;
-      }
+      case 'where': return `<div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div>
+        <div class="tabs">${s.tabs.map((t, k) => `<span data-s="${k}">${esc(t.name)}</span>`).join('')}</div>
+        ${s.tabs.map((t, k) => `<div class="pane" data-s="${k}">
+          ${t.img ? `<div class="map" data-bg="${t.img}"></div>` : `<div class="map kr"><b>KOREA</b><span>대한민국</span></div>`}
+          <div class="info"><div class="big">${esc(t.big)}<small>${esc(t.unit)}</small></div><p class="line">${esc(t.line)}</p>
+          <ul>${t.list.map(([a, b]) => `<li data-g="w${k}"><span>${esc(a)}</span><b>${esc(b)}</b></li>`).join('')}</ul></div></div>`).join('')}${pg(i)}`;
+      case 'pair': return `<h2>${esc(s.title)}</h2><div class="two">${s.items.map(([im, c]) => `<figure><div class="ph" data-bg="${im}"></div><figcaption data-g="c">${esc(c)}</figcaption></figure>`).join('')}</div>${pg(i)}`;
+      case 'heart': return `<div class="txt"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2><p class="sub">${esc(s.sub)}</p><span class="tagline">${esc(s.tag)}</span></div>
+        <div class="ims"><div class="a" data-bg="${s.imgs[0]}"></div><div class="b" data-bg="${s.imgs[1]}"></div></div>${pg(i)}`;
+      case 'kit': return `<div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2>${s.sub ? `<p class="sub">${esc(s.sub)}</p>` : ''}</div>
+        <div class="row n${s.items.length}">${s.items.map(([im, c]) => `<figure><div class="ph" data-bg="${im}"></div><figcaption data-g="k">${esc(c)}</figcaption></figure>`).join('')}</div>
+        ${s.chips ? `<div class="chips">${s.chips.map(([c, t]) => `<span class="${c}">${esc(t)}</span>`).join('')}</div>` : ''}${pg(i)}`;
+      case 'updown': return `<div class="tag">${esc(s.num)}</div><div class="press">다음 버튼 → 정답 공개</div>
+        <div class="ref"><b>${esc(s.ref)}</b><span>${esc(s.refLabel)}</span></div>
+        <h2>${esc(s.q)}</h2>
+        <div class="ud"><span class="up">UP ▲</span><span class="down">DOWN ▼</span></div>
+        <div class="answer"><strong>${esc(s.answer)} · ${esc(s.value)}</strong><p>${esc(s.detail)}</p></div>${pg(i)}`;
+      case 'gallery': return s.photos.map(([im, c, sub, f], k) => `<div class="gp" data-s="${k}"><div class="img" data-bg="${im}" style="background-position:${f || 'center'}"></div></div>`).join('') + `
+        <div class="grad"></div><div class="top"><div class="kicker">${esc(s.kicker)}</div><span class="cnt"></span></div>
+        ${s.photos.map(([im, c, sub], k) => `<div class="cap" data-s="${k}"><h2>${esc(c)}</h2><p>${esc(sub)}</p></div>`).join('')}${pg(i)}`;
+      case 'ambassadors': return `<div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div>
+        <div class="faces">${s.photos.map(([im, n, r, me]) => `<figure class="${me ? 'me' : ''}"><div class="ph" data-bg="${im}"></div><strong data-g="n">${esc(n)}</strong><span data-g="r">${esc(r)}</span></figure>`).join('')}</div>
+        <div class="more">${s.more.map(n => `<span>${esc(n)}</span>`).join('')}</div><span class="foot">${esc(s.foot)}</span>${pg(i)}`;
+      case 'you': return `<div class="box"><span>?</span></div><h2>${esc(s.title)}</h2>${pg(i)}`;
+      case 'promise': return `<div class="txt"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2>
+        <ol>${s.items.map((t, k) => `<li data-g="p"><b>${k + 1}</b>${esc(t)}</li>`).join('')}</ol></div>
+        <div class="hands" data-bg="${s.img}"></div>${pg(i)}`;
       case 'closing': return `<div class="ring"></div><h2>${esc(s.title)}</h2><p class="sub">${esc(s.sub)}</p>`;
     }
     return '';
@@ -125,7 +142,7 @@
     const slide = els[i];
     if (!slide.classList.contains('on')) return;
     const sr = slide.getBoundingClientRect();
-    const list = [...slide.querySelectorAll(FIT_SEL)].filter(el => getComputedStyle(el).display !== 'inline');
+    const list = [...slide.querySelectorAll(FIT_SEL)].filter(el => el.offsetParent !== null && getComputedStyle(el).display !== 'inline');
     const ratio = new Map();
     list.forEach(el => {
       el.style.fontSize = '';
@@ -149,7 +166,7 @@
   /* ---------- lazy images: 지금 장면 앞뒤만 불러온다 ---------- */
   function warm(i) {
     for (let j = Math.max(0, i - 1); j <= Math.min(N - 1, i + 2); j++)
-      els[j].querySelectorAll('[data-bg]').forEach(el => { el.style.backgroundImage = `url('${el.dataset.bg}')`; el.removeAttribute('data-bg'); });
+      els[j].querySelectorAll('[data-bg]:not(.gp:not([data-s="0"]) [data-bg])').forEach(el => { el.style.backgroundImage = `url('${el.dataset.bg}')`; el.removeAttribute('data-bg'); });
   }
 
   /* ---------- navigation ---------- */
@@ -159,12 +176,10 @@
     els[cur].classList.remove('on'); els[cur].setAttribute('aria-hidden', 'true');
     cur = i;
     const s = S[i], el = els[i];
-    revealed.delete(i);                       // 퀴즈는 다시 올 때마다 빈칸부터
-    el.classList.remove('revealed');
     el.classList.toggle('done', watched.has(i));
     warm(i);
     el.classList.add('on'); el.removeAttribute('aria-hidden');
-    fitSlide(i);
+    setStep(0);                               // 퀴즈·탭·사진은 다시 올 때마다 처음부터
     $('jump').value = i;
     $('count').textContent = `${i + 1} / ${N}`;
     $('progress').firstElementChild.style.width = `${((i + 1) / N) * 100}%`;
@@ -176,15 +191,26 @@
     history.replaceState(null, '', location.pathname + location.search + '#' + (i + 1));
   }
 
+  /* 한 장면 안의 단계: 퀴즈(문제→정답), 탭, 사진 넘기기 */
+  const stepsOf = s => s.layout === 'quiz' || s.layout === 'updown' ? 2 : s.layout === 'where' ? s.tabs.length : s.layout === 'gallery' ? s.photos.length : 1;
+  function setStep(k) {
+    step = k; const el = els[cur], s = S[cur];
+    el.classList.toggle('revealed', (s.layout === 'quiz' || s.layout === 'updown') && k > 0);
+    el.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('cur', +x.dataset.s === k));
+    const c = el.querySelector('.cnt'); if (c) c.textContent = `${k + 1} / ${stepsOf(s)}`;
+    if (s.layout === 'gallery') { const nx = el.querySelector(`.gp[data-s="${k + 1}"] [data-bg]`); if (nx) { nx.style.backgroundImage = `url('${nx.dataset.bg}')`; nx.removeAttribute('data-bg'); } }
+    fitted.delete(cur); fitSlide(cur);
+  }
   function next() {
     const s = S[cur];
     if (videoOpen) { closeVideo(); go(cur + 1); return; }   // 영상 중 다음 = 닫고 바로 다음 장면
-    if (s.layout === 'quiz' && !revealed.has(cur)) { revealed.add(cur); els[cur].classList.add('revealed'); return; }
+    if (step < stepsOf(s) - 1) { setStep(step + 1); return; }
     if (s.layout === 'video' && !watched.has(cur)) { openVideo(cur); return; }
     go(cur + 1);
   }
   function prev() {
     if (videoOpen) { closeVideo(); return; }
+    if (step > 0) { setStep(step - 1); return; }
     go(cur - 1);
   }
 
