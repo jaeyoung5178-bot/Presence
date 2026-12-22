@@ -76,6 +76,9 @@
         <div class="poster" data-bg="${s.img}"></div>${pg(i)}`;
       case 'oxphotos': return `<div class="oxbar"></div><div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div>
         <div class="om">${s.photos.map((im, k) => `<div class="p p${k}" style="--k:${k}" data-bg="${im}"></div>`).join('')}</div>${pg(i)}`;
+      case 'aqua': return `<div class="topbar"></div><div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div>
+        <div class="steps">${s.steps.map(([im, n, t, f], k) => (k ? `<span class="ar" style="--k:${k}"></span>` : '') + `<figure class="st st${k}" style="--k:${k}"><div class="ph" data-bg="${im}" style="background-position:${f || 'center'}"></div><figcaption><b>${esc(n)}</b><span data-g="a">${esc(t)}</span></figcaption></figure>`).join('')}</div>
+        <div class="gift"><span class="drop"></span><strong>${esc(s.gift)}</strong><em>${esc(s.giftSub)}</em></div>${pg(i)}`;
       case 'mission': return `<div class="topbar"></div><div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2><p class="lead">${esc(s.line)}</p></div>
         <div class="rows">${s.rows.map(([a, b], k) => `<div class="r r${k}"><span>${esc(a)}</span><b data-g="m">${esc(b)}</b></div>`).join('')}</div>${pg(i)}`;
       case 'goals': return `<div class="topbar"></div><div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div>

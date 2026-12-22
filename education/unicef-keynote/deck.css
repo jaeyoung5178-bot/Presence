@@ -571,3 +571,30 @@ h1,h2{letter-spacing:-.035em;line-height:1.12;font-weight:800}
 .oxphotos .p{background-size:cover;background-position:center;border-radius:20px}
 .oxphotos .p0{grid-row:1 / span 2}
 .oxphotos.on .p{animation:imIn 1s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--k) * .12s)}
+
+/* 식수정화제 한 장 */
+.aqua{background:linear-gradient(180deg,#F3FAFD 0%,#FFFFFF 60%,#E4F5FC 100%)}
+.aqua .topbar{position:absolute;left:0;right:0;top:0;height:10px;background:var(--sky)}
+.aqua .head{position:absolute;left:110px;top:70px;right:110px}
+.aqua .head h2{font-size:58px;font-weight:800;line-height:1.2;margin-top:12px;color:var(--navy);white-space:pre}
+.aqua .steps{position:absolute;left:110px;right:110px;top:250px;height:440px;display:flex;align-items:stretch;gap:0}
+.aqua .st{flex:1;display:flex;flex-direction:column;min-width:0}
+.aqua .st .ph{flex:1;border-radius:24px;background-size:cover;background-color:#fff;box-shadow:0 18px 40px rgba(11,42,60,.12)}
+.aqua .st0 .ph{background-size:86% auto;background-repeat:no-repeat;border:2px solid var(--line);box-shadow:none}
+.aqua figcaption{display:flex;align-items:baseline;gap:14px;margin-top:20px}
+.aqua figcaption b{font-size:20px;font-weight:900;color:#fff;background:var(--sky);border-radius:99px;padding:4px 12px;letter-spacing:.04em}
+.aqua figcaption span{font-size:30px;font-weight:800;color:var(--navy);white-space:pre}
+.aqua .st2 figcaption b{background:var(--sky-deep)}
+.aqua .ar{flex:0 0 70px;position:relative;margin-bottom:56px}
+.aqua .ar::before{content:"";position:absolute;left:18px;right:22px;top:50%;height:4px;background:var(--sky);border-radius:2px}
+.aqua .ar::after{content:"";position:absolute;right:16px;top:50%;width:16px;height:16px;border-top:4px solid var(--sky);border-right:4px solid var(--sky);transform:translateY(-50%) rotate(45deg)}
+.aqua .gift{position:absolute;left:110px;right:110px;bottom:58px;height:96px;border-radius:20px;background:var(--navy);color:#fff;display:flex;align-items:center;gap:22px;padding:0 40px}
+.aqua .gift strong{font-size:44px;font-weight:900;letter-spacing:-.01em}
+.aqua .gift em{font-style:normal;font-size:24px;font-weight:600;color:#9FDDF5;margin-left:auto}
+.aqua .drop{width:30px;height:40px;background:var(--sky);border-radius:50% 50% 50% 50% / 62% 62% 38% 38%;position:relative;clip-path:path('M15 0 C15 0 0 18 0 26 A15 15 0 0 0 30 26 C30 18 15 0 15 0Z');border-radius:0}
+.aqua.on .st{animation:imIn .9s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--k) * .35s + .1s)}
+.aqua.on .ar{animation:arIn .5s ease-out both;animation-delay:calc(var(--k) * .35s - .05s)}
+.aqua.on .gift{animation:imIn .9s cubic-bezier(.2,.7,.2,1) both;animation-delay:1s}
+.aqua.on .st2 .ph{animation:clear 2.2s ease-out both;animation-delay:.9s}
+@keyframes arIn{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+@keyframes clear{from{filter:sepia(.55) saturate(.7) brightness(.92)}to{filter:none}}

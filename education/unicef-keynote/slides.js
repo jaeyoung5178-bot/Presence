@@ -215,6 +215,12 @@ window.DECK = {
    kicker:"SOLUTION", caption:"현장에서 캠페이너가\n만들어내는 ‘도움’", sub:"캠페이너를 만난 시민의 후원이, 깨끗한 물이 됩니다",
    notes:"슬픔에서 해결로 넘어가는 지점. 우리는 동정이 아니라 해결에 참여할 기회를 전합니다."},
 
+  {layout:"aqua", section:"현장을 바꾸는 도움", kicker:"생명을 구하는 선물 · 식수정화제",
+   title:"알약 한 알이,\n깨끗한 물이 됩니다",
+   steps:[["https://www.unicef.or.kr/unicef/api/common/attachFile/img/view/grpNo/1724907396050","01","식수정화제"],["https://www.unicef.or.kr/unicef/api/common/attachFile/img/view/grpNo/1724907396439","02","한 알씩 꺼내"],["https://www.unicef.or.kr/unicef/api/common/attachFile/img/view/grpNo/1724907396708","03","물에 넣으면 깨끗한 물"]],
+   gift:"식수정화제 5,000정", giftSub:"오염된 물로부터 아이와 가족을 지킵니다",
+   notes:"흙탕물을 마셔야 하는 현장. 알약 한 알이면 물이 깨끗해지고 수인성 질병을 막는다. 이어지는 '식수와 위생' 영상으로 연결. (사진: 유니세프한국위원회 생명을 구하는 선물)"},
+
   {layout:"video", section:"현장을 바꾸는 도움", title:"식수와 위생",
    label:"영상", video:{type:"youtube", id:"bqlPs9GCaXM"},
    notes:"앞에서 본 식수정화제, 물통 체험과 연결."},
