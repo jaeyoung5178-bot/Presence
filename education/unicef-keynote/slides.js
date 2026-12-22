@@ -45,7 +45,7 @@ window.DECK = {
    cards:[["신뢰","유엔 기구","아동권리협약에 이름이 오른\n유일한 기관"],["효율","80년의 경험","구호물품을 대량으로 사고\n정부와 함께 근본을 바꿉니다"],["속도","물류센터 5곳","재난이 나면 가장 먼저,\n끝난 뒤에도 끝까지"],["투명","수입의 90% 이상","어린이를 위한 사업에 쓰고\n세 겹의 감사를 받습니다"]],
    badge:"1965 노벨 평화상",
    /* 카드 가운데 이미지 · 출처
-      신뢰: assets/diff-trust.webp — 유니세프 본사 체험관 '유엔아동권리협약' 전시(재영 님 본사 체험 사진 hq-02에서 자름)
+      신뢰: assets/diff-trust.webp — 1965년 유니세프 노벨 평화상 수상 장면 · 출처: 유니세프 한국위원회 공식 홈페이지 '유니세프 소개' (unicef.or.kr/about-us/unicef/introduction, introduction_img1)
       효율: diff-eff-1/2 — 유니세프 공식 영상 'First in, Last out'(youtu.be/u8ePZB6zU7w) 39초·46초 장면(현장 직원 구호키트 운반, 예방접종)
       속도: diff-speed-1 — 유니세프 공식 영상 'World's largest humanitarian warehouse through the eyes of a child'(youtu.be/wwmmWA-bmfY) 44초 포장 라인
             diff-speed-2/3 — 본사 체험 사진(hq-01 구호물품 선반, hq-04 RUTF) · diff-speed-4 — 'First in, Last out' 36초 구호물품 하역
