@@ -44,6 +44,14 @@ window.DECK = {
   {layout:"diff", section:"유니세프를 소개합니다", kicker:"WHY UNICEF", title:"유니세프가 다른 점",
    cards:[["신뢰","유엔 기구","아동권리협약에 이름이 오른\n유일한 기관"],["효율","80년의 경험","구호물품을 대량으로 사고\n정부와 함께 근본을 바꿉니다"],["속도","물류센터 5곳","재난이 나면 가장 먼저,\n끝난 뒤에도 끝까지"],["투명","수입의 90% 이상","어린이를 위한 사업에 쓰고\n세 겹의 감사를 받습니다"]],
    badge:"1965 노벨 평화상",
+   /* 카드 가운데 이미지 · 출처
+      신뢰: assets/diff-trust.webp — 유니세프 본사 체험관 '유엔아동권리협약' 전시(재영 님 본사 체험 사진 hq-02에서 자름)
+      효율: diff-eff-1/2 — 유니세프 공식 영상 'First in, Last out'(youtu.be/u8ePZB6zU7w) 39초·46초 장면(현장 직원 구호키트 운반, 예방접종)
+      속도: diff-speed-1 — 유니세프 공식 영상 'World's largest humanitarian warehouse through the eyes of a child'(youtu.be/wwmmWA-bmfY) 44초 포장 라인
+            diff-speed-2/3 — 본사 체험 사진(hq-01 구호물품 선반, hq-04 RUTF) · diff-speed-4 — 'First in, Last out' 36초 구호물품 하역
+      투명: 이미지 파일 없이 직접 만든 연출(감사 서류 3장 + 확인 도장, deck.css .audit) */
+   viz:[{img:["assets/diff-trust.webp"]},{img:["assets/diff-eff-1.webp","assets/diff-eff-2.webp"]},
+        {img:["assets/diff-speed-1.webp","assets/diff-speed-2.webp","assets/diff-speed-3.webp","assets/diff-speed-4.webp"]},{audit:true}],
    notes:"현장에서 '왜 유니세프예요?'라는 질문에 쓰는 네 단어: 신뢰 · 효율 · 속도 · 투명. 출처: 유니세프 한국위원회 '유니세프 소개'."},
 
   {layout:"video", section:"유니세프를 소개합니다", title:"유니세프 한국위원회\n기관 소개",

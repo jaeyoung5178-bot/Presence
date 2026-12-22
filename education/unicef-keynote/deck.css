@@ -495,3 +495,38 @@ h1,h2{letter-spacing:-.035em;line-height:1.12;font-weight:800}
 .title.t-navy .bgimg{inset:auto;right:-80px;bottom:-70px;width:1300px;height:720px}
 .title.t-navy .bgshade{background:linear-gradient(90deg,rgba(11,30,42,1) 0%,rgba(11,30,42,.85) 30%,rgba(11,30,42,.35) 70%,rgba(11,30,42,.25) 100%)}
 .title.t-navy .bgimg{-webkit-mask-image:radial-gradient(ellipse 70% 75% at 60% 60%,#000 55%,transparent 100%);mask-image:radial-gradient(ellipse 70% 75% at 60% 60%,#000 55%,transparent 100%)}
+
+/* diff 카드 가운데 이미지 + 차분한 등장 */
+.diff .d{gap:12px}
+.diff .d p{margin-top:0}
+.diff .viz{flex:1;min-height:0;border-radius:18px;overflow:hidden;display:grid;gap:6px;position:relative}
+.diff .viz.n2{grid-template-rows:repeat(2,minmax(0,1fr))}
+.diff .viz.n4{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+.diff .viz .im{background-size:cover;background-position:center;border-radius:12px;min-height:0}
+.diff .viz.n1 .im{border-radius:18px}
+.diff.on .d{animation:dIn .7s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--k) * .14s)}
+.diff.on .viz .im{animation:imIn 1.2s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--k) * .14s + .15s)}
+@keyframes dIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes imIn{from{opacity:0;transform:scale(1.07)}to{opacity:1;transform:scale(1)}}
+/* 투명: 감사 서류 세 겹 + 확인 도장 */
+.diff .viz.audit{background:linear-gradient(160deg,#E6F6FD,#D3EEF9);display:block}
+.diff .audit .sheet{position:absolute;width:58%;height:64%;background:#fff;border-radius:8px;box-shadow:0 8px 18px -10px rgba(10,60,90,.45);padding:12% 10% 0;display:flex;flex-direction:column;gap:9%}
+.diff .audit .sheet i{display:block;height:6px;border-radius:3px;background:#D9E6ED}
+.diff .audit .sheet i:nth-child(2){width:80%}.diff .audit .sheet i:nth-child(3){width:90%}.diff .audit .sheet i:nth-child(4){width:55%}
+.diff .audit .s0{left:8%;top:22%;transform:rotate(-6deg)}
+.diff .audit .s1{left:21%;top:16%;transform:rotate(-1deg)}
+.diff .audit .s2{left:34%;top:10%;transform:rotate(4deg)}
+.diff .audit .stamp{position:absolute;right:-12%;bottom:8%;display:flex;align-items:center;gap:5px;border:3px solid #00AEEF;color:#00AEEF;border-radius:10px;padding:3px 9px;font-size:15px;font-weight:900;background:rgba(255,255,255,.9);transform:rotate(-10deg)}
+.diff .audit .stamp b{font-size:16px}
+.diff.on .audit .sheet{animation:sheetIn .8s cubic-bezier(.2,.7,.2,1) both}
+.diff.on .audit .s0{animation-delay:.55s}.diff.on .audit .s1{animation-delay:.7s}.diff.on .audit .s2{animation-delay:.85s}
+.diff.on .audit .stamp{animation:stampIn .45s cubic-bezier(.3,1.4,.5,1) both}
+.diff.on .audit .s0 .stamp{animation-delay:1.25s}.diff.on .audit .s1 .stamp{animation-delay:1.5s}.diff.on .audit .s2 .stamp{animation-delay:1.75s}
+@keyframes sheetIn{from{opacity:0;translate:0 14px}to{opacity:1;translate:0 0}}
+@keyframes stampIn{from{opacity:0;scale:1.35}to{opacity:1;scale:1}}
+@media (prefers-reduced-motion:reduce){.diff.on .d,.diff.on .viz .im,.diff.on .audit .sheet,.diff.on .audit .stamp{animation:none}}
+.diff .audit .sheet{height:56%}
+.diff .audit .s0{left:12%;top:6%;transform:rotate(-3deg)}
+.diff .audit .s1{left:19%;top:20%;transform:rotate(1deg)}
+.diff .audit .s2{left:26%;top:34%;transform:rotate(-1deg)}
+.diff .audit .stamp{top:3%;bottom:auto;right:-16%;padding:2px 8px;font-size:14px}

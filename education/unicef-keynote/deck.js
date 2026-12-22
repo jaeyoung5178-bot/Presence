@@ -70,7 +70,11 @@
         <div class="gl">${s.goals.map(([im, t], k) => `<div class="g g${k}"><small>모든 어린이의</small><strong data-g="g">${esc(t)}</strong><div class="ic" data-bg="${im}"></div></div>`).join('')}</div>
         <p class="sub">${esc(s.sub)}</p>${pg(i)}`;
       case 'diff': return `<div class="topbar"></div><div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div><span class="badge">${esc(s.badge)}</span>
-        <div class="dl">${s.cards.map(([w, h, d]) => `<div class="d"><b>${esc(w)}</b><strong data-g="h">${esc(h)}</strong><p data-g="p">${esc(d)}</p></div>`).join('')}</div>${pg(i)}`;
+        <div class="dl">${s.cards.map(([w, h, d], k) => { const v = (s.viz || [])[k];
+          const viz = !v ? '' : v.audit
+            ? `<div class="viz audit">${[0, 1, 2].map(n => `<div class="sheet s${n}"><i></i><i></i><i></i><i></i><span class="stamp">감사 ${n + 1}<b>✓</b></span></div>`).join('')}</div>`
+            : `<div class="viz n${v.img.length}">${v.img.map(src => `<div class="im" data-bg="${src}"></div>`).join('')}</div>`;
+          return `<div class="d" style="--k:${k}"><b>${esc(w)}</b><strong data-g="h">${esc(h)}</strong>${viz}<p data-g="p">${esc(d)}</p></div>`; }).join('')}</div>${pg(i)}`;
       case 'where': return `<div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div>
         <div class="tabs">${s.tabs.map((t, k) => `<span data-s="${k}">${esc(t.name)}</span>`).join('')}</div>
         ${s.tabs.map((t, k) => `<div class="pane" data-s="${k}">
