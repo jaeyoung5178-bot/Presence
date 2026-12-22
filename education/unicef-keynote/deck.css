@@ -530,3 +530,11 @@ h1,h2{letter-spacing:-.035em;line-height:1.12;font-weight:800}
 .diff .audit .s1{left:19%;top:20%;transform:rotate(1deg)}
 .diff .audit .s2{left:26%;top:34%;transform:rotate(-1deg)}
 .diff .audit .stamp{top:3%;bottom:auto;right:-16%;padding:2px 8px;font-size:14px}
+
+/* 나를 맞춰봐 켜기/끄기 스위치 */
+#meBtn{display:inline-flex;align-items:center;gap:8px}
+#meBtn .sw{width:34px;height:20px;border-radius:999px;background:#CFDCE3;position:relative;transition:background .2s;flex:none}
+#meBtn .sw i{position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+#meBtn.on .sw{background:#00AEEF}
+#meBtn.on .sw i{transform:translateX(14px)}
+@media (max-width:640px){#meBtn{font-size:0;gap:0}#meBtn .sw{font-size:initial}}

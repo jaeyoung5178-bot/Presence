@@ -1,6 +1,11 @@
 (() => {
   const D = window.DECK, SHARE = /^\/unicef\/?$/.test(location.pathname);
-  const S = SHARE ? D.slides.filter(s => !s.internal) : D.slides, N = S.length;   // 공유 주소에서는 내부 자료 장면을 뺀다
+  /* '나를 맞춰봐'(발표자 소개 1~2장) 켜기/끄기 · 다른 교육자는 끄고 쓰면 됩니다
+     우선순위: 주소 ?me=on|off → 이 브라우저에 저장된 선택 → 기본값(허브=켜짐, 공유 주소=꺼짐) */
+  const meParam = new URLSearchParams(location.search).get('me');
+  let meSaved = null; try { meSaved = localStorage.getItem('unicef-keynote-me'); } catch (e) {}
+  const ME_ON = meParam ? meParam !== 'off' : meSaved ? meSaved === 'on' : !SHARE;
+  const S = D.slides.filter(s => !(SHARE && s.internal) && !(!ME_ON && s.layout === 'me')), N = S.length;   // 공유 주소에서는 내부 자료 장면을 뺀다
   const $ = id => document.getElementById(id);
   const stage = $('stage'), viewport = $('viewport');
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -368,6 +373,20 @@
     try { await navigator.clipboard.writeText(SHARE_URL); toast('공유 링크를 복사했어요 · ' + SHARE_URL); }
     catch (e) { prompt('이 링크를 복사해서 보내 주세요', SHARE_URL); }
   };
+
+  /* ---------- 나를 맞춰봐 스위치 ---------- */
+  const meBtn = $('meBtn');
+  if (meBtn) {
+    meBtn.setAttribute('aria-checked', ME_ON); meBtn.classList.toggle('on', ME_ON);
+    meBtn.onclick = () => {
+      const on = !ME_ON; try { localStorage.setItem('unicef-keynote-me', on ? 'on' : 'off'); } catch (e) {}
+      const u = new URL(location.href); u.searchParams.delete('me');
+      const meCount = D.slides.filter(x => x.layout === 'me').length;
+      const n = Math.max(1, on ? cur + 1 + meCount : cur + 1 - (S[cur].layout === 'me' ? cur + 1 : meCount));
+      u.hash = '#' + n; const url = u.toString();
+      if (url.split('#')[0] !== location.href.split('#')[0]) location.replace(url); else { history.replaceState(null, '', url); location.reload(); }
+    };
+  }
 
   /* ---------- controls ---------- */
   $('next').onclick = next; $('prev').onclick = prev;
