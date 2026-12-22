@@ -19,6 +19,20 @@ window.DECK = {
    qs:"__same__",
    notes:"다음을 누를 때마다 정답이 하나씩 공개됩니다. 마지막 OXFAM 이야기는 '나도 처음엔 여러분과 같은 자리에서 시작했다'로 연결."},
 
+  /* ───────── 옥스팜 미니 (나를 맞춰봐 스위치와 함께 켜지고 꺼짐) ───────── */
+  {layout:"oxquiz", group:"me", section:"옥스팜 미니", kicker:"OXFAM QUIZ", title:"옥스팜 Quiz",
+   qs:[["Q1","옥스팜의\n비전은?","VISION","가난이 없는\n공정한 세상"],["Q2","옥스팜의\n활동국은?","활동국","80여 개국"],
+       ["Q3","옥스팜의\n출동 시간은?","출동 시간","72시간 내"],["Q4","통합사업의 핵심\n3가지는?","통합사업","긴급구호 · 국제개발\n캠페인 옹호"]],
+   notes:"옥스팜 채리티 교육 미니 버전. 신입들에게 답을 외치게 한 뒤 다음을 누르면 정답이 차례로 공개됩니다."},
+
+  {layout:"oxposter", group:"me", section:"옥스팜 미니", kicker:"OXFAM SUPERLIVE", title:"옥스팜 슈퍼라이브",
+   lines:["2026년 10월 17일 토요일 오후 6시","광화문 세종로공원"], sub:"티켓 판매금 전액은 전 세계 취약계층의\n식수 · 위생 · 생계 · 자립 지원에 쓰입니다", img:"assets/ox-superlive.webp",
+   notes:"옥스팜 채리티를 이해하기 위해 직접 함께한 현장. 출처: 허브 '옥스팜 채리티 교육' 62장."},
+
+  {layout:"oxphotos", group:"me", section:"옥스팜 미니", kicker:"OXFAM CAMPAIGNERS", title:"옥스팜과 함께한 현장",
+   photos:["assets/ox-field-1.webp","assets/ox-field-2.webp","assets/ox-field-3.webp","assets/ox-field-4.webp","assets/ox-field-5.webp"],
+   notes:"현장에서 함께한 캠페이너들. 출처: 허브 '옥스팜 채리티 교육' 61장(옥스팜과 함께한 현장)."},
+
   /* ───────── 오프닝 ───────── */
   {layout:"cover", section:"오프닝",
    kicker:"PEACEMAKER × UNICEF",

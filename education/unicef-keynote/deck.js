@@ -5,7 +5,7 @@
   const meParam = new URLSearchParams(location.search).get('me');
   let meSaved = null; try { meSaved = localStorage.getItem('unicef-keynote-me'); } catch (e) {}
   const ME_ON = meParam ? meParam !== 'off' : meSaved ? meSaved === 'on' : !SHARE;
-  const S = D.slides.filter(s => !(SHARE && s.internal) && !(!ME_ON && s.layout === 'me')), N = S.length;   // 공유 주소에서는 내부 자료 장면을 뺀다
+  const S = D.slides.filter(s => !(SHARE && s.internal) && !(!ME_ON && (s.layout === 'me' || s.group === 'me'))), N = S.length;   // 공유 주소에서는 내부 자료 장면을 뺀다
   const $ = id => document.getElementById(id);
   const stage = $('stage'), viewport = $('viewport');
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -69,6 +69,13 @@
           ${s.answer ? '' : `<div class="start"><span class="chip">MINI GAME</span><div class="go">▶</div><b>나를 맞춰봐</b><span class="hint">다음을 누르면 시작해요</span></div>`}${pg(i)}`;
       }
       case 'title': return `${s.bg ? `<div class="bgimg" data-bg="${s.bg}"></div><div class="bgshade"></div>` : ''}${s.big ? `<div class="big">${esc(s.big)}</div>` : ''}<div class="in"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2>${s.sub ? `<p class="sub">${esc(s.sub)}</p>` : ''}</div>${pg(i)}`;
+      case 'oxquiz': return `<div class="oxbar"></div><div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div><span class="press">다음 버튼 → 정답 공개</span>
+        <div class="oq">${s.qs.map(([n, q, l, a], k) => `<div class="c" style="--k:${k}"><b>${esc(n)}</b><div class="face q"><p data-g="q">${esc(q)}</p></div><div class="face a"><span>${esc(l)}</span><strong data-g="a">${esc(a)}</strong></div></div>`).join('')}</div>
+        <span class="oxlogo">OXFAM</span>${pg(i)}`;
+      case 'oxposter': return `<div class="oxbar"></div><div class="txt"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2>${s.lines.map(l => `<p class="ln">${esc(l)}</p>`).join('')}<p class="sub">${esc(s.sub)}</p></div>
+        <div class="poster" data-bg="${s.img}"></div>${pg(i)}`;
+      case 'oxphotos': return `<div class="oxbar"></div><div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div>
+        <div class="om">${s.photos.map((im, k) => `<div class="p p${k}" style="--k:${k}" data-bg="${im}"></div>`).join('')}</div>${pg(i)}`;
       case 'mission': return `<div class="topbar"></div><div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2><p class="lead">${esc(s.line)}</p></div>
         <div class="rows">${s.rows.map(([a, b], k) => `<div class="r r${k}"><span>${esc(a)}</span><b data-g="m">${esc(b)}</b></div>`).join('')}</div>${pg(i)}`;
       case 'goals': return `<div class="topbar"></div><div class="head"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2></div>
@@ -224,10 +231,10 @@
 
   /* 한 장면 안의 단계: 퀴즈(문제→정답), 탭, 사진 넘기기 */
   const meQs = () => D.slides.find(x => x.layout === 'me').qs;
-  const stepsOf = s => s.layout === 'me' ? (s.answer ? meQs().length + 1 : meQs().length + 2) : s.layout === 'quiz' || s.layout === 'updown' ? 2 : s.layout === 'where' ? s.tabs.length : s.layout === 'gallery' ? s.photos.length : 1;
+  const stepsOf = s => s.layout === 'me' ? (s.answer ? meQs().length + 1 : meQs().length + 2) : s.layout === 'quiz' || s.layout === 'updown' || s.layout === 'oxquiz' ? 2 : s.layout === 'where' ? s.tabs.length : s.layout === 'gallery' ? s.photos.length : 1;
   function setStep(k) {
     step = k; const el = els[cur], s = S[cur];
-    el.classList.toggle('revealed', (s.layout === 'quiz' || s.layout === 'updown') && k > 0);
+    el.classList.toggle('revealed', (s.layout === 'quiz' || s.layout === 'updown' || s.layout === 'oxquiz') && k > 0);
     el.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('cur', +x.dataset.s === k));
     if (s.layout === 'me') {
       el.dataset.step = k;
@@ -381,8 +388,8 @@
     meBtn.onclick = () => {
       const on = !ME_ON; try { localStorage.setItem('unicef-keynote-me', on ? 'on' : 'off'); } catch (e) {}
       const u = new URL(location.href); u.searchParams.delete('me');
-      const meCount = D.slides.filter(x => x.layout === 'me').length;
-      const n = Math.max(1, on ? cur + 1 + meCount : cur + 1 - (S[cur].layout === 'me' ? cur + 1 : meCount));
+      const meCount = D.slides.filter(x => x.layout === 'me' || x.group === 'me').length;
+      const n = Math.max(1, on ? cur + 1 + meCount : cur + 1 - (S[cur].layout === 'me' || S[cur].group === 'me' ? cur + 1 : meCount));
       u.hash = '#' + n; const url = u.toString();
       if (url.split('#')[0] !== location.href.split('#')[0]) location.replace(url); else { history.replaceState(null, '', url); location.reload(); }
     };

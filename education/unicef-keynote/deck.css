@@ -538,3 +538,36 @@ h1,h2{letter-spacing:-.035em;line-height:1.12;font-weight:800}
 #meBtn.on .sw{background:#00AEEF}
 #meBtn.on .sw i{transform:translateX(14px)}
 @media (max-width:640px){#meBtn{font-size:0;gap:0}#meBtn .sw{font-size:initial}}
+
+/* ===== 옥스팜 미니 (이 장면들만 옥스팜 초록) ===== */
+.oxquiz,.oxphotos{background:#F6F5F0;color:#152019}
+.oxposter{background:#101A15;color:#fff}
+.slide .oxbar{position:absolute;left:0;right:0;top:0;height:22px;background:#0B8A4F}
+.oxquiz .kicker,.oxphotos .kicker{color:#087342}
+.oxposter .kicker{color:#D9F279}
+.oxquiz .head h2,.oxphotos .head h2{color:#152019;font-size:64px}
+.oxquiz .press{position:absolute;right:100px;top:100px;font-size:17px;color:#647168}
+.oxquiz.revealed .press{display:none}
+.oxquiz .oq{position:absolute;left:100px;right:100px;top:260px;bottom:110px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:22px}
+.oxquiz .c{position:relative;border-radius:26px;overflow:hidden;background:#fff;border:2px solid #E3E8E1}
+.oxquiz .c>b{position:absolute;left:34px;top:30px;font-size:44px;font-weight:900;color:#0B8A4F;z-index:2;transition:color .4s}
+.oxquiz .face{position:absolute;inset:0;padding:30px 40px 30px 140px;display:flex;flex-direction:column;justify-content:center;transition:opacity .5s,transform .6s cubic-bezier(.2,.7,.2,1)}
+.oxquiz .face.q p{font-size:34px;font-weight:800;line-height:1.3;color:#152019}
+.oxquiz .face.a{background:#101A15;opacity:0;transform:translateY(24px)}
+.oxquiz .face.a span{font-size:17px;font-weight:800;letter-spacing:.12em;color:#D9F279}
+.oxquiz .face.a strong{margin-top:10px;font-size:40px;font-weight:900;line-height:1.2;color:#fff}
+.oxquiz.revealed .face.q{opacity:0;transform:translateY(-20px);transition-delay:calc(var(--k) * .22s)}
+.oxquiz.revealed .face.a{opacity:1;transform:none;transition-delay:calc(var(--k) * .22s + .1s)}
+.oxquiz.revealed .c>b{color:#D9F279;transition-delay:calc(var(--k) * .22s + .1s)}
+.oxquiz.revealed .c{border-color:#101A15}
+.oxquiz .oxlogo{position:absolute;right:100px;bottom:52px;font-size:22px;font-weight:900;letter-spacing:.06em;color:#0B8A4F}
+.oxposter .txt{position:absolute;left:110px;top:50%;transform:translateY(-50%);width:760px}
+.oxposter h2{font-size:84px;margin:22px 0 34px}
+.oxposter .ln{font-size:30px;font-weight:800;color:#fff;margin-bottom:8px}
+.oxposter .sub{margin-top:28px;font-size:22px;color:#BBC9C0}
+.oxposter .poster{position:absolute;right:120px;top:60px;bottom:60px;width:560px;background-size:contain;background-repeat:no-repeat;background-position:center;filter:drop-shadow(0 30px 40px rgba(0,0,0,.5))}
+.oxposter.on .poster{animation:imIn 1.1s cubic-bezier(.2,.7,.2,1) both}
+.oxphotos .om{position:absolute;left:100px;right:100px;top:240px;bottom:90px;display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:16px}
+.oxphotos .p{background-size:cover;background-position:center;border-radius:20px}
+.oxphotos .p0{grid-row:1 / span 2}
+.oxphotos.on .p{animation:imIn 1s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--k) * .12s)}
