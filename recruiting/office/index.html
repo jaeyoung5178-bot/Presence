@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="theme-color" content="#141626">
+<title>대표 확인 · Presence Office</title>
+<link rel="stylesheet" href="./office.css">
+</head>
+<body>
+<main>
+  <div class="brand"><span aria-hidden="true">P</span> Presence Office <small>리쿠르팅 Hub</small></div>
+  <h1>대표 확인</h1>
+  <section>
+    <h2 id="title">로그인 확인 중</h2>
+    <p id="state" role="status" aria-live="polite">기존 Hub에서 로그인한 대표 계정을 확인하고 있습니다.</p>
+    <dl hidden id="summary"></dl>
+    <div id="actions"></div>
+  </section>
+  <section id="waiting" hidden>
+    <h2>열람 대기</h2>
+    <p>Office에서 저장한 열람 전 후보자만 표시합니다.</p>
+    <div id="leads"></div>
+  </section>
+  <footer>면접 일정은 한국 시간 기준입니다. 이 화면은 문자 발송이나 이력서 열람을 실행하지 않습니다.</footer>
+</main>
+<script type="module" src="./companion.js"></script>
+</body>
+</html>
