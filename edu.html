@@ -674,8 +674,19 @@ function ensureSignatureTraining(d){
 
   function render(){
     if(!data) return;
+    if(!data.folders.includes("팀나잇")) data.folders.unshift("팀나잇");
+    if(!data.items.some(it=>it.id==="presence-teamnight-2026"))
+      data.items.unshift({id:"presence-teamnight-2026",tag:"KEYNOTE",title:"프레젠스 팀나잇",sub:"2026. 12. 28 · 오프닝부터 보드게임까지",folder:"팀나잇",href:"education/teamnight/index.html",target:"_blank"});
     if(active!=="__ALL__" && active!==WEPAIR_VIEW && active!==BOOKCLUB_VIEW && data.folders.indexOf(active)<0) active="__ALL__";
     academy.render(data,active,isAdmin,bookClubCard());
+    const night=document.querySelector('.library-card[data-f="팀나잇"]');
+    if(night){
+      night.closest('.category-entry').parentElement.prepend(night.closest('.category-entry'));
+      night.querySelector('.library-description').textContent='12월 28일 · 한 해를 함께한 우리';
+      const cover=night.querySelector('.library-card-art');
+      cover.replaceChildren();
+      cover.style.cssText='background:url(education/teamnight/art60.jpg) center/cover;border-radius:12px';
+    }
     if(window.PresenceBookGallery) window.PresenceBookGallery.setContext(active,data.items.length);
   }
 

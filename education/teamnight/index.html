@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Presence Team Night · 2026.12.28</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#000;color:#fff6e7;font:16px "Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}main{position:fixed;inset:0;overflow:hidden;display:grid;place-items:center;isolation:isolate}
+#art,#veil,video,canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#art{background:center/cover;animation:drift 24s ease-in-out infinite alternate;z-index:-4}
+#veil{background:linear-gradient(90deg,#060919fa,#070f22cf 35%,transparent 82%),linear-gradient(0deg,#0205136e,transparent 60%);z-index:-3}
+.center #veil{background:linear-gradient(#03071aaa,#070c1cde 52%,#050a1a66)}
+.intro #veil{background:radial-gradient(ellipse at 50% 54%,#251b104f,transparent 56%)}
+canvas{z-index:-1}video{object-fit:contain;background:black;z-index:1;pointer-events:auto}video.loop{pointer-events:none}
+@keyframes drift{to{transform:scale(1.08)}}
+@keyframes enter{from{opacity:0;transform:translateY(14px);filter:blur(5px)}}
+@keyframes breathe{to{transform:scale(1.045);text-shadow:0 0 38px #ffbc6899}}
+section{width:83%;animation:enter .85s both;text-shadow:0 3px 22px #0008}
+.center section{text-align:center;width:96%}
+small,.gold,button.primary{color:#f5ce89}
+small{font:bold min(1.38vw,2.45vh) Georgia;letter-spacing:.35em;display:block}
+small:before,small:after{content:"";display:inline-block;width:4.5em;height:1px;background:linear-gradient(90deg,transparent,#e8bf80);vertical-align:middle;margin:0 1.2em}
+small:after{transform:rotate(180deg)}main:not(.center) small:before{display:none}
+h1{font-size:min(6.4vw,11.3vh);letter-spacing:-.055em;line-height:1.2;margin:.34em 0;font-weight:700}
+p{font-size:min(2.28vw,4vh);line-height:1.56;margin:.7em 0 0;letter-spacing:-.025em}
+.intro section{animation:enter 2s both,breathe 9s ease-in-out infinite alternate}
+.intro h1{font:normal min(9vw,16vh)/1.1 Georgia,"Times New Roman",serif;letter-spacing:.09em;margin:.17em 0}
+.intro p{font:italic min(2.8vw,5vh) Georgia;letter-spacing:.045em;color:#f1d6ab;margin:.45em 0}
+.mark{width:min(8vw,14vh);margin-bottom:4vh;filter:drop-shadow(0 0 18px #ffc97480)}
+.intro small{font-size:min(2.1vw,3.7vh);letter-spacing:.55em}
+.award h1{font:600 min(3.3vw,5.8vh) "Songti SC","AppleMyungjo",serif;margin:.65em 0;color:#f3d49a}
+.names{display:flex;justify-content:center;align-items:center;font-size:min(6.5vw,11vh);font-weight:bold;letter-spacing:.03em}
+.names b+b:before{content:"✦";color:#efc37d;font:normal .23em serif;vertical-align:middle;margin:0 1.7em}
+.award p{font-size:min(2vw,3.6vh)}
+.gift{display:inline-block;margin-top:3.5vh;padding:.63em 1.35em;border:1px solid #ffda9366;border-radius:3px;background:#3c1c18aa;color:#ffe3af;font-size:min(1.65vw,3vh)}
+.medal{width:min(14vw,24vh);margin-bottom:2vh}
+nav{position:fixed;z-index:4;bottom:3vh;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5px;background:#0d1121e8;padding:5px;border-radius:30px;transition:opacity .45s;white-space:nowrap}
+body.idle nav{opacity:0;pointer-events:none}body.idle{cursor:none}
+button,select,textarea{color:inherit;background:#192137;border:none;font:inherit;border-radius:12px;padding:10px;cursor:pointer}
+button:hover,button:focus-visible{background:#494051}nav button,nav select{font-size:14px;background:transparent;padding:9px 12px}nav button{font-size:18px}
+dialog{background:#0c1426;color:#fff4dc;border:1px solid #ffffff30;border-radius:20px;width:min(460px,94vw);padding:26px}dialog::backdrop{background:#000e}
+dialog h2{margin:0 0 12px}dialog label,dialog div{display:block;margin:14px 0;line-height:1.55;font-size:14px;color:#dbdfe9}
+textarea,input{display:block;width:100%;margin:8px 0;cursor:auto}textarea{height:22vh;resize:vertical}
+#grid{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:min(.9vw,1.5vh);width:min(80vw,135vh);margin:3vh auto}
+#grid button{font:normal min(3vw,5vh) Georgia,serif;color:#ffdfaa;border:1px solid #f7cd8180;background:linear-gradient(130deg,#53262cdd,#311520dd);padding:.35em 0;border-radius:.18em}
+#grid button.open{background:#ffedcc;color:#492531;font:bold min(1.85vw,3.4vh) sans-serif;animation:enter .6s}
+#grid i{font:normal .72em Georgia;margin-right:.45em}
+.letter h1{font-size:min(4vw,7vh)}.letter p{font-size:min(1.7vw,3vh)}
+.action{background:#701e27;border:1px solid #ffd99a80;padding:.7em 1.45em;font-size:clamp(13px,1.4vw,21px);margin:.25em}
+#play{position:fixed;z-index:3}
+@media(max-aspect-ratio:1/1){
+section{width:90%}h1{font-size:9vw}p,.award p{font-size:4.3vw}small{font-size:2.5vw}.gift{font-size:3.6vw}.award h1,.letter h1{font-size:6vw}.letter p{font-size:3.6vw}.intro p{font-size:5vw}.intro small{font-size:3.4vw}.mark{width:16vw}.medal{width:28vw}#grid{width:94vw}#grid button{font-size:6vw}#grid button.open{font-size:3.3vw}nav button,nav select{padding:9px 7px}#veil{background:linear-gradient(0deg,#050b1dfc,#050b1da6,transparent)}}
+</style>
+<main class="center intro"><div id="art"></div><div id="veil"></div><canvas></canvas>
+<video hidden playsinline></video><button id="play" class="action" hidden>▶ 재생</button><section></section></main>
+<nav><button id="prev" aria-label="이전">‹</button><select aria-label="순서"></select><button id="next" aria-label="다음">›</button><button id="setup" aria-label="진행 설정">⚙</button><button id="fs" aria-label="전체 화면">⛶</button></nav>
+<dialog><form>
+<h2>진행 설정</h2>
+<div>화면 공유 전에 참석자만 입력해 주세요. 이름은 이 탭에만 보관하고 공개 전까지 번호만 표시합니다.</div>
+<label>한 줄에 한 명 · 번호를 생략하면 입력한 순서대로 배정
+<textarea placeholder="1 이름&#10;3 이름" autocomplete="off" maxlength="3000"></textarea></label>
+<label>오프닝 교체 · 기본 〈같은 걸음으로〉<input id="op" type="file" accept="video/*"></label>
+<label>마무리 · 〈필드 엽사전〉 <span id="status"></span><input id="end" type="file" accept="video/*"></label>
+<div>영상 선택은 새로고침 전까지 유지됩니다.<br>← → 이동　Space 재생·정지　F 전체 화면<br>번호를 누르면 한 명씩 공개됩니다.</div>
+<button class="primary">저장하고 닫기</button> <button type="button" id="cancel">취소</button>
+</form></dialog>
+<script>
+const $=q=>document.querySelector(q),stage=$('main'),film=$('video'),scene=$('section'),menu=$('select'),panel=$('dialog'),local=location.protocol==='file:';
+const media={1:'opening.mp4',8:local?'closing.mp4':''},bell=new Audio('bell.mp3');
+const titles=['시작 대기','오프닝','베스트 팀장상','최고의 섹터리더상','번호 뽑기','편지 상대 공개','보물찾기','식사','필드 엽사전','보드게임'];
+titles.forEach((t,i)=>menu.add(new Option((i+1)+'  '+t,i)));
+let pos=0,roster=[],page=0,timer,armed=false;
+try{roster=JSON.parse(sessionStorage.nightGuests||'[]')}catch{}
+const logo='<svg class="mark" viewBox="0 0 100 56" fill="#fff9ed"><path d="M0 36Q24 35 24 1H44Q44 54 0 55M30 55Q55 32 55 1H76Q76 35 100 36V55Q77 54 66 36L55 55Z"/></svg>';
+const cup='<svg class="medal" viewBox="0 0 200 112"><defs><linearGradient id="gold"><stop stop-color="#a66620"/><stop offset=".28" stop-color="#ffebad"/><stop offset=".53" stop-color="#cd8938"/><stop offset=".8" stop-color="#ffedb1"/><stop offset="1" stop-color="#c8812e"/></linearGradient><g id="branch" fill="url(#gold)"><path d="M75 95Q26 84 30 31Q28 83 75 95"/>'+Array.from({length:7},(_,i)=>'<path transform="rotate('+(-48+i*13)+' 94 39) translate(36 39)" d="M0 0Q-16 0 -19 -18Q-3 -14 0 0M0 0Q1 -14 12 -19Q11 -4 0 0"/>').join('')+'</g></defs><use href="#branch"/><use href="#branch" transform="translate(200) scale(-1 1)"/><path d="M72 22H55Q56 54 86 55M128 22H145Q144 54 114 55" fill="none" stroke="#edc379" stroke-width="4"/><path fill="url(#gold)" d="M67 11H133Q130 62 105 66V82L121 90H79L95 82V66Q70 62 67 11M75 94H125V101H75Z"/><path fill="#743919" d="M100 23L104 33L115 34L106 41L109 52L100 46L91 52L94 41L85 34L96 33Z"/></svg>';
+function award(title,names,copy,amount){
+ return cup+'<small>PRESENCE AWARDS　·　2026</small><h1>'+title+'</h1><div class="names">'+names.map(n=>'<b>'+n+'</b>').join('')+'</div><p>'+copy+'</p><div class="gift">빽다방 기프트 카드　'+amount+'원</div>'
+}
+function info(en,title,body){return '<small>'+en+'</small><h1>'+title+'</h1><p>'+body+'</p>'}
+function settings(){
+ $('textarea').value=roster.map(g=>g.no+' '+g.name).join('\n');
+ $('#status').textContent=media[8]?'연결됨':'이 기기에서 선택';
+ $('#op').value=$('#end').value='';panel.showModal();$('textarea').blur()
+}
+$('#cancel').onclick=()=>panel.close();
+$('form').onsubmit=e=>{
+ e.preventDefault();const guests=[];
+ for(const line of $('textarea').value.split(/\n/).map(s=>s.trim()).filter(Boolean)){
+ const [,num,name]=line.match(/^(?:(\d+)[.번,\s]+)?(.+)$/),no=Number(num||guests.length+1);
+ if(!Number.isInteger(no)||no<1||no>999||guests.some(g=>g.no===no)||!name.trim()||name.length>10||/^\d+$/.test(name))return alert('1~999 사이의 중복 없는 번호와 10자 이내 이름을 입력해 주세요.');
+ guests.push({no,name:name.trim()})
+ }
+ roster=guests.sort((a,b)=>a.no-b.no);try{sessionStorage.nightGuests=JSON.stringify(roster)}catch{}
+ for(const [id,i] of [['#op',1],['#end',8]]){
+ const f=$(id).files[0];if(f){if(media[i]?.startsWith('blob:'))URL.revokeObjectURL(media[i]);media[i]=URL.createObjectURL(f)}
+ }
+ panel.close();if([4,5,8,1].includes(pos))show(pos)
+};
+function board(){
+ armed=false;const group=roster.slice(page*20,page*20+20);
+ scene.innerHTML=info('SECRET LETTER','내가 뽑은 번호의 주인공은?',group.length?'이름이 보이면 그 사람에게 고마웠던 순간을 적어 주세요.':'진행자가 참석자 번호를 준비하고 있어요.')+'<div id="grid"></div>';
+ const grid=$('#grid');grid.style.setProperty('--cols',group.length<5?Math.max(1,group.length):group.length<=12?4:5);
+ const add=(t,fn)=>{let b=document.createElement('button');b.className='action';b.textContent=t;b.onclick=fn;scene.append(b);return b};
+ if(!group.length){add('참석자 설정',settings);return}
+ function reveal(b,g){if(b.classList.contains('open'))return;b.className='open';let n=document.createElement('i');n.textContent=g.no;b.replaceChildren(n,g.name)}
+ for(const g of group){const b=document.createElement('button');b.textContent=String(g.no).padStart(2,'0');b.onclick=()=>{reveal(b,g);chime()};grid.append(b)}
+ if(page)add('‹ 이전 번호',()=>{page--;board()});
+ const all=add('이 화면 이름 공개',()=>{if(!armed){armed=true;all.textContent='한 번 더 눌러 공개';return}
+ chime();[...grid.children].forEach((b,i)=>setTimeout(()=>reveal(b,group[i]),i*105));all.remove()});
+ if(roster.length>(page+1)*20)add('다음 번호 ›',()=>{page++;board()})
+}
+function chime(){bell.currentTime=0;bell.volume=.35;bell.play().catch(()=>{})}
+function start(){film.play().catch(e=>{if(e.name==='NotAllowedError')$('#play').hidden=false})}
+$('#play').onclick=start;film.onplaying=()=>$('#play').hidden=true;
+film.onerror=()=>{if(!film.hasAttribute('src'))return;film.hidden=true;scene.innerHTML=info('PRESENCE CINEMA','영상을 연결해 주세요','이 기기에서 재생할 영상 파일을 선택해 주세요.')+'<button class="action">영상 선택</button>';scene.querySelector('button').onclick=settings};
+film.onended=()=>{if(pos===1||pos===8)show(pos+1)};
+function show(i){
+ if(i<0||i>=titles.length)return;
+ pos=i;menu.value=i;page=0;film.pause();film.hidden=true;film.removeAttribute('src');film.load();$('#play').hidden=true;
+ stage.className=['center intro','center','center award','center award','','center letter','','','center','center'][i];
+ const art=[0,0,60,60,18,59,52,58,0,0][i];
+ $('#art').style.backgroundImage=art?'url(art'+art+'.jpg)':'none';
+ scene.innerHTML='';scene.style.animation='none';void scene.offsetWidth;scene.style.animation='';
+ if(i===0)scene.innerHTML=logo+'<small>PRESENCE</small><h1>TEAM NIGHT</h1><p>will begin shortly.</p>';
+ if(i===2||i===3){
+ scene.innerHTML=i===2?award('베스트 팀장상',['고윤경','윤채영'],'새로운 팀원을 발굴하고 함께 성장하며 팀의 이름을 빛낸 두 분, 축하합니다.<br>올해 가장 뿌듯했던 순간과 내년에 만들고 싶은 팀 이야기를 들려주세요.','10,000'):award('최고의 섹터리더상',['손예진','권영웅','민병준'],'팀원들의 섹터를 도맡아 현장 곳곳에서 힘이 되어 준 세 분,<br>한 해 동안 든든하게 곁을 지켜 주셔서 고맙습니다.','5,000');chime()
+ }
+ if(i===4)scene.innerHTML=info('SECRET LETTER','번호 하나,<br>편지 한 통','번호를 하나씩 뽑아 주세요.<br>누구에게 쓸지는 잠시 후 공개합니다.')+(roster.length?'<div class="gift">참석자 '+roster.length+'명</div>':'');
+ if(i===5)board();
+ if(i===6)scene.innerHTML=info('TREASURE HUNT','보물찾기','곳곳에 숨은 작은 인형을 찾아보세요.<br>인형을 찾으면 커피 한 잔이 따라와요.')+'<div class="gift">빽다방 쿠폰　2,000원</div>';
+ if(i===7)scene.innerHTML=info('CHRISTMAS DINNER','여기, 자리 있어','오늘은 다 같이 한 테이블에.<br>따뜻할 때 맛있게 드세요!');
+ if(i===8&&!media[i]){scene.innerHTML=info('YEAR IN REVIEW','필드 엽사전','올해 우리가 가장 많이 웃었던 순간들')+'<button class="action">마무리 영상 연결</button>';scene.querySelector('button').onclick=settings}
+ if(media[i]||i===9){film.className=i===9?'loop':'';film.loop=film.muted=i===9;film.controls=i!==9;film.src=media[i]||'awards.mp4';film.hidden=false;start()}
+ wake()
+}
+function wake(){document.body.classList.remove('idle');clearTimeout(timer);timer=setTimeout(()=>{if(!panel.open&&!$('nav').matches(':hover'))document.body.classList.add('idle')},2700)}
+onpointermove=onpointerdown=wake;
+$('#prev').onclick=()=>show(pos-1);$('#next').onclick=()=>show(pos+1);menu.onchange=()=>{show(+menu.value);menu.blur()};
+$('#setup').onclick=settings;
+$('#fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
+onkeydown=e=>{
+ if(panel.open||e.target===menu||e.altKey||e.ctrlKey||e.metaKey)return;
+ const k=e.key;if(['ArrowRight','ArrowLeft',' ','PageDown','PageUp'].includes(k))e.preventDefault();
+ if(e.repeat)return;
+ if(k==='f'||k==='F')$('#fs').click();
+ if(k==='ArrowRight'||k==='PageDown')show(pos+1);
+ if(k==='ArrowLeft'||k==='PageUp')show(pos-1);
+ if(k===' ')film.hidden?show(pos+1):film.paused?start():film.pause();
+ if(k==='Tab')wake()
+};
+const c=$('canvas'),ctx=c.getContext('2d'),stars=Array.from({length:190},()=>[Math.random(),Math.random(),Math.random(),Math.random()*6]);
+function snow(t){
+ requestAnimationFrame(snow);if(!film.hidden)return;
+ if(c.width!==innerWidth||c.height!==innerHeight){c.width=innerWidth;c.height=innerHeight}
+ ctx.clearRect(0,0,c.width,c.height);
+ for(const [x,y,r,a] of stars){
+ let X=x*c.width+Math.sin(a+t/4100)*16,Y=((y+t*(r+.4)/65000)%1)*c.height;
+ ctx.globalAlpha=(.48+.35*Math.sin(t/1300+a))*(pos===0?1:.63);ctx.fillStyle='#ffe6b2';ctx.beginPath();ctx.arc(X,Y,.35+r*r*1.45,0,7);ctx.fill();
+ if(r>.95){ctx.fillRect(X-5,Y-.35,10,.7);ctx.fillRect(X-.35,Y-5,.7,10)}
+ }
+}
+show(0);requestAnimationFrame(snow);
+</script></html>
