@@ -39,6 +39,34 @@ export function planFieldTimeRange(sheet, startTime, endTime) {
   return { rows, startTime, endTime, overnight: rawEnd < start, minutes: end - start, kept: protectedRows.length };
 }
 
+// A draft can contain counts before any hours, or the whole shift in row one.
+// Never infer a new time for an already timed row without an explicit choice.
+export function planMissingHours(sheet, startTime, endTime) {
+  const rows = sheet.rows;
+  if (!rows.some(r => recorded(r) && (!r.time || !r.endTime))) return null;
+  const plan = planFieldTimeRange({ ...sheet, rows: [] }, startTime, endTime);
+  const wholeShift = rows[0]?.time === startTime && rows[0].endTime &&
+    plan.rows.slice(1).some(r => r.endTime === rows[0].endTime) &&
+    rows.slice(1).every(r => !r.time && !r.endTime) && plan.rows.length > 1;
+  const last = rows.findLastIndex(recorded);
+  // One extra recorded row may start exactly at the chosen boundary.
+  // Its end is unknown, so offer this only as an explicit, labelled action.
+  const openLast = last === plan.rows.length && !rows[last].endTime;
+  if (openLast) {
+    if (rows[last].time === endTime && rows.slice(0,last).every((r,i) => r.time === plan.rows[i].time && r.endTime === plan.rows[i].endTime)) return null;
+    plan.rows.push({ time: endTime, endTime: '' });
+  }
+  if (last >= plan.rows.length) return null;
+  for (const [i, row] of rows.entries()) {
+    const slot = plan.rows[i];
+    if (row.time && row.time !== slot?.time) return null;
+    if (row.endTime && row.endTime !== slot?.endTime && !(wholeShift && i === 0)) return null;
+    if (slot) plan.rows[i] = { ...row, time: slot.time, endTime: slot.endTime };
+  }
+  if (!validateSheet({ ...sheet, rows: plan.rows }).valid) return null;
+  return { ...plan, kept: rows.filter(recorded).length, wholeShift, openLast };
+}
+
 function donorTargets(sheet) {
   const seen = new Set();
   return getPaperNotes(sheet).filter(note => {
@@ -60,6 +88,7 @@ export function mountQuickControls({ getRecords = () => [], getSheet, isReady, o
     </div>
     <div class="hour-prompt"><span aria-live="polite"></span><button type="button" class="half-hour" aria-pressed="false">30분 단위</button></div>
     <div class="hour-grid"></div>
+    <button type="button" class="fill-missing" hidden></button>
     <div class="hour-actions"><button type="button" data-extra="30">＋ 30분</button><button type="button" data-extra="60">＋ 1시간</button></div>
     <details class="manual-hours"><summary>분 단위로 직접 입력</summary>
       <div class="quick-time-fields"><label class="field">시작<input id="field-time-start" type="time" step="60" aria-label="필드 시작 시간"></label><label class="field">종료<input id="field-time-end" type="time" step="60" aria-label="필드 종료 시간"></label></div>
@@ -74,13 +103,32 @@ export function mountQuickControls({ getRecords = () => [], getSheet, isReady, o
   const startInput = timeHost.querySelector('#field-time-start'), endInput = timeHost.querySelector('#field-time-end'), applyButton = timeHost.querySelector('#apply-field-time'), timeStatus = timeHost.querySelector('#field-time-status'), noteList = donorHost.querySelector('#quick-donor-notes');
   let sheetId = null, timesSignature = '', notesSignature = '', noteTargets = [];
   const timeMessage = (text, error = false) => { timeStatus.textContent = text; timeStatus.classList.toggle('is-error', error); };
+  const fillMissing = timeHost.querySelector('.fill-missing');
   const rangePreview = () => {
+    fillMissing.hidden = true;
     if (!startInput.value || !endInput.value) { applyButton.disabled = true; timeHost.querySelector('.quick-time-badge').hidden = true; return null; }
     try {
       const plan = planFieldTimeRange(getSheet(), startInput.value, endInput.value);
       applyButton.disabled = !isReady(); timeHost.querySelector('.quick-time-badge').hidden = !plan.overnight;
       return plan;
-    } catch (error) { applyButton.disabled = true; timeMessage(error.message, true); return null; }
+    } catch (error) {
+      applyButton.disabled = true;
+      const sheet = getSheet();
+      let repair;
+      try { repair = planMissingHours(sheet, startInput.value, endInput.value); }
+      catch { timeMessage(error.message, true); return null; }
+      if (repair) {
+        fillMissing.hidden = false;
+        fillMissing.textContent = repair.openLast ? repair.endTime + ' 시작 행까지 채우기' : repair.wholeShift ? '첫 행을 시간별로 나누기' : '빈 시간 채우기';
+        timeMessage(repair.openLast ? '마지막 행은 시작 시간만 넣어요. 종료까지 넣으려면 시간을 늘려 주세요.' : '기록 순서대로 ' + repair.rows.length + '행에 시간을 넣어요. 숫자와 메모는 유지돼요.');
+      } else if (sheet.rows.at(-1)?.time === endInput.value && !sheet.rows.at(-1).endTime && sheet.rows.slice(0,-1).every(r => r.time && r.endTime)) {
+        timeMessage('마지막 행의 종료 시간은 비어 있어요. +30분 또는 +1시간으로 마칠 수 있어요.');
+      } else if (sheet.rows.some(r => recorded(r) && (!r.time || !r.endTime))) {
+        const count = sheet.rows.findLastIndex(recorded) + 1;
+        timeMessage(count + '행까지 기록이 있어요. 종료 시간을 늘리거나 각 행의 시간을 확인해 주세요.', true);
+      } else timeMessage(error.message, true);
+      return null;
+    }
   };
   const applyRange = () => {
     if (!isReady()) return;
@@ -126,6 +174,14 @@ export function mountQuickControls({ getRecords = () => [], getSheet, isReady, o
   timeHost.addEventListener('click', event => {
     const b = event.target.closest('button');
     if (!b || b === applyButton || !isReady()) return;
+    if (b === fillMissing) {
+      const plan = planMissingHours(getSheet(), startInput.value, endInput.value);
+      if (!plan) return;
+      getSheet().rows = plan.rows;
+      onChange();
+      timeMessage('기존 기록을 유지하고 ' + plan.rows.length + '행의 시간을 채웠어요.');
+      return;
+    }
     if (b === halfButton) half = !half;
     else if (b.dataset.bound) { bound = b.dataset.bound; half = false; }
     else if (b.dataset.hour && bound === 'start') {
@@ -172,7 +228,9 @@ export function mountQuickControls({ getRecords = () => [], getSheet, isReady, o
     const nextTimes = JSON.stringify(sheet.rows.map(row => [row.id, row.time, row.endTime]));
     if (nextTimes !== timesSignature) {
       const timed = sheet.rows.filter(row => row.time || row.endTime);
-      startInput.value = timed[0]?.time || ''; endInput.value = timed.at(-1)?.endTime || ''; timesSignature = nextTimes;
+      startInput.value = timed[0]?.time || '';
+      endInput.value = timed.at(-1)?.endTime || (timed.length > 1 && timed.at(-2).endTime === timed.at(-1).time ? timed.at(-1).time : '');
+      timesSignature = nextTimes;
     }
     startInput.disabled = endInput.disabled = !isReady();
     if (changedSheet) {
