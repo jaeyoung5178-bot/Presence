@@ -89,6 +89,7 @@ function musicButtons(){
  $('#music').setAttribute('aria-pressed',String(musicOn&&!blocked))
 }
 function soundtrack(){
+ if(pos===9)film.muted=!musicOn;
  const next=!musicOn||media[pos]||pos===9?null:pos===2||pos===3?gala:party;
  const previous=track;track=next;blocked=false;musicButtons();
  for(const sound of [party,gala]){
@@ -175,7 +176,7 @@ function show(i){
  if(i===5)board();
  if(i===6)scene.innerHTML=info('TREASURE HUNT','보물찾기','곳곳에 숨은 작은 인형을 찾아보세요.<br>인형을 찾으면 커피 한 잔이 따라와요.')+'<div class="gift">빽다방 쿠폰　2,000원</div>';
  if(i===7)scene.innerHTML=info('CHRISTMAS DINNER','여기, 자리 있어','오늘은 다 같이 한 테이블에.<br>따뜻할 때 맛있게 드세요!');
- if(media[i]||i===9){film.className=i===9?'loop':'';film.loop=film.muted=i===9;film.controls=i!==9;film.src=media[i]||'awards.mp4';film.hidden=false;start()}
+ if(media[i]||i===9){film.className=i===9?'loop':'';film.loop=i===9;film.muted=i===9&&!musicOn;film.controls=i!==9;film.src=media[i]||'awards.mp4';film.hidden=false;start()}
  wake()
 }
 function wake(){document.body.classList.remove('idle');clearTimeout(timer);timer=setTimeout(()=>{if(!panel.open&&!$('nav').matches(':hover'))document.body.classList.add('idle')},2700)}
