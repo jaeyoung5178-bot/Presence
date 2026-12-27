@@ -189,8 +189,10 @@ export async function renderSheet(canvas, sheet, { scale = 1.7 } = {}) {
   });
   box(ctx, MARGIN, p.summaryY, INNER, 30, '#e9eae4'); print(ctx, 15, 700); centered(ctx, '오늘의 목표 & 결과 (환경을 탓하지 말고 나의 노력을 탓하라)', WIDTH / 2, p.summaryY + 21);
   const summaryLabels = ['Contact', 'Stop', 'Presentation', 'Close', 'Rehash'];
+  const goalCells = [];
   METRICS.forEach((key, i) => {
     const w = INNER / 5, x = MARGIN + i * w;
+    goalCells.push({ key, x, y: p.summaryY + 57, width: w / 2, height: 45 });
     box(ctx, x, p.summaryY + 30, w, 27, '#f0f0e9'); print(ctx, 15, 700); centered(ctx, summaryLabels[i], x + w / 2, p.summaryY + 49);
     box(ctx, x, p.summaryY + 57, w, 45);
     // The paper prints a slash, with independently positioned handwritten goal/result values.
@@ -198,16 +200,18 @@ export async function renderSheet(canvas, sheet, { scale = 1.7 } = {}) {
     print(ctx, 27, 750); centered(ctx, '/', x + w / 2, p.summaryY + 89);
   });
   box(ctx, MARGIN, p.reviewY, INNER, 32, '#e9eae4'); print(ctx, 14, 700); centered(ctx, '내일을 위한 Analysis & Evaluation', WIDTH / 2, p.reviewY + 22);
+  const reviewCells = [];
   p.reviews.forEach((review, i) => {
     const w = INNER / 3, x = MARGIN + i * w;
     for (const [key, top, height] of [['good', p.reviewY + 32, p.goodHeight], ['bad', p.reviewY + 32 + p.goodHeight, p.badHeight]]) {
+      reviewCells.push({ category: ['loa','pitch','attitude'][i], kind:key, x, y:top, width:w, height });
       box(ctx, x, top, w, height); print(ctx, 15, 700);
       if (key === 'good') { const title = ['Number', 'Pitch(Skill)', 'Attitude(Mental)'][i]; ctx.fillText(title, x + 10, top + 23); line(ctx, x + 10, top + 26, x + 10 + ctx.measureText(title).width, top + 26, '#2e3535', 1); }
       ctx.textAlign = 'right'; ctx.fillText(key === 'good' ? '(+)' : '(−)', x + w - 12, top + 23); ctx.textAlign = 'left';
       handLines(ctx, review[key], x + 13, top + (key === 'good' ? 53 : 47), 25, 24);
     }
   });
-  return { width: canvas.width, height: canvas.height, logicalWidth: WIDTH, logicalHeight: p.height, cells, notes };
+  return { width: canvas.width, height: canvas.height, logicalWidth: WIDTH, logicalHeight: p.height, cells, notes, goalCells, reviewCells };
 }
 export async function exportSheetPNG(sheet) {
   const canvas = document.createElement('canvas');

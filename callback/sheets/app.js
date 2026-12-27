@@ -1,6 +1,6 @@
 import {readExistingConnection,createAccountConnection} from '../account-connection.js?v=20261113-account1';
 import { createSheet, createNextHourlyRow, fieldMinutes, createDonorCase, CASE_METRICS, getMetricReading, getDonorSummary, parseObjectionBlocks, isObjectionDonor, isSharedObjectionDonor, reconcileObjectionDonors, setPaperNoteDonor, hasValues, localDate, METRICS, LABELS, MAX_ROWS, normalizeSheet, validateSheet, formatDate } from './sheet-model.js?v=20261122-font-rehash1';
-import { renderSheet, exportSheetPNG } from './sheet-renderer.js?v=20261227-pen1';
+import { renderSheet, exportSheetPNG } from './sheet-renderer.js?v=20261227-goals';
 import { createPaperInteraction } from './paper-interaction.js?v=20261122-blank-tally1';
 import { mountQuickControls } from './quick-controls.js?v=20261227-time3';
 import { loadSheets, saveSheet, deleteSheet, loadDraft, saveDraft, clearDraft, getStorageStatus, subscribe, syncSheets } from './storage.js?v=20261122-font-rehash1';
@@ -47,6 +47,7 @@ function setupFields() {
   $('#review-fields').innerHTML = [['loa', 'Number'], ['pitch', 'Pitch(Skill)'], ['attitude', 'Attitude(Mental)']].map(([key, label]) => `<div class="review-group"><h3>${label}</h3><div class="field-grid"><label class="field">잘한 점 (+)<textarea rows="4" maxlength="12000" data-field="review.${key}.good" aria-label="${label} 잘한 점" placeholder="오늘 잘한 것, 이어 가고 싶은 것"></textarea></label><label class="field">개선할 점 (−)<textarea rows="4" maxlength="12000" data-field="review.${key}.bad" aria-label="${label} 개선할 점" placeholder="내일 다르게 해 보고 싶은 것"></textarea></label></div></div>`).join('');
 }
 function hydrate() {
+  if (reviewDialog.open) reviewDialog.close();
   invalid.clear(); paperEditor?.reset(); renderRows();
   $$('[data-field]').forEach(input => { if (input.type === 'checkbox') input.checked = !!get(input.dataset.field); else input.value = get(input.dataset.field) ?? ''; input.removeAttribute('aria-invalid'); input.setCustomValidity(''); });
   renderObjectionFlags(); updateTotals(); updateSourceBanner(); schedulePreview(); quickControls?.sync();
@@ -136,6 +137,100 @@ function updateTotals() {
     ? `Rehash 실제 후원자 ${reading.value}명 · 메모의 후원자 체크와 함께 자동 반영돼요. 시간별 수기 입력값은 그대로 보관돼요.`
     : '오른쪽 메모에서 후원자를 체크하면 Rehash 결과가 실제 후원자 수로 자동 반영돼요. 아직 체크하지 않은 기존 기록은 수기 Rehash를 사용해요.';
 }
+// The paper and the form share one goal value. Reuse inputs across canvas redraws.
+function placeGoalInputs(geometry) {
+  const stage = $('#paper-preview').parentElement;
+  for (const cell of geometry.goalCells) {
+    const formInput = $('#goal-' + cell.key);
+    let input = $('#paper-goal-' + cell.key);
+    if (!input) {
+      input = document.createElement('input');
+      input.id = 'paper-goal-' + cell.key;
+      input.className = 'paper-goal-input';
+      input.type = 'text'; input.inputMode = 'numeric'; input.autocomplete = 'off';
+      input.enterKeyHint = 'done';
+      input.placeholder = ' ';
+      input.setAttribute('aria-label', LABELS[cell.key] + ' 종이 목표');
+      input.title = LABELS[cell.key] + ' 목표 입력';
+      let previous;
+      const update = value => {
+        input.value = value;
+        formInput.value = value;
+        formInput.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      input.addEventListener('focus', () => {
+        previous = formInput.value;
+        input.value = previous;
+        input.select();
+      });
+      input.addEventListener('input', () => {
+        if (!/^\d{0,3}$/.test(input.value)) {
+          input.value = formInput.value;
+          toast('목표는 0~999 사이의 숫자로 입력해 주세요.');
+          return;
+        }
+        update(input.value);
+      });
+      input.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' && event.key !== 'Enter') return;
+        event.preventDefault();
+        if (event.key === 'Escape') update(previous);
+        input.blur();
+      });
+      stage.append(input);
+    }
+    if (input !== document.activeElement) input.value = formInput.value;
+    input.disabled = !ready;
+    Object.assign(input.style, {
+      left: (cell.x + cell.width / 2) / geometry.logicalWidth * 100 + '%',
+      top: (cell.y + cell.height / 2) / geometry.logicalHeight * 100 + '%',
+      width: cell.width / geometry.logicalWidth * 100 + '%',
+      height: cell.height / geometry.logicalHeight * 100 + '%'
+    });
+  }
+}
+const reviewDialog = $('#review-editor'), reviewText = reviewDialog.querySelector('textarea');
+let reviewTarget;
+reviewDialog.querySelector('button[type=button]').onclick = () => reviewDialog.close();
+reviewDialog.querySelector('form').onsubmit = event => {
+  event.preventDefault();
+  if (!reviewTarget || reviewTarget.sheet !== sheet || !ready) return reviewDialog.close();
+  const field = reviewTarget.field;
+  field.value = reviewText.value;
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  reviewDialog.close();
+};
+function placeReviewButtons(geometry) {
+  const stage = $('#paper-preview').parentElement;
+  for (const cell of geometry.reviewCells) {
+    const id = 'paper-review-' + cell.category + '-' + cell.kind;
+    let button = document.getElementById(id);
+    const field = document.querySelector('[data-field="review.' + cell.category + '.' + cell.kind + '"]');
+    if (!button) {
+      button = document.createElement('button');
+      button.type = 'button'; button.id = id; button.className = 'review-cell';
+      const label = field.getAttribute('aria-label') + (cell.kind === 'good' ? ' (+)' : ' (−)');
+      button.setAttribute('aria-label', label + ' 회고 작성');
+      button.onclick = () => {
+        if (!ready) return;
+        reviewTarget = { sheet, field };
+        $('#review-title').textContent = label;
+        reviewText.value = field.value; reviewText.placeholder = field.placeholder;
+        reviewDialog.showModal(); reviewText.focus();
+      };
+      stage.append(button);
+    }
+    button.textContent = field.value ? '' : '✎ 작성';
+    Object.assign(button.style, {
+      left: cell.x / geometry.logicalWidth * 100 + '%', top: cell.y / geometry.logicalHeight * 100 + '%',
+      width: cell.width / geometry.logicalWidth * 100 + '%', height: cell.height / geometry.logicalHeight * 100 + '%'
+    });
+  }
+}
+const actionbar = $('.actionbar');
+const reserveFooter = () => document.documentElement.style.setProperty('--sheet-footer', actionbar.offsetHeight + 'px');
+reserveFooter();
+if (typeof ResizeObserver === 'function') new ResizeObserver(reserveFooter).observe(actionbar);
 function schedulePreview() {
   clearTimeout(renderTimer); const revision = editVersion;
   renderTimer = setTimeout(async () => {
@@ -143,7 +238,7 @@ function schedulePreview() {
     try {
       const geometry = await renderSheet($('#paper-preview'), snapshot);
       if (snapshot.id !== sheet.id || revision !== editVersion) return;
-      paperEditor?.setGeometry(snapshot.id, geometry); $('#preview-loading').hidden = true;
+      paperEditor?.setGeometry(snapshot.id, geometry); placeGoalInputs(geometry); placeReviewButtons(geometry); $('#preview-loading').hidden = true;
     } catch (e) { if (snapshot.id === sheet.id && revision === editVersion) { paperEditor?.reset(); $('#preview-loading').hidden = false; $('#preview-loading').textContent = e.message; } }
   }, 90);
 }
@@ -413,8 +508,8 @@ async function loadNamespace() {
     sheet = draft ? normalizeSheet(draft) : createSheet(); sheetBaseDate = draftContext?.baseDate || ''; editVersion++; persistedDraftVersion = editVersion; hydrate(); await refreshRecords(); if (epoch !== loadEpoch) return;
     const saved = records.find(record => record.id === sheet.id);
     if (!sheetBaseDate && saved?.updatedAt === sheet.updatedAt) sheetBaseDate = saved.date;
-    dirty = !!draft && !records.some(record => record.id === draft.id && JSON.stringify(record) === JSON.stringify(draft)); ready = true; quickControls?.sync(); if ($('#archive-dialog').open) renderArchive(); status(draft ? (dirty ? '임시 저장한 기록을 이어서 작성해요' : '저장한 기록을 불러왔어요') : '새로운 하루 · 기록을 시작해 보세요');
-  } catch (e) { ready = true; quickControls?.sync(); if ($('#archive-dialog').open) renderArchive(); error(e.message || '저장된 기록을 읽지 못했어요.'); status('기록 불러오기 오류'); }
+    dirty = !!draft && !records.some(record => record.id === draft.id && JSON.stringify(record) === JSON.stringify(draft)); ready = true; quickControls?.sync(); schedulePreview(); if ($('#archive-dialog').open) renderArchive(); status(draft ? (dirty ? '임시 저장한 기록을 이어서 작성해요' : '저장한 기록을 불러왔어요') : '새로운 하루 · 기록을 시작해 보세요');
+  } catch (e) { ready = true; quickControls?.sync(); schedulePreview(); if ($('#archive-dialog').open) renderArchive(); error(e.message || '저장된 기록을 읽지 못했어요.'); status('기록 불러오기 오류'); }
 }
 async function syncAccountRecords(){const namespace=getStorageStatus().namespace;try{const result=await syncSheets();const next=getStorageStatus();if(next.namespace!==namespace)return result;if((next.error||next.phase==='error')&&!next.blockedDateMoves){remoteReadConfirmed=false;remoteReadError='기록을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.';}else if(next.uid&&next.mode==='connected'){remoteReadConfirmed=true;remoteReadError='';}renderArchive();return result;}catch(error){if(getStorageStatus().namespace===namespace){remoteReadConfirmed=false;remoteReadError='기록을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.';renderArchive();}throw error;}}
 async function preserveGuestDraft(){if(!dirty)return;if(invalid.size||!validateSheet(sheet).valid)throw Object.assign(new Error('작성 중인 내용을 먼저 확인해 주세요. 현재 기록은 이 창에 그대로 있어요.'),{code:'callback/draft-unconfirmed'});await persistDraft();if(persistedDraftVersion!==editVersion)throw Object.assign(new Error('작성 중인 기록을 보관하지 못했어요. 이 창을 유지하고 다시 시도해 주세요.'),{code:'callback/draft-unconfirmed'});}
