@@ -45,12 +45,19 @@ textarea,input{display:block;width:100%;margin:8px 0;cursor:auto}textarea{height
 .letter h1{font-size:min(4vw,7vh)}.letter p{font-size:min(1.7vw,3vh)}
 .action{background:#701e27;border:1px solid #ffd99a80;padding:.7em 1.45em;font-size:clamp(13px,1.4vw,21px);margin:.25em}
 #play{position:fixed;z-index:3}
+#enable{position:fixed;bottom:16vh;z-index:3;background:#161310d9;border:1px solid #d4b58077;border-radius:30px;color:#ffdda3;padding:10px 20px}
+.award .medal{width:min(12vw,19vh);margin-bottom:1vh}
+.voucher{display:inline-flex;align-items:center;gap:1.4em;margin-top:3vh;padding:.55em 1.6em .55em .6em;border:1px solid #efcb8f94;border-radius:.7em;background:linear-gradient(110deg,#281d28e8,#422729f5);font-size:min(1.55vw,2.7vh);box-shadow:0 8px 30px #0004}
+.voucher span{background:url(gift10.png) center 2%/106% auto;width:7.6em;aspect-ratio:1.54;border-radius:.38em;box-shadow:0 3px 8px #0006}
+.voucher strong{font:600 1.85em Georgia,serif;color:#ffda91}
+@media(max-aspect-ratio:1/1){.voucher{font-size:3.2vw}.award .medal{width:24vw}nav{gap:0}nav button,nav select{padding-inline:6px}nav select{max-width:39vw}}
 @media(max-aspect-ratio:1/1){
 section{width:90%}h1{font-size:9vw}p,.award p{font-size:4.3vw}small{font-size:2.5vw}.gift{font-size:3.6vw}.award h1,.letter h1{font-size:6vw}.letter p{font-size:3.6vw}.intro p{font-size:5vw}.intro small{font-size:3.4vw}.mark{width:16vw}.medal{width:28vw}#grid{width:94vw}#grid button{font-size:6vw}#grid button.open{font-size:3.3vw}nav button,nav select{padding:9px 7px}#veil{background:linear-gradient(0deg,#050b1dfc,#050b1da6,transparent)}}
 </style>
 <main class="center intro"><div id="art"></div><div id="veil"></div><canvas></canvas>
 <video hidden playsinline></video><button id="play" class="action" hidden>▶ 재생</button><section></section></main>
-<nav><button id="prev" aria-label="이전">‹</button><select aria-label="순서"></select><button id="next" aria-label="다음">›</button><button id="setup" aria-label="진행 설정">⚙</button><button id="fs" aria-label="전체 화면">⛶</button></nav>
+<button id="enable" hidden>♫ 음악 시작</button>
+<nav><button id="prev" aria-label="이전">‹</button><select aria-label="순서"></select><button id="next" aria-label="다음">›</button><button id="music" aria-label="배경음악 켜기 또는 끄기" title="배경음악">♫</button><button id="setup" aria-label="진행 설정">⚙</button><button id="fs" aria-label="전체 화면">⛶</button></nav>
 <dialog><form>
 <h2>진행 설정</h2>
 <div>화면 공유 전에 참석자만 입력해 주세요. 이름은 이 탭에만 보관하고 공개 전까지 번호만 표시합니다.</div>
@@ -62,8 +69,46 @@ section{width:90%}h1{font-size:9vw}p,.award p{font-size:4.3vw}small{font-size:2.
 <button class="primary">저장하고 닫기</button> <button type="button" id="cancel">취소</button>
 </form></dialog>
 <script>
-const $=q=>document.querySelector(q),stage=$('main'),film=$('video'),scene=$('section'),menu=$('select'),panel=$('dialog'),local=location.protocol==='file:';
-const media={1:'opening.mp4',8:local?'closing.mp4':''},bell=new Audio('bell.mp3');
+const $=q=>document.querySelector(q),stage=$('main'),film=$('video'),scene=$('section'),menu=$('select'),panel=$('dialog');
+const media={1:'opening.mp4',8:'closing.mp4'},bell=new Audio('bell.mp3');
+const sleigh=new Audio('letter.mp3'),party=new Audio('party.mp3'),gala=new Audio('gala.mp3');
+party.loop=gala.loop=true;
+let musicOn=true,blocked=false,track=null;
+function volumeTo(sound,target,ms){
+ clearInterval(sound.fade);
+ const from=sound.volume,begin=performance.now();
+ sound.fade=setInterval(()=>{
+   const f=Math.min(1,(performance.now()-begin)/ms);
+   sound.volume=from+(target-from)*f;
+   if(f===1){clearInterval(sound.fade);if(!target)sound.pause()}
+ },30)
+}
+function musicButtons(){
+ $('#enable').hidden=!blocked||!track;
+ $('#music').textContent=musicOn&&!blocked?'♫':'♫×';
+ $('#music').setAttribute('aria-pressed',String(musicOn&&!blocked))
+}
+function soundtrack(){
+ const next=!musicOn||media[pos]||pos===9?null:pos===2||pos===3?gala:party;
+ const previous=track;track=next;blocked=false;musicButtons();
+ for(const sound of [party,gala]){
+   if(!track){clearInterval(sound.fade);sound.pause()}
+   else if(sound!==track&&!sound.paused)volumeTo(sound,0,550)
+ }
+ if(!next)return;
+ if(next.paused){
+   next.volume=0;
+   if(next===gala&&previous!==gala)next.currentTime=0;
+   next.play().catch(e=>{if(track===next&&e.name==='NotAllowedError'){blocked=true;musicButtons()}})
+ }
+ const volume=next===gala ? 0.52 : (pos===4||pos===5 ? 0.21 : 0.32);
+ volumeTo(next,volume,800)
+}
+$('#enable').onclick=()=>{musicOn=true;soundtrack()};
+$('#music').onclick=()=>{musicOn=blocked||!musicOn;soundtrack()};
+function unlock(){if(blocked)soundtrack()}
+document.addEventListener('keydown',unlock);
+document.addEventListener('click',e=>{if(!e.target.closest('button'))unlock()});
 const titles=['시작 대기','오프닝','베스트 팀장상','최고의 섹터리더상','번호 뽑기','편지 상대 공개','보물찾기','식사','필드 엽사전','보드게임'];
 titles.forEach((t,i)=>menu.add(new Option((i+1)+'  '+t,i)));
 let pos=0,roster=[],page=0,timer,armed=false;
@@ -71,7 +116,7 @@ try{roster=JSON.parse(sessionStorage.nightGuests||'[]')}catch{}
 const logo='<svg class="mark" viewBox="0 0 100 56" fill="#fff9ed"><path d="M0 36Q24 35 24 1H44Q44 54 0 55M30 55Q55 32 55 1H76Q76 35 100 36V55Q77 54 66 36L55 55Z"/></svg>';
 const cup='<svg class="medal" viewBox="0 0 200 112"><defs><linearGradient id="gold"><stop stop-color="#a66620"/><stop offset=".28" stop-color="#ffebad"/><stop offset=".53" stop-color="#cd8938"/><stop offset=".8" stop-color="#ffedb1"/><stop offset="1" stop-color="#c8812e"/></linearGradient><g id="branch" fill="url(#gold)"><path d="M75 95Q26 84 30 31Q28 83 75 95"/>'+Array.from({length:7},(_,i)=>'<path transform="rotate('+(-48+i*13)+' 94 39) translate(36 39)" d="M0 0Q-16 0 -19 -18Q-3 -14 0 0M0 0Q1 -14 12 -19Q11 -4 0 0"/>').join('')+'</g></defs><use href="#branch"/><use href="#branch" transform="translate(200) scale(-1 1)"/><path d="M72 22H55Q56 54 86 55M128 22H145Q144 54 114 55" fill="none" stroke="#edc379" stroke-width="4"/><path fill="url(#gold)" d="M67 11H133Q130 62 105 66V82L121 90H79L95 82V66Q70 62 67 11M75 94H125V101H75Z"/><path fill="#743919" d="M100 23L104 33L115 34L106 41L109 52L100 46L91 52L94 41L85 34L96 33Z"/></svg>';
 function award(title,names,copy,amount){
- return cup+'<small>PRESENCE AWARDS　·　2026</small><h1>'+title+'</h1><div class="names">'+names.map(n=>'<b>'+n+'</b>').join('')+'</div><p>'+copy+'</p><div class="gift">빽다방 기프트 카드　'+amount+'원</div>'
+ return cup+'<small>PRESENCE AWARDS　·　2026</small><h1>'+title+'</h1><div class="names">'+names.map(n=>'<b>'+n+'</b>').join('')+'</div><p>'+copy+'</p><div class="voucher" aria-label="빽다방 상품권 '+amount+'원"><span></span><strong>₩ '+amount+'</strong></div>'
 }
 function info(en,title,body){return '<small>'+en+'</small><h1>'+title+'</h1><p>'+body+'</p>'}
 function settings(){
@@ -113,7 +158,11 @@ film.onerror=()=>{if(!film.hasAttribute('src'))return;film.hidden=true;scene.inn
 film.onended=()=>{if(pos===1||pos===8)show(pos+1)};
 function show(i){
  if(i<0||i>=titles.length)return;
+ const enteringLetter=i===4&&pos!==4;
+ bell.pause();sleigh.pause();
  pos=i;menu.value=i;page=0;film.pause();film.hidden=true;film.removeAttribute('src');film.load();$('#play').hidden=true;
+ soundtrack();
+ if(enteringLetter){sleigh.currentTime=0;sleigh.volume=.6;sleigh.play().catch(()=>{})}
  stage.className=['center intro','center','center award','center award','','center letter','','','center','center'][i];
  const art=[0,0,60,60,18,59,52,58,0,0][i];
  $('#art').style.backgroundImage=art?'url(art'+art+'.jpg)':'none';
@@ -126,7 +175,6 @@ function show(i){
  if(i===5)board();
  if(i===6)scene.innerHTML=info('TREASURE HUNT','보물찾기','곳곳에 숨은 작은 인형을 찾아보세요.<br>인형을 찾으면 커피 한 잔이 따라와요.')+'<div class="gift">빽다방 쿠폰　2,000원</div>';
  if(i===7)scene.innerHTML=info('CHRISTMAS DINNER','여기, 자리 있어','오늘은 다 같이 한 테이블에.<br>따뜻할 때 맛있게 드세요!');
- if(i===8&&!media[i]){scene.innerHTML=info('YEAR IN REVIEW','필드 엽사전','올해 우리가 가장 많이 웃었던 순간들')+'<button class="action">마무리 영상 연결</button>';scene.querySelector('button').onclick=settings}
  if(media[i]||i===9){film.className=i===9?'loop':'';film.loop=film.muted=i===9;film.controls=i!==9;film.src=media[i]||'awards.mp4';film.hidden=false;start()}
  wake()
 }
