@@ -2,7 +2,7 @@ import {readExistingConnection,createAccountConnection} from '../account-connect
 import { createSheet, createNextHourlyRow, fieldMinutes, createDonorCase, CASE_METRICS, getMetricReading, getDonorSummary, parseObjectionBlocks, isObjectionDonor, isSharedObjectionDonor, reconcileObjectionDonors, setPaperNoteDonor, hasValues, localDate, METRICS, LABELS, MAX_ROWS, normalizeSheet, validateSheet, formatDate } from './sheet-model.js?v=20261122-font-rehash1';
 import { renderSheet, exportSheetPNG } from './sheet-renderer.js?v=20261227-pen1';
 import { createPaperInteraction } from './paper-interaction.js?v=20261122-blank-tally1';
-import { mountQuickControls } from './quick-controls.js?v=20261122-font-rehash1';
+import { mountQuickControls } from './quick-controls.js?v=20261227-time2';
 import { loadSheets, saveSheet, deleteSheet, loadDraft, saveDraft, clearDraft, getStorageStatus, subscribe, syncSheets } from './storage.js?v=20261122-font-rehash1';
 import { createCloudClient, readAccountIdentity } from './cloud.js?v=20261121-field-days1';
 import { compareFieldDays, workbookToday, validDate } from './field-days.js?v=20261121-field-days1';
@@ -433,7 +433,7 @@ function storageStatusChanged(value = getStorageStatus()) {
 
 setupFields();
 paperEditor = createPaperInteraction({ getSheet: () => sheet, isReady: () => ready, checkValid: () => { if (invalid.size || !validateSheet(sheet).valid) view('edit'); return checkValid(); }, onChange: () => { renderRows(); $('#objections').value = sheet.objections; renderObjectionFlags(); changed(); }, onError: message => { error(message); toast(message); } });
-quickControls = mountQuickControls({ getSheet: () => sheet, isReady: () => ready && !invalid.size, onChange: () => { paperEditor?.clearUndo(); renderRows(); updateTimeFields(); $('#objections').value = sheet.objections; renderObjectionFlags(); changed(); }, onError: message => { error(message); toast(message); } });
+quickControls = mountQuickControls({ getRecords: () => records, getSheet: () => sheet, isReady: () => ready && !invalid.size, onChange: () => { paperEditor?.clearUndo(); renderRows(); updateTimeFields(); $('#objections').value = sheet.objections; renderObjectionFlags(); changed(); }, onError: message => { error(message); toast(message); } });
 $('#sheet-form').addEventListener('submit', event => event.preventDefault());
 $('#sheet-form').addEventListener('input', event => {
   const input = event.target, path = input.dataset.field; if (!path) return; paperEditor?.clearUndo();
@@ -465,7 +465,13 @@ $('#time-rows').addEventListener('click', async event => {
   if ((row.time || row.endTime || row.donorCases?.length || METRICS.some(key => row[key] !== null)) && !await confirmAction('시간 기록을 삭제할까요?', `${i + 1}번째 시간 기록과 숫자, 세일즈 케이스가 삭제돼요.`, '시간 기록 삭제')) return;
   sheet.rows.splice(i, 1); renderRows(); changed();
 });
-$('#add-row').addEventListener('click', () => { paperEditor?.clearUndo(); if (!checkValid() || sheet.rows.length >= MAX_ROWS) return; sheet.rows.push(createNextHourlyRow(sheet.rows.at(-1))); renderRows(); changed(); $(`[data-field="rows.${sheet.rows.length - 1}.time"]`).focus(); });
+$('#add-row').addEventListener('click', () => { paperEditor?.clearUndo(); if (!checkValid() || sheet.rows.length >= MAX_ROWS) return; const last = sheet.rows.at(-1);
+  const next = createNextHourlyRow(last);
+  if (last.endTime) {
+    next.time = last.endTime;
+    next.endTime = createNextHourlyRow(next).time;
+  }
+  sheet.rows.push(next); renderRows(); changed(); $(`[data-field="rows.${sheet.rows.length - 1}.time"]`).focus(); });
 $$('[data-view]').forEach(button => button.addEventListener('click', () => view(button.dataset.view)));
 $('#save-sheet').addEventListener('click', saveCurrent); $('#export-image').addEventListener('click', exportImage);
 $('#open-archive').addEventListener('click', () => openArchive()); $('#new-sheet').addEventListener('click', newSheet); $('#archive-new').addEventListener('click', newSheet);

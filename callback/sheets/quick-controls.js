@@ -48,10 +48,24 @@ function donorTargets(sheet) {
   });
 }
 
-export function mountQuickControls({ getSheet, isReady, onChange, onError }) {
+export function mountQuickControls({ getRecords = () => [], getSheet, isReady, onChange, onError }) {
   const timeHost = document.createElement('section');
   timeHost.className = 'quick-field-time'; timeHost.setAttribute('aria-labelledby', 'quick-field-time-title');
-  timeHost.innerHTML = '<div class="quick-control-heading"><div><h3 id="quick-field-time-title">필드 시작 ~ 종료</h3><p>두 시간을 선택하면 시간표가 바로 만들어져요.</p></div><span class="quick-time-badge" hidden>다음 날 종료</span></div><div class="quick-time-fields"><label class="field">시작<input id="field-time-start" type="time" step="60" aria-label="필드 시작 시간"></label><label class="field">종료<input id="field-time-end" type="time" step="60" aria-label="필드 종료 시간"></label></div><p class="quick-time-guide">두 시간을 고르면 시간별 행이 자동으로 만들어져요. 숫자·메모가 있는 행은 그대로 보존돼요.</p><button id="apply-field-time" type="button" class="button secondary">시간표 만들기</button><p id="field-time-status" class="quick-control-status" role="status" aria-live="polite"></p>';
+  timeHost.innerHTML = `
+    <div class="quick-control-heading"><h3 id="quick-field-time-title">필드 시간</h3><span class="quick-time-badge" hidden>다음 날 종료</span></div>
+    <button type="button" class="reuse-hours" hidden></button>
+    <div class="range-pair">
+      <button type="button" data-bound="start">시작 <strong></strong></button><span aria-hidden="true">→</span>
+      <button type="button" data-bound="end">종료 <strong></strong></button>
+    </div>
+    <div class="hour-prompt"><span aria-live="polite"></span><button type="button" class="half-hour" aria-pressed="false">30분 단위</button></div>
+    <div class="hour-grid"></div>
+    <div class="hour-actions"><button type="button" data-extra="30">＋ 30분</button><button type="button" data-extra="60">＋ 1시간</button></div>
+    <details class="manual-hours"><summary>분 단위로 직접 입력</summary>
+      <div class="quick-time-fields"><label class="field">시작<input id="field-time-start" type="time" step="60" aria-label="필드 시작 시간"></label><label class="field">종료<input id="field-time-end" type="time" step="60" aria-label="필드 종료 시간"></label></div>
+      <button id="apply-field-time" type="button" class="button secondary">시간표 만들기</button>
+    </details>
+    <p id="field-time-status" class="quick-control-status" role="status" aria-live="polite"></p>`;
   document.querySelector('#time-rows').before(timeHost);
   const donorHost = document.createElement('section');
   donorHost.className = 'quick-donors'; donorHost.setAttribute('aria-labelledby', 'quick-donors-title');
@@ -75,7 +89,62 @@ export function mountQuickControls({ getSheet, isReady, onChange, onError }) {
     onChange();
     timeMessage(`${plan.startTime}부터 ${plan.overnight ? '다음 날 ' : ''}${plan.endTime}까지 · ${plan.rows.length}행${plan.kept ? ` · 기존 기록 ${plan.kept}행 보존` : ''}`);
   };
-  const changeRange = () => { if (rangePreview()) applyRange(); };
+  const grid = timeHost.querySelector('.hour-grid'), reuse = timeHost.querySelector('.reuse-hours');
+  const halfButton = timeHost.querySelector('.half-hour'), manual = timeHost.querySelector('.manual-hours');
+  let bound = 'start', half = false, recent = null, recentSource = null;
+  function drawHours() {
+    const start = minutes(startInput.value), end = minutes(endInput.value);
+    const choosingEnd = bound === 'end' && start !== null;
+    const selected = choosingEnd ? end : start;
+    const first = choosingEnd ? Math.floor(start / 60) + (half && start % 60 < 30 ? 0 : 1) : 9;
+    timeHost.querySelector('.hour-prompt span').textContent = choosingEnd && end !== null ? '종료 시간 변경' : (choosingEnd ? '종료' : '시작') + ' 시간을 누르세요';
+    halfButton.textContent = half ? '정각 보기' : '30분 보기';
+    halfButton.setAttribute('aria-pressed', String(half));
+    for (const b of timeHost.querySelectorAll('[data-bound]')) {
+      b.setAttribute('aria-pressed', String(b.dataset.bound === bound));
+      b.querySelector('strong').textContent = (b.dataset.bound === 'start' ? startInput : endInput).value || '--:--';
+    }
+    const hours = Array.from({ length: 12 }, (_, i) => {
+      const value = (first + i) * 60 + (half ? 30 : 0);
+      const time = clock(value);
+      return '<button type="button" data-hour="' + time + '" aria-pressed="' + (value % 1440 === selected) + '">' + (value >= 1440 ? '<small>다음 날</small>' : '') + time + '</button>';
+    }).join('');
+    if (grid.innerHTML !== hours) grid.innerHTML = hours;
+    timeHost.querySelector('.hour-actions').hidden = start === null || end === null;
+    for (const b of timeHost.querySelectorAll('button:not(#apply-field-time)')) b.disabled = !isReady();
+    timeHost.querySelector('[data-bound="end"]').disabled = !isReady() || start === null;
+    reuse.hidden = !recent;
+    if (recent) reuse.textContent = '지난 시간표 쓰기　' + recent.join(' – ');
+  }
+  function changeRange() {
+    bound = startInput.value ? 'end' : 'start';
+    half = endInput.value.endsWith(':30');
+    timeMessage('');
+    if (rangePreview()) applyRange();
+    drawHours();
+  }
+  timeHost.addEventListener('click', event => {
+    const b = event.target.closest('button');
+    if (!b || b === applyButton || !isReady()) return;
+    if (b === halfButton) half = !half;
+    else if (b.dataset.bound) { bound = b.dataset.bound; half = false; }
+    else if (b.dataset.hour && bound === 'start') {
+      startInput.value = b.dataset.hour;
+      endInput.value = '';
+      bound = 'end'; half = false;
+      timeMessage(''); rangePreview();
+    } else {
+      if (b === reuse && recent) [startInput.value, endInput.value] = recent;
+      else if (b.dataset.extra) {
+        const start = minutes(startInput.value), end = minutes(endInput.value);
+        const duration = (end - start + 1440) % 1440 + Number(b.dataset.extra);
+        if (duration >= 1440) return timeMessage('하루 미만으로 설정해 주세요.', true);
+        endInput.value = clock(start + duration);
+      } else if (b.dataset.hour) endInput.value = b.dataset.hour;
+      changeRange(); return;
+    }
+    drawHours();
+  });
   startInput.addEventListener('change', changeRange); endInput.addEventListener('change', changeRange); applyButton.addEventListener('click', applyRange);
   const changeDonor = event => {
     const input = event.target.closest('[data-quick-note]'); if (!input || !isReady()) return;
@@ -86,14 +155,31 @@ export function mountQuickControls({ getSheet, isReady, onChange, onError }) {
   noteList.addEventListener('change', changeDonor);
   function sync() {
     const sheet = getSheet(), changedSheet = sheetId !== sheet.id;
-    if (changedSheet) { sheetId = sheet.id; timesSignature = ''; notesSignature = ''; timeMessage(''); }
+    if (changedSheet) {
+      sheetId = sheet.id; timesSignature = ''; notesSignature = ''; timeMessage('');
+      half = false; manual.open = false;
+    }
+    const records = getRecords();
+    if (changedSheet || records !== recentSource) {
+      recentSource = records; recent = null;
+      for (const record of records) {
+        if (record.id === sheet.id || !record.rows) continue;
+        const timed = record.rows.filter(row => row.time || row.endTime);
+        const from = timed[0]?.time, to = timed.at(-1)?.endTime;
+        if (minutes(from) !== null && minutes(to) !== null && from !== to) { recent = [from, to]; break; }
+      }
+    }
     const nextTimes = JSON.stringify(sheet.rows.map(row => [row.id, row.time, row.endTime]));
     if (nextTimes !== timesSignature) {
       const timed = sheet.rows.filter(row => row.time || row.endTime);
       startInput.value = timed[0]?.time || ''; endInput.value = timed.at(-1)?.endTime || ''; timesSignature = nextTimes;
     }
     startInput.disabled = endInput.disabled = !isReady();
-    rangePreview();
+    if (changedSheet) {
+      bound = startInput.value ? 'end' : 'start';
+      half = endInput.value.endsWith(':30');
+    }
+    rangePreview(); drawHours();
     noteTargets = donorTargets(sheet);
     const summary = getDonorSummary(sheet), nextNotes = JSON.stringify(noteTargets.map(note => [note.key, note.text]));
     donorHost.querySelector('#quick-donor-count').textContent = summary.count === null ? '미확인' : `${summary.count}명`;
