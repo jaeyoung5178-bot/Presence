@@ -22,7 +22,36 @@ function wrap(ctx, value, width) {
   }
   return lines;
 }
-function handLines(ctx, lines, x, y, lineHeight = 25, size = 24, color = INK) { pen(ctx, size); ctx.fillStyle = color; lines.forEach((line, i) => ctx.fillText(line, x, y + i * lineHeight)); }
+// Keep pen movement stable across redraws and export resolutions.
+const segmenter = typeof Intl.Segmenter === 'function' && new Intl.Segmenter('ko');
+function write(ctx, value, x, y) {
+  const text = String(value ?? '');
+  if (!text) return;
+  const letters = segmenter ? Array.from(segmenter.segment(text), part => part.segment) : Array.from(text);
+  const widths = letters.map(letter => ctx.measureText(letter).width);
+  const numeric = /^(?:\d{1,3}|\d{1,2}:\d{2})$/.test(text);
+  const width = ctx.measureText(text).width * (numeric ? 1.16 : 1);
+  const ratio = width / (widths.reduce((a, b) => a + b, 0) || 1);
+  const phase = x * .23 + y * .47;
+  ctx.save();
+  if (ctx.textAlign === 'right') x -= width;
+  ctx.textAlign = 'center';
+  letters.forEach((letter, i) => {
+    const t = phase + i * 2.39, advance = widths[i] * ratio;
+    const drift = .84 * Math.sin(phase + i * .51) + .45 * Math.sin(t);
+    ctx.save();
+    ctx.translate(x + advance / 2 + .33 * Math.cos(t), y - 6 + drift);
+    ctx.rotate(-.055 + .068 * Math.sin(t * 1.7));
+    if (numeric) ctx.scale(1.09, 1.21);
+    ctx.transform(.98 + .048 * Math.sin(t), 0, .045 + .055 * Math.cos(t), 1 + .066 * Math.cos(t * 2), 0, 0);
+    ctx.globalAlpha = .91 + .075 * Math.sin(t * .7);
+    ctx.fillText(letter, 0, 6);
+    ctx.restore();
+    x += advance;
+  });
+  ctx.restore();
+}
+function handLines(ctx, lines, x, y, lineHeight = 25, size = 24, color = INK) { pen(ctx, size); ctx.fillStyle = color; lines.forEach((line, i) => write(ctx, line, x, y + i * lineHeight)); }
 function line(ctx, x, y, x2, y2, color = GRAPHITE, width = 1) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(); }
 function box(ctx, x, y, width, height, fill) { if (fill) { ctx.fillStyle = fill; ctx.fillRect(x, y, width, height); } ctx.strokeStyle = GRAPHITE; ctx.lineWidth = .8; ctx.strokeRect(x, y, width, height); }
 function centered(ctx, text, x, y) { const previous = ctx.textAlign; ctx.textAlign = 'center'; ctx.fillText(text, x, y); ctx.textAlign = previous; }
@@ -53,7 +82,18 @@ function drawTally(ctx, value, x, y, width, height, seed, colors = []) {
   groups.forEach((strokes, i) => {
     const jitter = Math.sin(seed * 13 + i * 11) * .7;
     ctx.save(); ctx.translate(startX + i % cols * 25, startY + Math.floor(i / cols) * 29 + jitter); ctx.rotate(Math.sin(seed + i * 7) * .024);
-    tallyStrokes(strokes).forEach(([[a, b], [c, d]], s) => { ctx.beginPath(); ctx.moveTo(a, b); ctx.quadraticCurveTo((a + c) / 2 + Math.sin(seed + i + s) * .5, (b + d) / 2 + .35, c, d); ctx.strokeStyle = colors[i * 5 + s] || INK; ctx.lineWidth = 1.55; ctx.stroke(); });
+    ctx.translate(1, 2);
+    ctx.scale(.95 + .05 * Math.sin(seed + i), .84 + .08 * Math.cos(seed * 7 + i));
+    tallyStrokes(strokes).forEach(([[a, b], [c, d]], s) => {
+      const t = seed * 17 + i * 11 + s * 5;
+      ctx.beginPath();
+      ctx.moveTo(a + .8 * Math.cos(t), b + .8 * Math.sin(t));
+      ctx.quadraticCurveTo((a + c) / 2 + Math.sin(t) * 1.2, (b + d) / 2 + Math.cos(t) * 1.35, c + Math.sin(t * 2), d + Math.cos(t * 3));
+      ctx.strokeStyle = colors[i * 5 + s] || INK;
+      ctx.lineWidth = 1.07 + .16 * Math.sin(t);
+      ctx.globalAlpha = .87 + .09 * Math.cos(t);
+      ctx.stroke();
+    });
     ctx.restore();
   });
   ctx.restore();
@@ -73,7 +113,12 @@ function plan(ctx, sheet) {
   const goalHeight = Math.max(34, ...processLines.map(lines => lines.length * 23 + 10));
   const metricRowHeight = Math.max(43, ...sheet.rows.flatMap(row => METRICS.slice(0, 4).map((key, i) => tallyHeight(row[key], cols[i + 1]))));
   pen(ctx, 23);
-  const notes = getPaperNotes(sheet).map(note => ({ ...note, lines: wrap(ctx, note.text, cols[5] - 24), color: note.donor ? DONOR_INK : INK }));
+  const notes = getPaperNotes(sheet).map(note => {
+    const prefix = note.text.match(/^(\d{1,2})\.[ \t]*(?!\d)/);
+    const number = prefix?.[1];
+    const body = note.text.slice(prefix?.[0].length || 0);
+    return { ...note, number, lines: wrap(ctx, body, cols[5] - 24 - (number ? 21 : 0)), color: note.donor ? DONOR_INK : INK };
+  });
   print(ctx, 12);
   const exampleLines = PRINTED_EXAMPLES.flatMap(text => wrap(ctx, text, cols[5] - 18));
   const exampleHeight = exampleLines.length * 21 + 15;
@@ -115,12 +160,30 @@ export async function renderSheet(canvas, sheet, { scale = 1.7 } = {}) {
   print(ctx, 12); p.exampleLines.forEach((text, index) => ctx.fillText(text, notesX + 9, y + 25 + index * 21));
   const cells = [], notes = [];
   let noteY = y + p.exampleHeight + 19;
-  p.notes.forEach(note => { const height = Math.max(43, note.lines.length * 23 + 7); handLines(ctx, note.lines, notesX + 10, noteY, 23, 23, note.color); notes.push({ ...note, x: notesX, y: noteY - 24, width: p.cols[5], height }); noteY += height; });
+  p.notes.forEach(note => {
+    const height = Math.max(43, note.lines.length * 23 + 7);
+    if (note.number) {
+      const cx = notesX + 17, tilt = Math.sin(noteY) * .3;
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(cx, noteY - 5, 8.3 + tilt, 9.1, tilt, -1.8, 4.72);
+      ctx.strokeStyle = note.color;
+      ctx.lineWidth = .91;
+      ctx.stroke();
+      pen(ctx, 18);
+      ctx.fillStyle = note.color;
+      write(ctx, note.number, cx - ctx.measureText(note.number).width * .58, noteY - 1);
+      ctx.restore();
+    }
+    handLines(ctx, note.lines, notesX + (note.number ? 31 : 10), noteY, 23, 23, note.color);
+    notes.push({ ...note, x: notesX, y: noteY - 24, width: p.cols[5], height });
+    noteY += height;
+  });
   sheet.rows.forEach((row, index) => {
     const h = p.rowHeights[index]; x = MARGIN;
     p.cols.slice(0, 5).forEach((w, i) => { box(ctx, x, y, w, h); if (i) { cells.push({ rowId: row.id, rowIndex: index, metric: METRICS[i - 1], x, y, width: w, height: h }); drawTally(ctx, row[METRICS[i - 1]], x, y, w, h, index * 5 + i, tallyInk(row, METRICS[i - 1])); } else {
       const baseline = y + Math.min(29, h / 2 + 8);
-      pen(ctx, 22); ctx.fillText(row.time, x + 10, baseline); const minutes = fieldMinutes(row); if (index === 0 && minutes > 0 && minutes < 60) ctx.fillText(String(minutes), x + 96, baseline);
+      pen(ctx, 22); write(ctx, row.time, x + 10, baseline); const minutes = fieldMinutes(row); if (index === 0 && minutes > 0 && minutes < 60) write(ctx, minutes, x + 96, baseline);
       print(ctx, 27, 750); centered(ctx, '/', x + 81, baseline + 1);
     } x += w; }); y += h;
   });
@@ -131,7 +194,7 @@ export async function renderSheet(canvas, sheet, { scale = 1.7 } = {}) {
     box(ctx, x, p.summaryY + 30, w, 27, '#f0f0e9'); print(ctx, 15, 700); centered(ctx, summaryLabels[i], x + w / 2, p.summaryY + 49);
     box(ctx, x, p.summaryY + 57, w, 45);
     // The paper prints a slash, with independently positioned handwritten goal/result values.
-    pen(ctx, 28); ctx.textAlign = 'right'; ctx.fillText(sheet.goals[key] ?? '', x + w / 2 - 16, p.summaryY + 87); ctx.textAlign = 'left'; ctx.fillText(getMetricReading(sheet, key).value ?? '', x + w / 2 + 15, p.summaryY + 87);
+    pen(ctx, 28); ctx.textAlign = 'right'; write(ctx, sheet.goals[key], x + w / 2 - 16, p.summaryY + 87); ctx.textAlign = 'left'; write(ctx, getMetricReading(sheet, key).value, x + w / 2 + 15, p.summaryY + 87);
     print(ctx, 27, 750); centered(ctx, '/', x + w / 2, p.summaryY + 89);
   });
   box(ctx, MARGIN, p.reviewY, INNER, 32, '#e9eae4'); print(ctx, 14, 700); centered(ctx, '내일을 위한 Analysis & Evaluation', WIDTH / 2, p.reviewY + 22);
