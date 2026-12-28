@@ -40,6 +40,26 @@
         tags: Object.freeze(['도전', '실행', '리더십']),
         slides: 8,
         href: 'education/bookclub/hey-have-you-tried/index.html#slide-1'
+      }),
+      Object.freeze({
+        slug: 'radical-candor',
+        status: 'ready',
+        title: '실리콘밸리의 팀장들',
+        originalTitle: 'Radical Candor',
+        author: '킴 스콧',
+        translator: '박세연',
+        publisher: '청림출판',
+        edition: '2019년판',
+        year: 2019,
+        isbn: '9788935212828',
+        cover: 'education/bookclub/radical-candor/assets/cover.jpg',
+        source: 'https://www.yes24.com/Product/Goods/74259979',
+        presentationTitle: '“팀장님, 저도 그 말 하려고 했어요.”',
+        description: '동행에서 가장 어려운 질문에 누가 답했을까? 킴 스콧의 세 장면과 피치가 끝난 뒤의 3분.',
+        tags: Object.freeze(['피드백', '성장', '동행']),
+        slides: 11,
+        introMinutes: 3,
+        href: 'education/bookclub/radical-candor/index.html#slide-1'
       })
     ])
   });

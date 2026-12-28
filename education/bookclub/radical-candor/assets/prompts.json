@@ -1,0 +1,89 @@
+{
+  "title": "실리콘밸리의 팀장들",
+  "generator": null,
+  "assets": [
+    {
+      "file": "cover.jpg",
+      "slide": 1,
+      "source": "https://www.yes24.com/Product/Goods/74259979",
+      "original": "https://image.yes24.com/goods/74259979/XL",
+      "author": "청림출판",
+      "caption": "2019년 한국어판 표지",
+      "alt": "킴 스콧의 실리콘밸리의 팀장들",
+      "license": "도서 식별용 표지, 저작권은 원저작권자에게 있음",
+      "prompt": null,
+      "tool": "출판사 표지 JPEG",
+      "transformation": "원본 표지를 유지하고 CSS로 책등과 그림자, 책장 넘김 효과 적용"
+    },
+    {
+      "file": "crossing.webp",
+      "alt": "횡단보도를 건너는 사람들의 움직임",
+      "author": "Vong Vathanak",
+      "caption": "거리 스케치",
+      "slide": 2,
+      "source": "https://unsplash.com/photos/blurred-crowd-of-people-walking-across-a-city-street-B2HFSZtC_JM",
+      "original": "https://images.unsplash.com/photo-1779517670404-3f6a549ae454?auto=format&fit=max&w=1850&q=87",
+      "license": "Unsplash License",
+      "terms": "https://unsplash.com/license",
+      "prompt": null,
+      "tool": "Sharp · WebP quality 87, CSS",
+      "transformation": "원본 비율에 맞춰 가로 1810px로 조정, CSS 흑백 및 프레임별 자르기"
+    },
+    {
+      "file": "empty-chairs.webp",
+      "alt": "사람이 떠난 회의 테이블과 비어 있는 두 의자",
+      "author": "Luis de Leon",
+      "caption": "빈 회의실",
+      "slide": 4,
+      "source": "https://unsplash.com/photos/a-black-and-white-photo-of-two-chairs-and-a-table-8J5ppe5KAt0",
+      "original": "https://images.unsplash.com/photo-1652734446502-9abaead195b8?auto=format&fit=max&w=1850&q=87",
+      "license": "Unsplash License",
+      "terms": "https://unsplash.com/license",
+      "prompt": null,
+      "tool": "Sharp · WebP quality 87, CSS",
+      "transformation": "원본 비율에 맞춰 가로 1810px로 조정, CSS 흑백 및 프레임별 자르기"
+    },
+    {
+      "file": "sandberg.webp",
+      "alt": "2013년 다보스 세계경제포럼에서 말하는 셰릴 샌드버그",
+      "author": "Michael Wuertenberg / swiss-image.ch, World Economic Forum",
+      "caption": "셰릴 샌드버그 · 다보스, 2013",
+      "slide": 5,
+      "source": "https://commons.wikimedia.org/wiki/File%3ASheryl_Sandberg_World_Economic_Forum_2013.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/7/7a/Sheryl_Sandberg_World_Economic_Forum_2013.jpg",
+      "license": "CC BY-SA 2.0",
+      "terms": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "prompt": null,
+      "tool": "Sharp · WebP quality 87, CSS",
+      "transformation": "원본 비율에 맞춰 가로 1810px로 조정, CSS 흑백 및 프레임별 자르기"
+    },
+    {
+      "file": "apple-park.webp",
+      "alt": "미국 캘리포니아 쿠퍼티노의 원형 애플 파크를 하늘에서 내려다본 모습",
+      "author": "Daniel L. Lu (dllu)",
+      "caption": "애플 파크 · 쿠퍼티노",
+      "slide": 6,
+      "source": "https://commons.wikimedia.org/wiki/File%3AAerial_view_of_Apple_Park_dllu.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/5/5a/Aerial_view_of_Apple_Park_dllu.jpg",
+      "license": "CC BY-SA 4.0",
+      "terms": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "prompt": null,
+      "tool": "Sharp · WebP quality 87, CSS",
+      "transformation": "원본 비율에 맞춰 가로 1810px로 조정, CSS 흑백 및 프레임별 자르기"
+    },
+    {
+      "file": "seoul.webp",
+      "alt": "서울 시내 길목에서 횡단보도를 건너는 행인들",
+      "author": "Zeynep S.",
+      "caption": "서울의 거리",
+      "slide": 11,
+      "source": "https://unsplash.com/photos/people-crossing-a-street-at-a-crosswalk-C9rIjl-sYdA",
+      "original": "https://images.unsplash.com/photo-1777811382230-bd58c33c17b7?auto=format&fit=max&w=1850&q=87",
+      "license": "Unsplash License",
+      "terms": "https://unsplash.com/license",
+      "prompt": null,
+      "tool": "Sharp · WebP quality 87, CSS",
+      "transformation": "원본 비율에 맞춰 가로 1810px로 조정, CSS 흑백 및 프레임별 자르기"
+    }
+  ]
+}
