@@ -54,11 +54,11 @@
         isbn: '9788935212828',
         cover: 'education/bookclub/radical-candor/assets/cover.jpg',
         source: 'https://www.yes24.com/Product/Goods/74259979',
-        presentationTitle: '“팀장님, 저도 그 말 하려고 했어요.”',
-        description: '동행에서 가장 어려운 질문에 누가 답했을까? 킴 스콧의 세 장면과 피치가 끝난 뒤의 3분.',
-        tags: Object.freeze(['피드백', '성장', '동행']),
-        slides: 11,
-        introMinutes: 3,
+        presentationTitle: '팀장이 먼저 피드백을 구하는 이유',
+        description: '킴 스콧이 겪은 세 가지 사례를 통해 완전한 솔직함과 팀장이 먼저 피드백을 구하는 방법을 나눕니다.',
+        tags: Object.freeze(['솔직함', '피드백', '팀 운영']),
+        slides: 6,
+        introMinutes: 0,
         href: 'education/bookclub/radical-candor/index.html#slide-1'
       })
     ])
