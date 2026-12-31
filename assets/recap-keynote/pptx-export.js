@@ -45,12 +45,12 @@ function bar(slide,value,max,x,y,w,h,color=C.blue) {
 function empty(slide,message='아직 기록하지 않았습니다.') {
   box(slide,message,.7,2.8,11.9,1.1,24,{align:'center',color:C.muted});
 }
-function table(slide,headers,rows,x,y,widths,{fontSize=14,rowH=.44,footer=null}={}) {
+function table(slide,headers,rows,x,y,widths,{fontSize=14,rowH=.44,footer=null,annual=false}={}) {
   const make=(cells,header=false,last=false)=>cells.map(value=>({text:typeof value==='object'?text(value.text):text(value),options:{bold:header||last,
-    color:header?C.paper:C.ink,fill:header?C.ink:last?C.pale:C.paper,align:'center',...(typeof value==='object'?value.options:{})}}));
+    color:annual?(last?'EAC891':'F6F5F0'):header?C.paper:C.ink,fill:annual?(header?'243951':last?'1C324B':'13253B'):header?C.ink:last?C.pale:C.paper,align:'center',...(typeof value==='object'?value.options:{})}}));
   const data=[make(headers,true),...rows.map(row=>make(row))];if(footer)data.push(make(footer,false,true));
   slide.addTable(data,{x,y,w:total(widths),colW:widths,rowH,fontFace:FONT,fontSize,color:C.ink,
-    margin:[.055,.07,.045,.07],border:{type:'solid',color:C.line,pt:.6},autoPage:false,verbose:false,
+    margin:[.055,.07,.045,.07],border:{type:'solid',color:annual?'40516A':C.line,pt:.6},autoPage:false,verbose:false,
     valign:'middle',paraSpaceAfterPt:0});
 }
 function kpis(slide,values,y=1.5) {
@@ -305,14 +305,14 @@ function tree(slide,d,v,pptx,index) {
   const teamColor=node=>{let top=node;const seen=new Set();while(map.get(top.parent)?.parent&&!seen.has(top.id)){seen.add(top.id);top=map.get(top.parent);}const first=roots.flatMap(r=>children(r.id)),named={'fuse':'1F62DC','young wave':'23866F','lumo in':'7A52B8'}[String(top.team||'').trim().toLowerCase()];return named||(children(top.id).length?['1F62DC','23866F','7A52B8'][Math.max(0,first.findIndex(n=>n.id===top.id))%3]:'4A6690');};
   const nodeNames=new Map(nodes.map((node,i)=>[node.id,`org-node-${i}`]));
   nodes.forEach((node,i)=>{if(!map.has(node.parent))return;const from=positions.get(node.parent),to=positions.get(node.id),a=from.x+from.w/2,b=to.x+to.w/2;
-    const edgeName=`org-edge-${i}`;slide.addShape('bentConnector3',{x:Math.min(a,b),y:from.y+from.h,w:Math.max(.001,Math.abs(a-b)),h:Math.max(.001,to.y-from.y-from.h),flipH:b<a,line:{color:'7B94BF',width:1.2,dashType:node.planned?'dash':'solid'},objectName:edgeName});
+    const edgeName=`org-edge-${i}`;slide.addShape('bentConnector3',{x:Math.min(a,b),y:from.y+from.h,w:Math.max(.001,Math.abs(a-b)),h:Math.max(.001,to.y-from.y-from.h),flipH:b<a,line:{color:v.id==='annual'?'8597AB':'7B94BF',width:v.id==='annual'?1:1.2,dashType:node.planned?'dash':'solid'},objectName:edgeName});
     pptx._recapConnections.push({slide:index+1,name:edgeName,parent:nodeNames.get(node.parent),child:nodeNames.get(node.id)});});
   nodes.forEach(node=>{const p=positions.get(node.id),root=!map.has(node.parent),fill=root?C.ink:node.planned?C.paper:C.pale;
     const role=node.planned?'추가 예정':v.id==='promotion'&&node.targetRole?node.targetRole+(node.targetGoal?' 목표':''):(node.role||''),depth=depths.get(node.id),tc=root?C.ink:teamColor(node);
     if(v.id==='annual'){
       const label=root?node.name+'  '+role:depth===1?node.name+'\n'+role:node.name;
-      const color=depth===0?C.ink:depth===1?['2358C7','08766D','466898','8A5215','445474'][Number(node.id)-1]:C.pale;
-      slide.addText(label,{...p,shape:'roundRect',fontFace:FONT,bold:true,fontSize:depth===0?16:depth===1?11:12,align:'center',valign:'mid',margin:.02,fit:'shrink',color:depth>1?C.ink:C.paper,fill:{color},line:{color:depth>1?'9DB0C6':color,width:.75},objectName:nodeNames.get(node.id)});return;
+      const color=depth===0?'2B394A':depth===1?'243951':'1B2C42';
+      slide.addText(label,{...p,shape:'roundRect',fontFace:FONT,bold:true,fontSize:depth===0?15:depth===1?14:12,align:'center',valign:'mid',margin:.02,fit:'shrink',color:depth===0||depth>1&&node.name!=='LR'?'EAC891':'F6F5F0',fill:{color},line:{color:depth===0?'C5A677':'4E637C',width:.8},objectName:nodeNames.get(node.id)});return;
     }
     slide.addText([{text:node.name+(!node.planned&&depth<=1?'  '+role:''),options:{bold:true,breakLine:true,fontSize:14}},...(!node.planned&&depth<=1?[]:[{text:role,options:{fontSize:10,breakLine:depth<=1&&!!node.team}}]),...(depth<=1&&node.team?[{text:node.team,options:{fontSize:10}}]:[])],
       {...p,shape:'roundRect',fontFace:FONT,color:node.planned?tc:C.paper,align:'center',valign:'mid',margin:.055,fit:'shrink',fill:{color:node.planned?C.paper:tc},line:{color:tc,width:node.planned?2:0,dashType:node.planned?'dash':'solid'},objectName:nodeNames.get(node.id)});});
@@ -321,7 +321,7 @@ function tree(slide,d,v,pptx,index) {
     included.forEach(node=>{const role=String(node.targetRole||plans.get(node.id)||node.role||'미지정').trim().toUpperCase();counts[role]=(counts[role]||0)+1;});
     const roles=['OP','AOP','TL','LR','IC'],extra=Object.keys(counts).filter(role=>!roles.includes(role));
     box(slide,[...roles,...extra].map(role=>`${role} ${counts[role]||0}명`).join(' · ')+`  |  Team H/C ${included.length}명`,.7,6.65,11.9,.23,12,{bold:true,color:C.ink});
-  }else if(v.id==='annual')box(slide,d.sourceNotes.annualPlan.owner+'을 제외한 목표 리더 '+(nodes.length-1)+'명 · 팀별 인원에는 직속 리더를 포함합니다.',.7,6.65,11.9,.23,11,{color:C.muted});
+  }else if(v.id==='annual')box(slide,d.sourceNotes.annualPlan.owner+'을 제외한 목표 리더 '+(nodes.length-1)+'명 · 팀별 인원에는 직속 리더를 포함합니다.',.7,6.65,11.9,.23,11,{color:'BDCAD9'});
   else box(slide,`${nodes.filter(node=>!node.planned).length}명${nodes.some(node=>node.planned)?` · 추가 예정 ${nodes.filter(node=>node.planned).length}명`:''}`,.7,6.65,11.9,.23,10,{color:C.muted});
   if(v.id==='promotion'&&d.promotionNote)box(slide,d.promotionNote,9.0,1.0,3.6,.95,9,{align:'right',color:C.muted,valign:'top'});
 }
@@ -367,66 +367,90 @@ function overview(slide,d,v) {
 }
 
 // Extend the existing Hub download from the same private annual views as the player.
-function annualPage(slide, d, v, pptx, index, count, logoData) {
+function annualPage(slide, d, v, pptx, index, count, media={}) {
   const a=d.sourceNotes?.annualPlan, hist=d.sourceNotes?.recruitingPlan;
   if(!a || !hist)throw new Error('연간 계획의 원본을 확인해 주세요.');
   const all=a.months.at(-1), start=a.months[0], owner=a.owner;
   const aim=x=>Math.ceil(x*hist.goal/hist.leaders);
   const roleAt=(person,month=12)=>Object.entries(person.changes||{}).filter(([m])=>+m<=month).at(-1)?.[1]||'LR';
-  const note=(s,y=6.27)=>box(slide,s,.73,y,11.83,.5,14,{color:C.muted});
-  const topic=(s,y=1.52)=>box(slide,s,.7,y,11.93,.55,21,{bold:true,color:C.blue});
-  const head=(s)=>header(slide,{...v,title:s},d,index,count,logoData);
+  const pearl='F6F5F0',gold='EAC891',ink='0E1B2E',mist='BDCAD9';
+  slide.background={color:ink};
+  const note=(s,y=6.27)=>box(slide,s,.73,y,11.83,.5,14,{color:mist});
+  const topic=(s,y=1.52)=>box(slide,s,.7,y,11.93,.55,21,{bold:true,color:gold});
+  const panel=(...args)=>{
+    const opts=args.pop();
+    table(slide,...args,{...opts,annual:true});
+  };
+  const head=s=>{
+    if(media.logo)slide.addImage({data:media.logo,x:11.66,y:.31,w:.89,h:.57,altText:'Presence'});
+    box(slide,a.year+' Master Plan',.7,.24,7.8,.25,14,{fontFace:'Georgia',color:gold});
+    box(slide,s,.68,.62,10.96,.52,28,{bold:true,color:pearl});
+    line(slide,.7,1.29,11.93,0,'48596C');
+    line(slide,.7,7.01,11.93,0,'48596C');
+    box(slide,'Presence     /     '+a.year+' Master Plan',.71,7.1,9,.19,9,{color:mist});
+    box(slide,(index+1)+' / '+count,11.4,7.1,1.2,.19,9,{color:mist,align:'right'});
+  };
   const cm=x=>x+'명',num=x=>fmt(x)+'건';
   switch(v.kind){
-    case 'cover':case 'finish':{
-      const finish=v.kind==='finish';
-      slide.background={color:'081E36'};
-      box(slide,'Presence',10.43,.66,1.99,.45,23,{color:'FFFFFF',fontFace:'Arial',align:'right'});
-      box(slide,finish?'12월 승급 목표':owner+'  /  연간 팀 계획',.86,.72,8,.38,16,{bold:true,color:'C8DBEC'});
-      box(slide,finish?owner+' Owner':String(a.year),.82,1.68,11.6,1.29,72,{bold:true,color:'80E3CD'});
-      box(slide,finish?'다섯 팀, 리더 '+cm(all.count):'마스터플랜',.82,3,11.6,1.1,55,{bold:true,color:'FFFFFF'});
-      box(slide,finish?'OP 1명   ·   AOP 2명   ·   TL 4명   ·   LR 18명':'1월에 '+cm(start.count)+'과 다시 출발해 12월에는 리더 '+cm(all.count)+'과 Owner에 도전합니다.',.86,4.9,11.6,.76,24,{color:'D7E5F2'});
-      box(slide,(index+1)+' / '+count,10.8,6.61,1.6,.3,12,{align:'right',color:'C8DBEC'});return;
+    case 'cover':case 'tree':{
+      const yearEnd=v.kind==='cover', period=yearEnd?all:start, roster=a.plan.filter(p=>p.start<=period.m);
+      const items=[{id:'root',name:owner,role:yearEnd?'Owner':'·  12월 Owner 목표',parent:''},...roster.map(p=>({id:p.id,parent:p.parent||'root',name:roleAt(p,period.m),role:p.parent?'':cm(roster.filter(j=>j.id.startsWith(p.id)).length)}))];
+      const counts=['OP','AOP','TL','LR'].map(r=>r+' '+cm(roster.filter(p=>roleAt(p,period.m)===r).length));
+      head(period.m+'월 목표　직속 '+cm(period.first)+'과 그 아래 '+cm(period.count-period.first)+'　총 '+cm(period.count));
+      tree(slide,d,{...v,items},pptx,index);
+      if(yearEnd){
+        box(slide,counts.join('    '),6.91,4.94,5.54,.4,16,{bold:true,color:gold,align:'right'});
+        box(slide,a.qs.map(q=>'Q'+q.idx+'   '+cm(q.count)).join('     '),6.91,5.64,5.54,.4,13,{color:pearl,align:'right'});
+      }else{
+        box(slide,counts.join('     '),.75,5.04,11.83,.48,20,{bold:true,color:gold,align:'center'});
+        box(slide,'1월 팀 목표     부킹 '+num(start.b)+'      쇼업 '+num(start.s)+'      첫 필드 '+cm(start.t),.75,5.82,11.83,.42,16,{color:pearl,align:'center'});
+      }
+      return;
+    }
+    case 'finish':{
+      if(media.closing)slide.addImage({data:media.closing,x:0,y:0,w:W,h:H,altText:'연말 목표'});
+      if(media.logo)slide.addImage({data:media.logo,x:.82,y:.62,w:1,h:.64,altText:'Presence'});
+      box(slide,a.year+' Master Plan     /     12월 목표',.81,2.12,6.5,.39,16,{fontFace:'Georgia',color:gold});
+      box(slide,owner+' Owner',.78,2.74,6.56,.82,44,{bold:true,color:gold});
+      box(slide,'다섯 팀, 리더 '+cm(all.count),.78,3.69,6.56,.81,40,{bold:true,color:pearl});
+      box(slide,'직속 '+cm(all.first)+' 중 한 명이 첫 OP에 도전합니다.',.82,5.05,6.32,.61,17,{color:mist});
+      return;
     }
     case 'start':{
       const before=a.actual.count+start.r;
       head('1월 브랜치아웃 후 '+cm(start.count)+'과 다시 출발합니다');
       topic('내 직속 한 명과 그 아래 한 명을 더 키운 뒤 절반씩 나눕니다.');
-      table(slide,['시점','내 직속','그 아래','전체 리더'],[
+      panel(['시점','내 직속','그 아래','전체 리더'],[
         [hist.year+'년 12월 말',cm(a.actual.first),cm(a.actual.count-a.actual.first),cm(a.actual.count)],
         ['분리 직전',cm(a.actual.first+1),cm(before-a.actual.first-1),cm(before)],
         ['상위 오너 팀으로 이동',cm(a.actual.first+1-start.first),cm(before-start.count-(a.actual.first+1-start.first)),cm(before-start.count)]
       ],.7,2.47,[4.73,2.4,2.4,2.4],{rowH:.65,fontSize:18,footer:['분리 후 내 팀',cm(start.first),cm(start.count-start.first),cm(start.count)]});
       note('OP 인원 기준은 직속 4명을 포함한 10명입니다. 본인 제외 2주 연속 생산성과 개인 조건도 확인합니다.');return;
     }
-    case 'tree':{
-      head('12월 목표 조직도　직속 '+cm(all.first)+'과 그 아래 '+cm(all.count-all.first));
-      const items=[{id:'root',name:owner,role:'Owner',parent:''},...a.plan.map(p=>({id:p.id,parent:p.parent||'root',name:p.parent?roleAt(p):a.labels[Number(p.id)-1],role:p.parent?'':cm(a.plan.filter(j=>j.id.startsWith(p.id)).length)}))];
-      tree(slide,d,{...v,items},pptx,index);return;
-    }
+
     case 'road':{
       head('연간 계획　1월 '+cm(start.count)+'에서 12월 '+cm(all.count)+'으로');
-      table(slide,['분기','분기 목표','첫 달','둘째 달','셋째 달'],a.qs.map(q=>['Q'+q.idx,q.title,...a.months.slice(q.from-1,q.to).map(m=>m.m+'월  '+cm(m.count))]),.7,1.7,[1.25,4.08,2.2,2.2,2.2],{fontSize:17,rowH:.69});
+      panel(['분기','분기 목표','첫 달','둘째 달','셋째 달'],a.qs.map(q=>['Q'+q.idx,q.title,...a.months.slice(q.from-1,q.to).map(m=>m.m+'월  '+cm(m.count))]),.7,1.7,[1.25,4.08,2.2,2.2,2.2],{fontSize:17,rowH:.69});
       topic('1월 잔류 '+cm(start.count)+' + 2~12월 신규 '+cm(11*hist.goal)+' − 이동 예상 '+cm(total(a.months.map(m=>m.move)))+' = 연말 '+cm(all.count),5.46);
       note('1월에 키운 두 명은 분리 전 인원에 포함합니다. 2월, 7월, 10월에는 한 명씩 이동한다고 봤습니다.');return;
     }
     case 'first':case 'second':{
       const offset=v.kind==='first'?0:6;
       head(v.title+' 계획　'+a.months[offset+5].m+'월 말 '+cm(a.months[offset+5].count));
-      table(slide,['월','직속','그 아래','전체','월별 실행 목표'],a.months.slice(offset,offset+6).map(m=>[m.m+'월',cm(m.first),cm(m.count-m.first),cm(m.count),m.short]),.7,1.6,[1.16,1.15,1.38,1.15,7.09],{fontSize:16,rowH:.56});
-      note('기존 팀 목표　'+a.qs.slice(offset/3,offset/3+2).map(q=>'Q'+q.idx+' 부킹 '+num(q.b)+' · 쇼업 '+num(q.s)+' · 첫 필드 '+cm(q.t)).join('     /     '),5.94);return;
+      panel(['월','직속','그 아래','전체','월별 실행 목표'],a.months.slice(offset,offset+6).map(m=>[m.m+'월',cm(m.first),cm(m.count-m.first),cm(m.count),m.short]),.7,1.6,[1.16,1.15,1.38,1.15,7.09],{fontSize:16,rowH:.56});
+      note('팀 목표　'+a.qs.slice(offset/3,offset/3+2).map(q=>'Q'+q.idx+' 부킹 '+num(q.b)+' · 쇼업 '+num(q.s)+' · 첫 필드 '+cm(q.t)).join('     /     '),5.94);return;
     }
     case 'teams':{
       head('다섯 팀의 승급 일정과 분기별 인원');
       const groups=a.labels.map((label,i)=>{const team=a.plan.filter(p=>Number(p.id[0])===i+1);return [label,...a.qs.map(q=>{const size=team.filter(p=>p.start<=q.to).length;return size?cm(size):'준비 중'}),['OP','AOP','TL','LR'].map(r=>[r,team.filter(p=>roleAt(p)===r).length]).filter(row=>row[1]).map(row=>row.join(' ')).join(' · ')]});
-      table(slide,['직속 리더 목표','3월','6월','9월','12월','연말 직급별 인원'],groups,.7,1.68,[2.28,1.26,1.18,1.18,1.18,4.85],{fontSize:14,rowH:.63,footer:['전체',...a.qs.map(q=>cm(q.count)),owner+' 제외']});
+      panel(['직속 리더 목표','3월','6월','9월','12월','연말 직급별 인원'],groups,.7,1.68,[2.28,1.26,1.18,1.18,1.18,4.85],{fontSize:14,rowH:.63,footer:['전체',...a.qs.map(q=>cm(q.count)),owner+' 제외']});
       note('팀별 인원은 직속 리더 포함');return;
     }
     case 'recruiting':{
       head('직접 부킹으로 월 '+cm(hist.goal)+'의 리더를 키우려면');
       topic(hist.year+'년 내 인터뷰로그에서 확인한 승급 '+cm(hist.leaders)+' 기준입니다.');
       const actual=[hist.bookings,hist.shows,hist.fields,hist.leaders],format=(n,i)=>i<2?num(n):cm(n);
-      table(slide,['구분','직접 부킹','쇼업','첫 필드','신규 리더'],[
+      panel(['구분','직접 부킹','쇼업','첫 필드','신규 리더'],[
         ['연간 기록',...actual.map((n,i)=>format(n,i)+(i===2?' 이상':''))],
         ['월 목표 역산',...actual.map((n,i)=>format(aim(n),i))],
         ['상반기 면접만 사용',...hist.earlier.map((n,i)=>format(Math.ceil(n*hist.goal/hist.earlier[3]),i))]
@@ -437,13 +461,13 @@ function annualPage(slide, d, v, pptx, index, count, logoData) {
     case 'cases':{
       head('면접일에서 승급일까지의 부킹 기록');
       topic('직접 부킹한 사람 중 리더가 된 세 사례입니다.');
-      table(slide,['면접','첫 필드','승급일','필드부터 승급','승급일 누적','면접~승급 기간'],hist.cases.map(c=>[md(c.interview),md(c.first),md(c.hit),c.days+'일',num(c.booked),num(c.range)]),.7,2.39,[1.43,1.58,1.62,2.36,2.35,2.59],{fontSize:16,rowH:.66});
+      panel(['면접','첫 필드','승급일','필드부터 승급','승급일 누적','면접~승급 기간'],hist.cases.map(c=>[md(c.interview),md(c.first),md(c.hit),c.days+'일',num(c.booked),num(c.range)]),.7,2.39,[1.43,1.58,1.62,2.36,2.35,2.59],{fontSize:16,rowH:.66});
       topic('전체 직접 부킹 '+num(hist.bookings)+'에서 리더 '+cm(hist.leaders)+'의 승급일을 확인했어요.',5.4);
       note('누적 부킹은 1월 1일부터, 기간 부킹은 개인별 면접일부터 승급일까지 집계');return;
     }
     case 'goals':{
       head('Owner 인원 기준은 직속 5명 포함 15명입니다');
-      table(slide,['목표 직급','직속 최소','전체 최소','12월 승급 목표'],['TL','AOP','OP','Owner'].map(r=>[r,...a.thresholds[r].map(cm),r==='Owner'?owner:cm(a.plan.filter(p=>roleAt(p)===r).length)]),.7,1.67,[2.83,2.8,2.8,3.5],{fontSize:17,rowH:.67});
+      panel(['목표 직급','직속 최소','전체 최소','12월 승급 목표'],['TL','AOP','OP','Owner'].map(r=>[r,...a.thresholds[r].map(cm),r==='Owner'?owner:cm(a.plan.filter(p=>roleAt(p)===r).length)]),.7,1.67,[2.83,2.8,2.8,3.5],{fontSize:17,rowH:.67});
       topic('6월에 인원 기준을 채우고 12월에 승급을 목표로 합니다.',5.32);
       note('12월 이후 첫 OP가 하위 다섯 명과 독립하면 내 팀에 19명이 남습니다. 직속 수와 개인 조건을 다시 확인합니다.');return;
     }
@@ -451,7 +475,7 @@ function annualPage(slide, d, v, pptx, index, count, logoData) {
   }
 }
 
-export function buildPptx({draft,views,month,logoData},PptxGenJS) {
+export function buildPptx({draft,views,month,logoData,planMedia},PptxGenJS) {
   if(typeof PptxGenJS!=='function')throw new Error('PPTX 생성기를 불러오지 못했습니다.');
   const errors=M.validate(draft);if(errors.length)throw new Error(errors.join('\n'));
   if(month&&month!==draft.month)throw new Error('선택 월과 리캡 월이 다릅니다.');
@@ -486,7 +510,7 @@ export function buildPptx({draft,views,month,logoData},PptxGenJS) {
   const annualFlow=pages.some(v=>v.id==='annual');
   pages.forEach((v,index)=>{const slide=pptx.addSlide();
     if(v.id==='annual'){
-      annualPage(slide,d,v,pptx,index,pages.length,logoData);
+      annualPage(slide,d,v,pptx,index,pages.length,planMedia);
       slide.addNotes(`${v.title} · ${d.sourceNotes.annualPlan.year}년 목표. 개인 역산은 인터뷰로그, 첫 필드 기록과 승급 설문 기준입니다.`);
       return;
     }
@@ -545,8 +569,25 @@ function loadBundle(){
 }
 let brandPromise;
 function loadBrand(){if(!brandPromise)brandPromise=new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>{const canvas=document.createElement('canvas');canvas.width=310;canvas.height=198;const ctx=canvas.getContext('2d');ctx.drawImage(image,3,0,310,198,0,0,310,198);ctx.globalCompositeOperation='source-in';ctx.fillStyle='#142139';ctx.fillRect(0,0,310,198);resolve(canvas.toDataURL('image/png'));};image.onerror=()=>reject(new Error('Presence 로고를 불러오지 못했습니다.'));image.src=new URL('./presence-brand-original.png',import.meta.url).href;}).catch(error=>{brandPromise=null;throw error;});return brandPromise;}
+async function annualMedia(views){
+  if(!views?.some(v=>v.id==='annual'))return {};
+  async function read(name){
+    try{
+      const response=await fetch(new URL('./'+name,import.meta.url));
+      if(!response.ok)return null;
+      const blob=await response.blob();
+      if(!blob.type.startsWith('image/'))return null;
+      return await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);
+      });
+    }catch{return null}
+  }
+  const [logo,closing]=await Promise.all([read('presence-brand-original.png'),read('annual-closing.jpg')]);
+  return {logo,closing};
+}
 export async function exportPptx(payload) {
-  const [Constructor,logoData]=await Promise.all([loadBundle(),loadBrand()]),pptx=buildPptx({...payload,logoData},Constructor),bytes=await editablePptxBytes(pptx);
+  const [Constructor,logoData,planMedia]=await Promise.all([loadBundle(),loadBrand(),annualMedia(payload.views)]),pptx=buildPptx({...payload,logoData,planMedia},Constructor),bytes=await editablePptxBytes(pptx);
   const fileName=`Presence-Team-Recap-${payload.draft.month}.pptx`,blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'}),url=URL.createObjectURL(blob);
   const anchor=document.createElement('a');anchor.href=url;anchor.download=fileName;document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   return {fileName,slides:pptx._slides.length};

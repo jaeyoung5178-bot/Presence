@@ -72,4 +72,21 @@ const sequence=Array.from(run.views,v=>v.key);
 assert.deepEqual(sequence,['overview:main:0',...annualSections.map(([kind])=>'annual:'+kind)]);
 assert.equal(sequence[1],'annual:cover');
 assert.equal(sequence.at(-1),'annual:finish');
+const planState={},planData={year:2031},overview={id:'annual',kind:'cover'};
+let destroyed=0;
+const player=vm.createContext({planState,annualModel:()=>planData,activePlan:{
+  state:planState,kind:'cover',model:JSON.stringify(planData),host:{isConnected:true},
+  controller:{destroy:()=>{destroyed++}}
+}});
+vm.runInContext(block('function keepAnnualView(','function ownerNavigation('),player);
+const current=player.activePlan;
+assert.equal(player.keepAnnualView(overview),true);
+assert.equal(destroyed,0);
+player.planState={month:6};
+assert.equal(player.keepAnnualView(overview),false);
+assert.equal(destroyed,1);
+player.activePlan=current;player.planState=planState;planData.year++;
+assert.equal(player.keepAnnualView(overview),false);
+assert.equal(destroyed,2);
+assert.equal(player.activePlan,null);
 console.log('PASS rolling sales, missing months, verified zero, loss denominator, private comparison, actual-field eligibility, year boundary and summary → annual cover → closing order');
