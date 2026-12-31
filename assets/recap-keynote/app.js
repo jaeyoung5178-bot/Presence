@@ -1,4 +1,4 @@
-import {annualSections,readAnnualPlan,mountAnnual} from './annual-plan.js?v=20261231-final';
+import {annualSections,readAnnualPlan,mountAnnual} from './annual-plan.js?v=20270101-tree3';
 import * as M from './model.js?v=20261205-overview-goal2';
 import {gateway, allowed, shareReader} from './cloud.js?v=20261205-overview-goal2';
 
