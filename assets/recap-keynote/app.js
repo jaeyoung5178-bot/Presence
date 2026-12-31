@@ -114,8 +114,8 @@ function performanceBar(value,max,avg=false,reference=null){const width=Math.max
 function privateRecap() {
   return !isShare && !isPublishedReader && user?.uid === 'admin' && user.status === 'active';
 }
-function priorSales(reportMonth, source, roster) {
-  const prior = M.monthShift(reportMonth,-4), weeks = M.schedule(prior);
+function priorSales(reportMonth, source, roster, lag=4) {
+  const prior = M.monthShift(reportMonth,-lag), weeks = M.schedule(prior);
   const start = weeks[0].start, end = weeks.at(-1).end;
   const counts = new Map(), names = new Map(), ids = new Map();
   const result = {month:prior,start,end,counts};
@@ -158,47 +158,89 @@ function priorSales(reportMonth, source, roster) {
   for (const id of invalid) counts.delete(id);
   return result;
 }
+// A missing period is never converted to zero. Only the currently visible
+// performance roster can participate in the monthly comparison.
+function salesWindow(reportMonth, source, roster, members, metric) {
+  const periods=[4,3,2,1].map(lag=>priorSales(reportMonth,source,roster,lag));
+  const labels=[...periods.map(p=>p.month),reportMonth];
+  const people=members.map(m=>{
+    const id=m.uid||m.id, current=metric(m);
+    const hasSales=Number.isFinite(current.sales)&&(current.sales>0||current.days>0);
+    const values=periods.map(p=>p.counts.get(id)??null);
+    return {id,name:m.name,values:[...values,hasSales?current.sales:null],current};
+  });
+  const hasPast=p=>p.values.slice(0,4).some(v=>v!=null);
+  const visible=people.filter(hasPast);
+  if(!visible.length)return null;
+  const complete=visible.filter(p=>p.values.every(v=>v!=null));
+  const collect=(group,name)=>{
+    const numbers=labels.map((_,i)=>group.map(p=>p.values[i]).filter(v=>v!=null));
+    return {name,values:numbers.map(a=>a.length?a.reduce((n,v)=>n+v,0):null),sizes:numbers.map(a=>a.length)};
+  };
+  const team=collect(people,'재직 팀원 합계');
+  const common=complete.length>=2 && complete.length<people.length
+    ? collect(complete,'5개월 모두 기록된 '+complete.length+'명 합계') : null;
+  const maximum=Math.max(1,...visible.flatMap(p=>p.values.filter(v=>v!=null)));
+  return {periods,labels,team,common,people:visible,maximum};
+}
 function ownerHistory() {
   const state=liveSource?.state;
   if (!privateRecap() || state?.current?.uid!==user.uid || !state.sales || draft?.month!==month) return null;
-  return priorSales(month,state.sales,[...(draft.lifecycle||[]),...(draft.roster||[]),...(draft.members||[])]);
+  const roster=[...(draft.lifecycle||[]),...(draft.roster||[]),...(draft.members||[])];
+  return salesWindow(month,state.sales,roster,sortedMembers(),metrics);
 }
-function ownerNote(t, earlier) {
-  const basis=t.rejectSales ?? t.sales, coverage=t.partialReject || t.incomeComplete===false;
-  const count=basis!=null && t.reject!=null ? ' ('+fmt(t.reject)+'건 ÷ '+fmt(basis)+'건)' : '';
-  const note=comparisonRows(earlier).length?'4개월 전 '+Number(earlier.month.slice(5))+'월 세일즈 · 필드 기록 확인분':'';
-  return `<div class="table-note sales-reference-note owner-basis" data-private-recap><span><b>순차감 비중</b> = (리젝 − 리섭) ÷ 당월 정산 확인 실적${count}${coverage?'　* 일부 정산 확인 중':''}</span><span>${note}</span></div>`;
+function salesMonth(iso){return Number(iso.slice(5))+'월'}
+function trendHeading(history){
+  if(!history)return '';
+  return `<div class="history-title" data-private-recap>월별 세일즈 (건)<span class="history-months">${history.labels.map(label=>`<span>${salesMonth(label)}</span>`).join('')}</span></div>`;
+}
+function historyCell(history,member){
+  if(!history)return '';
+  const index=member?history.people.findIndex(p=>p.id===(member.uid||member.id)):-1;
+  const row=member?history.people[index]:history.team;
+  if(!row)return '<td class="history-cell" data-private-recap></td>';
+  const alt=row.values.map((n,i)=>n==null?'':salesMonth(history.labels[i])+' '+fmt(n)+'건').filter(Boolean).join(', ');
+  const bars=row.values.map((n,i)=>{
+    if(n==null)return '<span aria-hidden="true"></span>';
+    const label=salesMonth(history.labels[i]);
+    const mark=member?`<i style="--v:${n/history.maximum}"></i>`:`<small>${row.sizes[i]}명</small>`;
+    return `<span class="history-item" title="${label} ${fmt(n)}건"><b>${fmt(n)}</b>${mark}<em>${label}</em></span>`;
+  }).join('');
+  return `<td class="history-cell" data-private-recap><button type="button" class="prior-sales" data-action="pair-compare" data-series="${member?index:'team'}" aria-haspopup="dialog" aria-label="${esc(row.name)} 월별 세일즈 확대, ${alt}">${bars}</button></td>`;
+}
+function ownerNote(t) {
+  const base=t.rejectSales ?? t.sales;
+  const pending=t.partialReject || t.incomeComplete===false;
+  const equation=t.rate==null ? (base===0 && t.reject!=null ? '정산 실적 0건 · 비율 산출 불가' : '정산 확인 중') : `<b>팀 리젝 손실률 ${pct(t.rate)}</b> = ${fmt(t.reject)}건 ÷ ${fmt(base)}건`;
+  const scope=base!=null && t.sales!=null && base<t.sales ? `전체 ${fmt(t.sales)}건 중 ${fmt(base)}건 정산 확인` : '일부 정산 확인 중';
+  return `<div class="table-note sales-reference-note owner-basis" data-private-recap><span>${equation}${pending?`<span class="loss-scope">* ${scope}</span>`:""}</span></div>`;
 }
 function renderSales() {
   const t=totals(), all=sortedMembers(), members=view().items || all;
   if (!members.length) return empty('이달 워크북 기록이 없습니다.','문서 메뉴에서 워크북 수치를 새로 불러올 수 있습니다.','refresh');
   const max=Math.max(1,...all.map(m=>metrics(m).sales||0)), avgMax=Math.max(1,t.avg||0,...all.map(m=>metrics(m).avg||0));
   const own=privateRecap(), earlier=own?ownerHistory():null;
-  const heads=['팀원','필드일','세일즈 (건)','AVG (건/일)','실인컴',...(own?['순차감','순차감 비중']:['리젝','리젝률'])];
+  const heads=['팀원','필드일','세일즈 (건)','AVG (건/일)','실인컴',...(own?['손실 건수','리젝 손실률<small class="loss-basis">당월 실적 대비</small>']:['리젝','리젝률'])];
+  if(earlier)heads.push(trendHeading(earlier));
   const body=table(heads,members.map(m=>{
-    const a=metrics(m), before=earlier?.counts.get(m.uid||m.id);
-    const reference=before==null ? '' : `<small class="prior-sales" data-private-recap>${Number(earlier.month.slice(5))}월 실적 ${fmt(before)}건</small>`;
+    const a=metrics(m);
     const value=pct(a.rate)+(a.partialReject?' *':'');
-    return `<tr><td>${person(m)}</td><td data-num="m:${esc(m.id)}:days">${fmt(a.days)}</td><td>${performanceBar(a.sales,max)}</td><td>${performanceBar(a.avg,avgMax,true,t.avg)}</td><td>${money(a.income)}${a.incomeComplete===false?' *':''}</td><td>${fmt(a.reject)}</td><td class="${a.alert?'danger':''}">${own?'<span data-private-recap>'+value+'</span>'+reference:value}</td></tr>`;
-  }),`<tr><td>팀 합계</td><td>${fmt(t.days)}</td><td>${fmt(t.sales)}</td><td>${avgFmt(t.avg)}</td><td class="income-total">${money(t.incomeComplete===false?knownIncome():t.income)}${t.incomeComplete===false?' *':''}</td><td>${fmt(t.reject)}</td><td>${pct(t.rate)}${t.partialReject?' *':''}</td></tr>`)
-    .replace('class="data-table"',`class="data-table sales-overview-table${own?' owner-overview':''}"`);
-  if (own) return body+ownerNote(t,earlier);
+    return `<tr><td>${person(m)}</td><td data-num="m:${esc(m.id)}:days">${fmt(a.days)}</td><td>${performanceBar(a.sales,max)}</td><td>${performanceBar(a.avg,avgMax,true,t.avg)}</td><td>${money(a.income)}${a.incomeComplete===false?' *':''}</td><td>${fmt(a.reject)}</td><td class="${a.alert?'danger':''}">${own?'<span data-private-recap>'+value+'</span>':value}</td>${historyCell(earlier,m)}</tr>`;
+  }),`<tr><td>팀 합계</td><td>${fmt(t.days)}</td><td>${fmt(t.sales)}</td><td>${avgFmt(t.avg)}</td><td class="income-total">${money(t.incomeComplete===false?knownIncome():t.income)}${t.incomeComplete===false?' *':''}</td><td>${fmt(t.reject)}</td><td>${pct(t.rate)}${t.partialReject?' *':''}</td>${historyCell(earlier)}</tr>`)
+    .replace('class="data-table"',`class="data-table sales-overview-table${own?' owner-overview':''}${earlier?' with-history':''}"`);
+  if (own) return body+ownerNote(t);
   return body+`<p class="table-note sales-reference-note"><span>관리 필요: 리젝률 35% 초과(붉은색)</span> · AVG 점선 = 팀 평균 ${avgFmt(t.avg)} · 리젝은 리섭 차감 후 기준${t.incomeComplete===false?' · * 일부 급여 정산 원본 확인 중':''}${t.partialReject?' · * '+esc(M.rejectionCoverageNote(draft)):''}</p>`;
 }
 
 function showDeductionBasis() {
   if (!privateRecap() || !draft || view().c!==0) return;
   const t=totals(), base=t.rejectSales ?? t.sales, earlier=ownerHistory();
-  const current=t.rate==null ? '정산 확인 중' : `${fmt(t.reject)}건 ÷ ${fmt(base)}건 = ${pct(t.rate)}${t.partialReject?' (잠정)':''}`;
-  const period=earlier?.counts.size
-    ? `<p class="owner-period">4개월 전 ${Number(earlier.month.slice(5))}월 실적은 ${earlier.start.replaceAll('-','.')} ~ ${earlier.end.replaceAll('-','.')} 필드 기록이 있는 사람만 표시합니다.</p>` : '';
-  openModal('실적 대비 순차감 비중',`<section class="deduction-detail">
+  const current=t.rate==null ? (base===0 && t.reject!=null ? '정산 실적 0건 · 비율 산출 불가' : '정산 확인 중') : `${fmt(t.reject)}건 ÷ ${fmt(base)}건 = ${pct(t.rate)}${t.partialReject?' (잠정)':''}`;
+  const period=earlier?`<p class="owner-period">직전 4개월 세일즈　${earlier.periods[0].start.replaceAll('-','.')} ~ ${earlier.periods[3].end.replaceAll('-','.')}</p>`:'';
+  openModal('당월 실적 대비 리젝 손실률',`<section class="deduction-detail">
     <p class="deduction-equation">${current}</p>
-    <p>${t.reject!=null?`리젝 ${fmt(t.rawReject)}건에서 리섭(재접수) ${fmt(t.resub)}건을 빼면 순차감은 ${fmt(t.reject)}건입니다. `:''}이번 달 정산을 확인한 세일즈 건수와 비교합니다.</p>
-    <h3>후원 시작일과 차감 시점이 달라요</h3>
-    <p>후원을 바로 취소하거나, 시작 후 4개월 안에 출금이 두 번 이상 인정되지 않으면 보증금에서 차감될 수 있어요. 여러 달에 시작한 후원이 함께 정산됩니다.</p>
-    <h3>같은 30건도 비중이 달라져요</h3>
-    <p>순차감이 30건이면 당월 실적 100건일 때는 30%, 30건일 때는 100%입니다. 이 숫자만으로 이번 달 후원 중 몇 건이 취소됐는지는 알 수 없어요.</p>
+    <p>${t.reject!=null && t.rawReject>=t.resub ? `리젝 ${fmt(t.rawReject)}건 − 리섭 ${fmt(t.resub)}건 = 손실 ${fmt(t.reject)}건` : '리젝에서 리섭을 뺀 건수를 기준으로 합니다.'}</p>
+    <p>이전 후원에서 발생한 손실도 이번 달 정산 실적과 비교합니다. 같은 건수가 차감돼도 이번 달 세일즈가 적으면 비율이 높아집니다.</p>
     ${period}
   </section>`,null);
 }
@@ -224,10 +266,9 @@ function association(pairs,key){
   }
   return xx && yy ? Math.max(-1,Math.min(1,xy/Math.sqrt(xx*yy))) : null;
 }
-function compareDeductions(){
-  if(!privateRecap()||!draft||view().c!==0)return;
-  const earlier=ownerHistory(), pairs=comparisonRows(earlier);
-  if(!pairs.length)return;
+function renderPairs(earlier){
+  const pairs=comparisonRows(earlier);
+  if(!pairs.length)return '';
   const prior=Number(earlier.month.slice(5))+'월', current=Number(month.slice(5))+'월';
   const raw=association(pairs,'raw'), net=association(pairs,'net');
   const result=n=>n==null?'산출 보류':(n<-.005?'−':n>=.005?'+':'')+Math.abs(n).toFixed(2);
@@ -237,17 +278,84 @@ function compareDeductions(){
   const ticks=[0,1,2,3,4].map(i=>`<path d="M38 ${222-i*49}H432" stroke="#5c7490" opacity=".42"/><text x="26" y="${228-i*49}" text-anchor="end">${sy*i/4}</text><text x="${38+i*98.5}" y="246" text-anchor="middle">${sx*i/4}</text>`).join('');
   const points=pairs.map(p=>`<circle cx="${38+394*p.sales/sx}" cy="${222-196*p.raw/sy}" r="6" fill="#69ded1" stroke="#10253e" stroke-width="1"><title>${esc(p.name)} · ${p.sales}건, 리젝 ${p.raw}건</title></circle>`).join('');
   const body=pairs.map(p=>`<tr><td>${esc(p.name)}</td><td>${fmt(p.sales)}</td><td>${fmt(p.raw)}</td><td>${fmt(p.net)}</td></tr>`).join('');
-  openModal('4개월 전 세일즈와 이번 달 리젝',`<section class="deduction-detail pair-review" data-private-recap>
+  return `
     <p><b>비교 대상 ${pairs.length}명</b> · ${relation}</p>
     <div class="pair-graphic">
       <figure><figcaption>세로　${current} 리젝(건)</figcaption>
         <svg viewBox="0 0 450 260" role="img" aria-label="${prior} 세일즈와 ${current} 리젝 비교. 각 점의 값은 표에서 확인할 수 있어요.">${ticks}${points}</svg>
         <figcaption>가로　${prior} 세일즈(건)</figcaption></figure>
-      <table aria-label="두 달 모두 기록이 확인된 인원"><thead><tr><th>리더</th><th>${prior} 실적</th><th>${current} 리젝</th><th>순차감</th></tr></thead><tbody>${body}</tbody></table>
+      <table aria-label="두 달 모두 기록이 확인된 인원"><thead><tr><th>팀원</th><th>${prior} 실적</th><th>${current} 리젝</th><th>손실 건수</th></tr></thead><tbody>${body}</tbody></table>
     </div>
-    <p class="pair-readout">상관계수　<b>리젝 ${result(raw)}</b>　<b>순차감 ${result(net)}</b></p>
-    <p class="owner-period">${prior} 실적　${earlier.start.replaceAll('-','.')} ~ ${earlier.end.replaceAll('-','.')}　·　순차감 = 리젝 − 리섭</p>
-  </section>`,null);
+    <p class="pair-readout">상관계수　<b>리젝 ${result(raw)}</b>　<b>손실 건수 ${result(net)}</b></p>
+    <p class="owner-period">${prior} 실적　${earlier.start.replaceAll('-','.')} ~ ${earlier.end.replaceAll('-','.')}　·　손실 건수 = 리젝 − 리섭</p>
+  `;
+}
+function trendDetail(history,selected){
+  const row=history.people[Number(selected)] || (selected==='common'?history.common:null) || history.team;
+  const values=row.values, past=values.slice(0,4), now=values[4];
+  const fixed=!row.sizes || row===history.common || (history.people.every(p=>p.values.every(v=>v!=null)) && history.team.sizes.every(n=>n===history.people.length));
+  const average=fixed && past.every(v=>v!=null)?total(past)/4:null;
+  const max=Math.max(1,...values.filter(v=>v!=null));
+  const step=[1,2,3,5,10,15,20,25,50,75,100,200,250,500,1000].find(v=>v*5>=max) || Math.ceil(max/5);
+  const intervals=Math.max(2,Math.ceil(max/step)), limit=step*intervals;
+  const ticks=Array.from({length:intervals+1},(_,i)=>`<span style="bottom:${i*100/intervals}%">${fmt(i*step)}</span>`).join('');
+  const marks=values.map((n,i)=>{
+    const key=history.labels[i];
+    const info=row.sizes && row===history.team && n!=null?`<small>${row.sizes[i]}명</small>`:'';
+    const bar=n==null?'':`<div class="focus-column" style="height:${n/limit*100}%"><b>${fmt(n)}</b></div>`;
+    return `<div class="focus-slot">${bar}<div class="focus-label">${salesMonth(key)}${info}</div></div>`;
+  }).join('');
+  const parts=values.map((n,i)=>n==null?'':salesMonth(history.labels[i])+' '+fmt(n)+'건').filter(Boolean);
+  const current=salesMonth(history.labels[4]);
+  const summary=average==null || now==null ? '' : `<p class="trend-mean">직전 4개월 월평균 <b>${fmt(average,1)}건</b><span aria-hidden="true">→</span>${current} <strong>${fmt(now)}건</strong></p>`;
+  const a=row.current || (row===history.team?totals():null);
+  const settlement=a && a.reject!=null && a.rawReject!=null && a.resub!=null
+    ? `<p class="trend-loss">${current} 리젝 <b>${fmt(a.rawReject)}건</b>　리섭 <b>${fmt(a.resub)}건</b>　손실 <b>${fmt(a.reject)}건</b>${a.partialReject?' · 잠정':''}</p>` : '';
+  return `${summary}<div class="focus-chart${row===history.team?' has-counts':''}" role="img" aria-label="${esc(row.name)} 세일즈, ${parts.join(', ')}">
+    <div class="focus-ticks" aria-hidden="true">${ticks}</div>
+    <div class="focus-series" aria-hidden="true">${marks}</div>
+  </div>${settlement}`;
+}
+function comparisonPanel(history,series){
+  const opts=[['team',history.team],...(history.common?[['common',history.common]]:[]),...history.people.map((p,i)=>[String(i),p])];
+  const picked=opts.some(([k])=>k===series)?series:(history.common?'common':'team');
+  const periods=history.periods.filter(p=>comparisonRows(p).length);
+  const labels=history.labels, first=labels[0], last=labels.at(-1);
+  const range=first.slice(0,4)+'년 '+salesMonth(first)+' – '+(first.slice(0,4)!==last.slice(0,4)?last.slice(0,4)+'년 ':'')+salesMonth(last);
+  return `<section class="deduction-detail history-panel" data-private-recap>
+    ${periods.length?`<div class="history-modes" role="group" aria-label="세일즈 분석 보기">
+      <button type="button" data-mode="volume" aria-pressed="true">월별 세일즈</button>
+      <button type="button" data-mode="compare" aria-pressed="false">${salesMonth(last)} 리젝과 비교</button></div>`:''}
+    <div data-panel="volume">
+      <div class="history-choice"><select aria-label="세일즈 추이를 볼 팀원">${opts.map(([key,r])=>`<option value="${key}"${key===picked?' selected':''}>${esc(r.name)}</option>`).join('')}</select><span>${range} · 건</span></div>
+      <div class="history-plot" aria-live="polite">${trendDetail(history,picked)}</div>
+    </div>
+    ${periods.length?`<div data-panel="compare" hidden>
+      <div class="history-pick" role="group" aria-label="비교할 세일즈 월">${periods.map((p,i)=>`<button type="button" data-period="${p.month}" aria-pressed="${i===0}">${salesMonth(p.month)}</button>`).join('')}</div>
+      <div class="pair-review" aria-live="polite">${renderPairs(periods[0])}</div></div>`:''}
+  </section>`;
+}
+function compareDeductions(series){
+  if(!privateRecap()||!draft||view().c!==0)return;
+  const history=ownerHistory();
+  if(!history)return;
+  openModal('세일즈 추이',comparisonPanel(history,series),null);
+  const panel=$('#dialog .history-panel');
+  const picker=panel.querySelector('select');
+  picker.onchange=()=>{panel.querySelector('.history-plot').innerHTML=trendDetail(history,picker.value);};
+  panel.onclick=e=>{
+    const b=e.target.closest('button');
+    if(!b)return;
+    if(b.dataset.mode){
+      for(const el of panel.querySelectorAll('[data-mode]'))el.setAttribute('aria-pressed',String(el===b));
+      for(const el of panel.querySelectorAll('[data-panel]'))el.hidden=el.dataset.panel!==b.dataset.mode;
+    }else if(b.dataset.period){
+      const period=history.periods.find(p=>p.month===b.dataset.period);
+      if(!period)return;
+      for(const el of panel.querySelectorAll('[data-period]'))el.setAttribute('aria-pressed',String(el===b));
+      panel.querySelector('.pair-review').innerHTML=renderPairs(period);
+    }
+  };
 }
 let activePlan=null, planState={};
 function annualModel(){
@@ -282,7 +390,7 @@ function ownerNavigation(v,tabs) {
     return views.map((t,i)=>t.id!=='annual'?'':`<button data-action="page" data-index="${i}" class="${v===t?'active':''}" ${v===t?'aria-current="page"':''}>${esc(t.title)}</button>`).join('');
   }
   return tabs.map(x=>{
-    const title=privateRecap() && x.id==='rejectionTrend'?'3개월 순차감 추이':hasYearPlan() && x.id==='overview'?'전체 성과 요약':x.title;
+    const title=privateRecap() && x.id==='rejectionTrend'?'3개월 리젝 손실률 추이':hasYearPlan() && x.id==='overview'?'전체 성과 요약':x.title;
     return `<button data-action="page" data-index="${views.findIndex(p=>p.id===x.id)}" class="${x.id===v.id?'active':''}" ${x.id===v.id?'aria-current="page"':''}>${esc(title)}</button>`;
   }).join('')+ownerTabs(v);
 }
@@ -309,9 +417,9 @@ function syncOwnerCanvas(v){
 function ownerTabs(v) {
   if(!privateRecap())return '';
   if(v.c===0){
-    const hasPairs=comparisonRows(ownerHistory()).length>0;
-    return (hasPairs?'<button type="button" class="basis-help compare-help" data-action="pair-compare" aria-haspopup="dialog">4개월 전과 비교</button>':'')+
-      '<button type="button" class="basis-help" data-action="deduction-basis" aria-haspopup="dialog">순차감 계산 기준</button>';
+    const hasHistory=!!ownerHistory();
+    return (hasHistory?'<button type="button" class="basis-help compare-help" data-action="pair-compare" aria-haspopup="dialog">월별 세일즈 추이</button>':'')+
+      '<button type="button" class="basis-help" data-action="deduction-basis" aria-haspopup="dialog">손실률 계산 기준</button>';
   }
   if(!hasYearPlan())return '';
   const kind=v.c===1?'recruiting':'cover',index=views.findIndex(item=>item.id==='annual'&&item.kind===kind);
@@ -344,14 +452,14 @@ function renderPersonalRejectionTrend(trend){
     const lines=group.people.map(person=>person.months.map((row,i)=>`${i&&row.rate!=null&&person.months[i-1].rate!=null?`<line x1="${x(i-1)}" y1="${y(person.months[i-1].rate)}" x2="${x(i)}" y2="${y(row.rate)}" stroke="#${person.color}" stroke-width="2.6"/>`:''}${row.rate==null?'':`<circle cx="${x(i)}" cy="${y(row.rate)}" r="4" fill="#${person.color}"><title>${esc(person.name)} ${label(row)} ${rate(row)}</title></circle>`}`).join('')).join('');
     const labels=rows.map((row,i)=>`<text x="${x(i)}" y="224" text-anchor="middle" class="trend-axis">${label(row)}</text>`).join('');
     const counts=table(['팀원',...rows.map(label),'3개월 합산'],group.people.map(person=>`<tr><td><i class="trend-person-color" style="background:#${person.color}"></i><b>${esc(person.name)}</b></td>${person.months.map(row=>`<td>${rate(row)}</td>`).join('')}<td><b>${rate(person.combined)}</b></td></tr>`));
-    return `<article class="trend-cohort ${group.id==='unknown'?'trend-cohort-unknown':''}"><div class="trend-cohort-heading"><h3>${esc(group.label)} <small>${group.people.length}명</small></h3><div class="trend-extremes" aria-label="${privateRecap()?'기간 합산 순차감 비중 범위':'기간 합산 최고 및 최저 리젝률'}">${extreme(group.highest,'최고','highest')}${extreme(group.lowest,'최저','lowest')}</div></div>${group.people.length?`<div class="trend-labeled-chart"><svg class="personal-trend-chart" viewBox="0 0 470 240" preserveAspectRatio="none" role="img" aria-label="${esc(group.label)}, 기간 합산 최고·최저 표시. 선 끝 이름은 마지막 확인 월 값. 이름별 색상은 표와 동일">${grid}${lines}${leaders}${labels}</svg>${endLabels}</div>${counts}`:'<p class="table-note">해당 경력의 비교 기록이 없습니다.</p>'}</article>`;
+    return `<article class="trend-cohort ${group.id==='unknown'?'trend-cohort-unknown':''}"><div class="trend-cohort-heading"><h3>${esc(group.label)} <small>${group.people.length}명</small></h3><div class="trend-extremes" aria-label="${privateRecap()?'기간 합산 리젝 손실률 범위':'기간 합산 최고 및 최저 리젝률'}">${extreme(group.highest,'최고','highest')}${extreme(group.lowest,'최저','lowest')}</div></div>${group.people.length?`<div class="trend-labeled-chart"><svg class="personal-trend-chart" viewBox="0 0 470 240" preserveAspectRatio="none" role="img" aria-label="${esc(group.label)}, 기간 합산 최고·최저 표시. 선 끝 이름은 마지막 확인 월 값. 이름별 색상은 표와 동일">${grid}${lines}${leaders}${labels}</svg>${endLabels}</div>${counts}`:'<p class="table-note">해당 경력의 비교 기록이 없습니다.</p>'}</article>`;
   }).join('');
-  return `<section class="rejection-trend rejection-trend-personal"><p class="trend-cohort-rule">${esc(asOf||'기준일 미확인')} 필드 종료일 기준 · 실제 근무 시작일로 4개월 구분 · 경력순 정렬</p><div class="trend-cohorts">${panels}</div><p class="personal-trend-total">${privateRecap()?'3개월 순차감 비중':'3개월 통합 리젝률'} <strong>${rate(combined)}</strong><span>${privateRecap()?'순차감':'순리젝'} ${fmt(combined.netReject)}건 / 세일즈 ${fmt(combined.sales)}건</span></p><p class="table-note">${privateRecap()?'3개월 순차감 합계 ÷ 정산 확인 실적 합계 · 과거 후원의 차감도 포함합니다.':'리젝률은 낮을수록 좋습니다 · — 비교 기록 없음 · 통합 리젝률 = 순리젝 합계 ÷ 세일즈 합계'}${combined.partial?' · * '+esc(M.rejectionCoverageNote(draft)):''}</p></section>`;
+  return `<section class="rejection-trend rejection-trend-personal"><p class="trend-cohort-rule">${esc(asOf||'기준일 미확인')} 필드 종료일 기준 · 실제 근무 시작일로 4개월 구분 · 경력순 정렬</p><div class="trend-cohorts">${panels}</div><p class="personal-trend-total">${privateRecap()?'3개월 리젝 손실률':'3개월 통합 리젝률'} <strong>${rate(combined)}</strong><span>${privateRecap()?'손실 건수':'순리젝'} ${fmt(combined.netReject)}건 / 세일즈 ${fmt(combined.sales)}건</span></p><p class="table-note">${privateRecap()?'3개월 손실 건수 합계 ÷ 정산 확인 실적 합계 · 과거 후원의 차감도 포함합니다.':'리젝률은 낮을수록 좋습니다 · — 비교 기록 없음 · 통합 리젝률 = 순리젝 합계 ÷ 세일즈 합계'}${combined.partial?' · * '+esc(M.rejectionCoverageNote(draft)):''}</p></section>`;
 }
 
-function renderRejectionTrend(){const trend=M.rejectionTrend(draft);if(!trend)return empty('리젝 추이 원본을 확인해 주세요.','직전 두 달의 집계가 필요합니다.');if(trend.people.length)return renderPersonalRejectionTrend(trend);const {rows,combined}=trend,points=rows.map((row,i)=>({x:70+i*285,y:row.rate==null?null:220-row.rate/Math.max(50,...rows.map(r=>r.rate||0))*170,row})),max=Math.max(50,...rows.map(r=>r.rate||0)),ticks=[0,max/2,max],label=row=>Number(row.month.slice(5))+'월';return `<section class="rejection-trend"><div class="rejection-trend-top"><svg class="rejection-trend-chart" viewBox="0 0 710 280" role="img" aria-label="${esc(rows.map(row=>label(row)+(privateRecap()?' 순차감 비중 ':' 리젝률 ')+pct(row.rate)).join(', '))}">${ticks.map(value=>{const y=220-value/max*170;return `<line x1="70" y1="${y}" x2="640" y2="${y}" stroke="#dce3ed"/><text x="52" y="${y+5}" text-anchor="end" class="trend-axis">${fmt(value,1)}%</text>`;}).join('')}${points.slice(1).map((point,i)=>point.y!=null&&points[i].y!=null?`<line x1="${points[i].x}" y1="${points[i].y}" x2="${point.x}" y2="${point.y}" stroke="#245aff" stroke-width="4"/>`:'').join('')}${points.map((point,i)=>`<text x="${point.x}" y="260" text-anchor="middle" class="trend-axis">${label(point.row)}</text>${point.y==null?`<text x="${point.x}" y="140" text-anchor="middle" class="trend-value">미확인</text>`:`<circle cx="${point.x}" cy="${point.y}" r="7" fill="#245aff"/><text x="${point.x}" y="${point.y-18}" text-anchor="${i===0?'start':i===points.length-1?'end':'middle'}" class="trend-value">${pct(point.row.rate)}${point.row.partial?' *':''}</text>`}`).join('')}</svg><div class="rejection-trend-combined"><span>${privateRecap()?'3개월 순차감 비중':'3개월 통합 리젝률'}</span><strong>${pct(combined.rate)}${combined.partial?' *':''}</strong><p>${privateRecap()?'순차감':'순리젝'} ${fmt(combined.netReject)}건<br>세일즈 ${fmt(combined.sales)}건</p></div></div>${table(['월','세일즈','입력 리젝','리섭',...(privateRecap()?['순차감','순차감 비중']:['순리젝','리젝률'])],rows.map(row=>`<tr><td>${label(row)}</td><td>${fmt(row.sales)}</td><td>${fmt(row.rawReject)}</td><td>${fmt(row.resub)}</td><td>${fmt(row.netReject)}</td><td>${pct(row.rate)}${row.partial?' *':''}</td></tr>`),`<tr><td>3개월 합계</td><td>${fmt(combined.sales)}</td><td>${fmt(combined.rawReject)}</td><td>${fmt(combined.resub)}</td><td>${fmt(combined.netReject)}</td><td>${pct(combined.rate)}${combined.partial?' *':''}</td></tr>`)}<p class="table-note">${privateRecap()?'순차감 = 리젝 − 리섭 · 3개월 순차감 합계 ÷ 정산 확인 실적 합계':'순리젝 = 입력 리젝 − 리섭 · 3개월 통합 리젝률 = 순리젝 합계 ÷ 세일즈 합계'}${combined.partial?' · * '+esc(M.rejectionCoverageNote(draft)):''}</p></section>`;}
+function renderRejectionTrend(){const trend=M.rejectionTrend(draft);if(!trend)return empty('리젝 추이 원본을 확인해 주세요.','직전 두 달의 집계가 필요합니다.');if(trend.people.length)return renderPersonalRejectionTrend(trend);const {rows,combined}=trend,points=rows.map((row,i)=>({x:70+i*285,y:row.rate==null?null:220-row.rate/Math.max(50,...rows.map(r=>r.rate||0))*170,row})),max=Math.max(50,...rows.map(r=>r.rate||0)),ticks=[0,max/2,max],label=row=>Number(row.month.slice(5))+'월';return `<section class="rejection-trend"><div class="rejection-trend-top"><svg class="rejection-trend-chart" viewBox="0 0 710 280" role="img" aria-label="${esc(rows.map(row=>label(row)+(privateRecap()?' 리젝 손실률 ':' 리젝률 ')+pct(row.rate)).join(', '))}">${ticks.map(value=>{const y=220-value/max*170;return `<line x1="70" y1="${y}" x2="640" y2="${y}" stroke="#dce3ed"/><text x="52" y="${y+5}" text-anchor="end" class="trend-axis">${fmt(value,1)}%</text>`;}).join('')}${points.slice(1).map((point,i)=>point.y!=null&&points[i].y!=null?`<line x1="${points[i].x}" y1="${points[i].y}" x2="${point.x}" y2="${point.y}" stroke="#245aff" stroke-width="4"/>`:'').join('')}${points.map((point,i)=>`<text x="${point.x}" y="260" text-anchor="middle" class="trend-axis">${label(point.row)}</text>${point.y==null?`<text x="${point.x}" y="140" text-anchor="middle" class="trend-value">미확인</text>`:`<circle cx="${point.x}" cy="${point.y}" r="7" fill="#245aff"/><text x="${point.x}" y="${point.y-18}" text-anchor="${i===0?'start':i===points.length-1?'end':'middle'}" class="trend-value">${pct(point.row.rate)}${point.row.partial?' *':''}</text>`}`).join('')}</svg><div class="rejection-trend-combined"><span>${privateRecap()?'3개월 리젝 손실률':'3개월 통합 리젝률'}</span><strong>${pct(combined.rate)}${combined.partial?' *':''}</strong><p>${privateRecap()?'손실 건수':'순리젝'} ${fmt(combined.netReject)}건<br>세일즈 ${fmt(combined.sales)}건</p></div></div>${table(['월','세일즈','입력 리젝','리섭',...(privateRecap()?['손실 건수','리젝 손실률']:['순리젝','리젝률'])],rows.map(row=>`<tr><td>${label(row)}</td><td>${fmt(row.sales)}</td><td>${fmt(row.rawReject)}</td><td>${fmt(row.resub)}</td><td>${fmt(row.netReject)}</td><td>${pct(row.rate)}${row.partial?' *':''}</td></tr>`),`<tr><td>3개월 합계</td><td>${fmt(combined.sales)}</td><td>${fmt(combined.rawReject)}</td><td>${fmt(combined.resub)}</td><td>${fmt(combined.netReject)}</td><td>${pct(combined.rate)}${combined.partial?' *':''}</td></tr>`)}<p class="table-note">${privateRecap()?'손실 건수 = 리젝 − 리섭 · 3개월 손실 건수 합계 ÷ 정산 확인 실적 합계':'순리젝 = 입력 리젝 − 리섭 · 3개월 통합 리젝률 = 순리젝 합계 ÷ 세일즈 합계'}${combined.partial?' · * '+esc(M.rejectionCoverageNote(draft)):''}</p></section>`;}
 
-function renderIncome(){const t=totals(),all=incomeMembers(),members=view().items||all,max=Math.max(1,...all.map(m=>metrics(m).income||0)),offset=(view().part||0)*10,hourly=all.filter(m=>draft.month==='2026-10'&&m.name==='박성은').length;return `<section class="income-full income-ten"><div class="income-banner"><div><span class="eyebrow">${t.incomeComplete===false?'확인된 인컴':'TEAM INCOME'}</span><strong data-counter>${money(t.incomeComplete===false?knownIncome():t.income)}</strong></div><div class="income-rejection-summary" aria-label="월간 리젝 집계">${[['입력 리젝',fmt(t.rawReject)+'건'],['리섭',fmt(t.resub)+'건'],[privateRecap()?'순차감':'순리젝',fmt(t.reject)+'건'],[privateRecap()?'순차감 비중':'리젝률',pct(t.rate)+(t.partialReject?' *':'')]].map(([label,value])=>`<div><small>${label}</small><b>${value}</b></div>`).join('')}</div></div><div class="income-rank-wide">${members.map((m,i)=>{const a=metrics(m);return `<div class="rank-row-wide"><span class="rank-num">${String(offset+i+1).padStart(2,'0')}</span><div class="rank-person"><b class="${a.alert?'danger':''}">${esc(m.name)}${draft.month==='2026-10'&&m.name==='박성은'?' <span class="income-hourly" aria-label="시급">⏰</span>':''}</b><small>${esc(m.role||'')}</small></div>${bar(a.income,max,i+offset===0?'':'pale')}<strong data-counter>${money(a.income)}${a.incomeComplete===false?' *':''}</strong></div>`;}).join('')||empty('입력된 팀원이 없습니다.','이달의 인컴 기록이 없습니다.')}</div>${t.partialReject?`<p class="table-note income-coverage-note">* ${esc(M.rejectionCoverageNote(draft))}</p>`:''}</section>`;}
+function renderIncome(){const t=totals(),all=incomeMembers(),members=view().items||all,max=Math.max(1,...all.map(m=>metrics(m).income||0)),offset=(view().part||0)*10,hourly=all.filter(m=>draft.month==='2026-10'&&m.name==='박성은').length;return `<section class="income-full income-ten"><div class="income-banner"><div><span class="eyebrow">${t.incomeComplete===false?'확인된 인컴':'TEAM INCOME'}</span><strong data-counter>${money(t.incomeComplete===false?knownIncome():t.income)}</strong></div><div class="income-rejection-summary" aria-label="월간 리젝 집계">${[['입력 리젝',fmt(t.rawReject)+'건'],['리섭',fmt(t.resub)+'건'],[privateRecap()?'손실 건수':'순리젝',fmt(t.reject)+'건'],[privateRecap()?'리젝 손실률':'리젝률',pct(t.rate)+(t.partialReject?' *':'')]].map(([label,value])=>`<div><small>${label}</small><b>${value}</b></div>`).join('')}</div></div><div class="income-rank-wide">${members.map((m,i)=>{const a=metrics(m);return `<div class="rank-row-wide"><span class="rank-num">${String(offset+i+1).padStart(2,'0')}</span><div class="rank-person"><b class="${a.alert?'danger':''}">${esc(m.name)}${draft.month==='2026-10'&&m.name==='박성은'?' <span class="income-hourly" aria-label="시급">⏰</span>':''}</b><small>${esc(m.role||'')}</small></div>${bar(a.income,max,i+offset===0?'':'pale')}<strong data-counter>${money(a.income)}${a.incomeComplete===false?' *':''}</strong></div>`;}).join('')||empty('입력된 팀원이 없습니다.','이달의 인컴 기록이 없습니다.')}</div>${t.partialReject?`<p class="table-note income-coverage-note">* ${esc(M.rejectionCoverageNote(draft))}</p>`:''}</section>`;}
 
 function recruitStoryPicks(r){if(r.firstFieldCohort&&draft.month==='2026-10'){return [...(r.rows||[])].filter(x=>x.booked>=5&&x.showup!=null).sort((a,b)=>(ratio(b.showup,b.booked)??-1)-(ratio(a.showup,a.booked)??-1)||(b.showup-a.showup)).slice(0,3).map((row,i)=>({key:i?'recruitEff'+i:'recruitTop',badge:`쇼업률 ${i+1}위`,row,lead:`쇼업 ${fmt(row.showup)} / 부킹 ${fmt(row.booked)} · ${pct(ratio(row.showup,row.booked))}`,how:i?'실행안 · 부킹을 늘리고 참석률을 함께 확인':'실행안 · 면접 전 안내·참석 확인 과정을 정리해 팀 공유'}));}const rows=[...(r.rows||[])].filter(x=>x.booked!=null);const byRank=[...rows].sort((a,b)=>(b.showup??-1)-(a.showup??-1)||(b.booked??-1)-(a.booked??-1)||(b.starters??-1)-(a.starters??-1)),top=byRank[0];const rate=x=>x.booked>0?(r.firstFieldCohort?(x.showup||0)/x.booked:((x.showup||0)+(x.starters||0))/(2*x.booked)):-1;const eff=[...rows].filter(x=>x!==top&&x.booked>=5).sort((a,b)=>rate(b)-rate(a)||(b.starters??0)-(a.starters??0))[0];return [top&&{key:'recruitTop',badge:'🏆 리쿠르팅 1위',row:top,lead:r.firstFieldCohort?'쇼업 실적이 가장 높은 기록입니다.':'가장 많이 만나고 가장 많이 연결했어요'},eff&&{key:'recruitEff',badge:r.firstFieldCohort?'🎯 쇼업 효율 1위':'🎯 전환 효율 1위',row:eff,lead:r.firstFieldCohort?'부킹 대비 쇼업 비율이 높은 기록입니다.':'적은 부킹으로 쇼업·스타터 유실이 가장 적었어요'}].filter(Boolean);}
 function autoWin(key,row,r){if(r.firstFieldCohort)return [`부킹 ${fmt(row.booked)} → 쇼업 ${fmt(row.showup)}`,`확인된 스타터 ${fmt(row.starters)}명 · 부분 확정`,`쇼업률 ${pct(ratio(row.showup,row.booked))}`].join('\n');const lines=[`부킹 ${fmt(row.booked)} → 쇼업 ${fmt(row.showup)} → 스타터 ${fmt(row.starters)}`];const show=ratio(row.showup,row.booked),start=ratio(row.starters,row.showup),teamShow=ratio(r.showup,r.booked),teamStart=ratio(r.starters,r.showup);if(key==='recruitTop'){lines.push(`팀 부킹의 ${pct(ratio(row.booked,r.booked))} · 팀 스타터의 ${pct(ratio(row.starters,r.starters))}`);lines.push(`쇼업률 ${pct(show)} · 쇼업→스타터 ${pct(start)}`);}else{lines.push(`쇼업률 ${pct(show)} (팀 평균 ${pct(teamShow)})`);lines.push(`쇼업→스타터 ${pct(start)} (팀 평균 ${pct(teamStart)})`);}return lines.join('\n');}
@@ -396,14 +504,14 @@ function renderTreeDiagram(){const nodes=(view().items||displayTree()).filter(me
 function renderPromotion(){if(view().kind==='tree')return renderTreeDiagram();const rows=(view().items||draft.promotions||[]).filter(member=>!M.isPresentationExcluded(draft,member));return rows.length?`<div class="promotion-grid">${rows.map(p=>{const m=(draft.members||[]).find(m=>m.id===p.memberId)||(draft.roster||[]).find(m=>m.id===p.memberId);return `<article class="promotion"><div class="promotion-top"><div class="avatar" aria-hidden="true">↗</div><div><span class="eyebrow">NEXT ROLE</span><h3>${esc(m?.name||p.name||'팀원 확인 필요')}</h3><div class="promotion-path">${esc(m?.role||'현재 역할 미확인')} → ${esc(p.targetRole||'목표 역할 미입력')}</div></div></div><div class="promotion-body"><p>${esc(p.action||'준비 액션을 기록해 주세요.')}</p><div class="checklist">${(p.checks||[]).map(c=>`<div class="check-row"><span class="check-dot ${c.done?'done':''}" aria-label="${c.done?'완료':'미완료'}">${c.done?'✓':''}</span><span>${esc(c.text)}</span></div>`).join('')}</div><div class="story-meta">${tag(p.due||'기한 미정')}${tag(p.status||'계획','green')}</div></div></article>`;}).join('')}</div>`:empty('승진 계획을 추가해 주세요.','실제 팀원을 선택하고 목표 역할 · 기한 · 준비 체크리스트를 기록합니다.');}
 function renderUpcomingSchedule(){const rows=[...(draft.notes?.upcomingSchedule||[])].sort((a,b)=>String(a.date).localeCompare(String(b.date)));let group='';return `<div class="upcoming-schedule">${rows.map(r=>{const month=String(r.date||'').slice(0,7),heading=month!==group?`<h2>${esc(month.replace('-','년 '))}월</h2>`:'';group=month;return `${heading}<article><time datetime="${esc(r.date)}"><b>${esc(String(r.date||'').slice(8))}</b>${r.time?`<span>${esc(r.time)}</span>`:''}</time><h3>${esc(r.title||'')}</h3></article>`;}).join('')}</div>`;}
 function renderOwnerFeedback(){const f=draft.notes?.ownerFeedback||{};return `<div class="owner-feedback"><section class="owner-feedback-question"><span>${esc(f.ownerName||'Owner')} · 질문</span><p>${esc(f.question||'')}</p></section><section><span>임재영 · 답변</span><p>${esc(f.answer||'')}</p></section><section class="owner-feedback-advice"><span>${esc(f.ownerName||'Owner')} · 조언</span><p>${esc(f.advice||'')}</p></section><section class="owner-feedback-key"><span>핵심</span><p>${esc(f.keyTakeaway||'')}</p></section></div>`;}
-function renderOverview(){const t=totals(),r=recruiting(),cb=callbackSummary(),g=draft.goals||{};return `<div class="overview-hero"><div><span class="eyebrow">${esc(monthName())} · ${esc(draft.teamName||'Presence')}</span><h2>${Number(month.slice(5))}월 팀 성과 요약</h2><p>${esc(draft.headline||(draft.wins||[])[0]?.title||'이달의 성과와 배움을 기록해 주세요.')}</p></div><div class="hero-score"><span>TEAM SALES</span><b data-counter>${fmt(t.sales)}</b></div></div><div class="overview-grid">${[['AVG',avgFmt(t.avg),'필드 '+fmt(t.days)+'일'],[t.incomeComplete===false?'확인된 인컴':'TEAM INCOME',money(t.incomeComplete===false?knownIncome():t.income),t.incomeComplete===false?'정산 원본 확인 중 · 입력 확인분':'입력 급여 주차 합계'],[privateRecap()?'순차감 비중':'REJECTION',pct(t.rate)+(t.partialReject?' *':''),t.partialReject?'* '+(M.rejectionCoverageNote(draft)):'리섭 차감 후 기준'],[r.firstFieldCohort?'첫필드 인원':'RECRUITING',fmt(r.firstFieldCohort?r.firstFieldCohort.count:r.starters)+'명',r.firstFieldCohort?recruitCohortNote(r.firstFieldCohort):`부킹 ${fmt(r.booked)} · 쇼업 ${fmt(r.showup)}`],['CALLBACK',cb.missing?'입력 중':pct(cb.rate),`${cb.missing?'—':fmt(cb.submitted)}회 / ${fmt(cb.days)}일 · 미입력 ${cb.missing}명`],['LEARNING',(draft.learning||[]).length+'개','회고와 다음 달 계획']].map(([title,note,sub])=>`<div class="overview-tile"><h3>${title}</h3><b data-counter>${esc(note)}</b><p${title==='첫필드 인원'?' data-recruiting-caption':''}>${esc(sub)}</p></div>`).join('')}</div><div class="goal-ribbon"><b>${nextMonthName()}<br>NEXT GOAL</b><div><p>${esc([g.sales!=null&&g.sales!==''&&'세일즈 '+fmt(g.sales)+'+',g.income&&'인컴 '+money(g.income),g.avg!=null&&g.avg!==''&&'AVG '+avgFmt(g.avg),g.recruit!=null&&g.recruit!==''&&'스타터 '+fmt(g.recruit)+'명',g.callback!=null&&g.callback!==''&&'콜백 '+fmt(g.callback,1)+'%'].filter(Boolean).join(' · ')||'다음 달 목표를 입력해 주세요.')}</p>${g.focus||g.actions?'':'<p class="goal-next-note">다음 달 집중 과제를 기록해 주세요.</p>'}</div></div>`;}
+function renderOverview(){const t=totals(),r=recruiting(),cb=callbackSummary(),g=draft.goals||{};return `<div class="overview-hero"><div><span class="eyebrow">${esc(monthName())} · ${esc(draft.teamName||'Presence')}</span><h2>${Number(month.slice(5))}월 팀 성과 요약</h2><p>${esc(draft.headline||(draft.wins||[])[0]?.title||'이달의 성과와 배움을 기록해 주세요.')}</p></div><div class="hero-score"><span>TEAM SALES</span><b data-counter>${fmt(t.sales)}</b></div></div><div class="overview-grid">${[['AVG',avgFmt(t.avg),'필드 '+fmt(t.days)+'일'],[t.incomeComplete===false?'확인된 인컴':'TEAM INCOME',money(t.incomeComplete===false?knownIncome():t.income),t.incomeComplete===false?'정산 원본 확인 중 · 입력 확인분':'입력 급여 주차 합계'],[privateRecap()?'리젝 손실률':'REJECTION',pct(t.rate)+(t.partialReject?' *':''),privateRecap()?(t.rate==null?'정산 확인 중':`손실 ${fmt(t.reject)}건 ÷ 정산 실적 ${fmt(t.rejectSales ?? t.sales)}건${t.partialReject?' · 잠정':''}`):t.partialReject?'* '+(M.rejectionCoverageNote(draft)):'리섭 차감 후 기준'],[r.firstFieldCohort?'첫필드 인원':'RECRUITING',fmt(r.firstFieldCohort?r.firstFieldCohort.count:r.starters)+'명',r.firstFieldCohort?recruitCohortNote(r.firstFieldCohort):`부킹 ${fmt(r.booked)} · 쇼업 ${fmt(r.showup)}`],['CALLBACK',cb.missing?'입력 중':pct(cb.rate),`${cb.missing?'—':fmt(cb.submitted)}회 / ${fmt(cb.days)}일 · 미입력 ${cb.missing}명`],['LEARNING',(draft.learning||[]).length+'개','회고와 다음 달 계획']].map(([title,note,sub])=>`<div class="overview-tile"><h3>${title}</h3><b data-counter>${esc(note)}</b><p${title==='첫필드 인원'?' data-recruiting-caption':''}>${esc(sub)}</p></div>`).join('')}</div><div class="goal-ribbon"><b>${nextMonthName()}<br>NEXT GOAL</b><div><p>${esc([g.sales!=null&&g.sales!==''&&'세일즈 '+fmt(g.sales)+'+',g.income&&'인컴 '+money(g.income),g.avg!=null&&g.avg!==''&&'AVG '+avgFmt(g.avg),g.recruit!=null&&g.recruit!==''&&'스타터 '+fmt(g.recruit)+'명',g.callback!=null&&g.callback!==''&&'콜백 '+fmt(g.callback,1)+'%'].filter(Boolean).join(' · ')||'다음 달 목표를 입력해 주세요.')}</p>${g.focus||g.actions?'':'<p class="goal-next-note">다음 달 집중 과제를 기록해 주세요.</p>'}</div></div>`;}
 
 const renderers={cover:renderCover,contents:renderContents,sales:renderSales,rejectionTrend:renderRejectionTrend,weekly:renderWeekly,income:renderIncome,recruit:()=>renderRecruit(),rank:()=>renderRecruit(true),qc:renderQC,wins:()=>renderStories('wins'),challenges:()=>renderStories('challenges'),callback:renderCallback,learning:renderLearning,ic:renderIC,tree:renderTree,promotion:renderPromotion,overview:renderOverview,ownerFeedback:renderOwnerFeedback,upcomingSchedule:renderUpcomingSchedule};
 
-function renderCanvas(){activePlan?.destroy();activePlan=null;if(!draft)return;rebuildViews();syncOwnerCanvas(view());leBar?.remove();leBar=null;leSel=null;const v=view(),intro=v.c<0,isSales=v.id==='sales'&&!v.kind,kicker=isSales?'팀원 성과':intro?(v.id==='cover'?'MONTHLY TEAM RECAP':'CONTENTS'):chapterKicker(v),title=v.kind==='note'?v.noteTitle:privateRecap()&&v.id==='rejectionTrend'?'3개월 순차감 추이':v.title,subtitle=isSales?salesSubtitle():v.id==='income'&&totals().incomeComplete===false?'정산 확인 금액만 합산합니다. 확인 중인 기록은 —로 표시합니다.':desc[v.id]||'';if(v.id==='annual'){
+function renderCanvas(){activePlan?.destroy();activePlan=null;if(!draft)return;rebuildViews();syncOwnerCanvas(view());leBar?.remove();leBar=null;leSel=null;const v=view(),intro=v.c<0,isSales=v.id==='sales'&&!v.kind,kicker=isSales?'팀원 성과':intro?(v.id==='cover'?'MONTHLY TEAM RECAP':'CONTENTS'):chapterKicker(v),title=v.kind==='note'?v.noteTitle:privateRecap()&&v.id==='rejectionTrend'?'3개월 리젝 손실률 추이':v.title,subtitle=isSales?salesSubtitle():v.id==='income'&&totals().incomeComplete===false?'정산 확인 금액만 합산합니다. 확인 중인 기록은 —로 표시합니다.':desc[v.id]||'';if(v.id==='annual'){
   $('#canvas').innerHTML=`<article class="slide annual-surface" data-view="annual" data-page-kind="${v.kind}" aria-label="${esc(title)}"></article>`;
   mountPlanView(v);
-}else $('#canvas').innerHTML=`<article class="slide slide-enter ${subtitle?'has-subtitle':'no-subtitle'}" data-view="${v.id}" data-page-kind="${v.kind||'main'}" aria-label="${esc(title)}"><span class="recap-brand-mark" role="img" aria-label="Presence"><img src="assets/recap-keynote/presence-brand-original.png" alt=""></span>${v.id==='cover'?'':`<header class="slide-head"><div><span class="slide-kicker">${kicker}</span><h1>${esc(title)}${v.parts>1?`<span class="continued-badge">${v.part+1} / ${v.parts}</span>`:''}</h1>${subtitle?`<p class="slide-sub">${esc(subtitle)}</p>`:''}</div></header>`}<div class="slide-content">${v.kind==='goals'?renderGoals():v.kind==='note'?renderNote():renderers[v.id]()}</div><footer class="slide-foot">${v.id==='cover'?`<span class="cover-byline">Presence · ${esc(M.leaderLabel(draft))}</span><span>${String(page+1).padStart(2,'0')} / ${views.length}</span>`:isSales?`<span>${String(page+1).padStart(2,'0')} / ${views.length}</span>`:`<span>${esc(draft.teamName||'Presence')} · ${esc(monthName())}${draft.leader?' · '+esc(draft.leader):''}</span><span>${['income','weekly','overview'].includes(v.id)?(privateRecap()?'순차감 = 리젝 − 리섭 · ':'리젝은 리섭 차감 후 기준 · '):''}${String(page+1).padStart(2,'0')} / ${views.length}</span>`}</footer></article>`;$('#pageCount').textContent=`${String(page+1).padStart(2,'0')} / ${views.length} · ${title}`;$('#presentCount').textContent=`${page+1} / ${views.length}`;document.querySelectorAll('[data-action="prev"]').forEach(b=>b.disabled=page<=0);document.querySelectorAll('[data-action="next"]').forEach(b=>b.disabled=page>=views.length-1);if(v.id!=='annual'){applyLayout();animateSlide();requestAnimationFrame(annotateTableOverflow)}schedulePresentationFit();}
+}else $('#canvas').innerHTML=`<article class="slide slide-enter ${subtitle?'has-subtitle':'no-subtitle'}" data-view="${v.id}" data-page-kind="${v.kind||'main'}" aria-label="${esc(title)}"><span class="recap-brand-mark" role="img" aria-label="Presence"><img src="assets/recap-keynote/presence-brand-original.png" alt=""></span>${v.id==='cover'?'':`<header class="slide-head"><div><span class="slide-kicker">${kicker}</span><h1>${esc(title)}${v.parts>1?`<span class="continued-badge">${v.part+1} / ${v.parts}</span>`:''}</h1>${subtitle?`<p class="slide-sub">${esc(subtitle)}</p>`:''}</div></header>`}<div class="slide-content">${v.kind==='goals'?renderGoals():v.kind==='note'?renderNote():renderers[v.id]()}</div><footer class="slide-foot">${v.id==='cover'?`<span class="cover-byline">Presence · ${esc(M.leaderLabel(draft))}</span><span>${String(page+1).padStart(2,'0')} / ${views.length}</span>`:isSales?`<span>${String(page+1).padStart(2,'0')} / ${views.length}</span>`:`<span>${esc(draft.teamName||'Presence')} · ${esc(monthName())}${draft.leader?' · '+esc(draft.leader):''}</span><span>${['income','weekly','overview'].includes(v.id)?(privateRecap()?'손실 건수 = 리젝 − 리섭 · ':'리젝은 리섭 차감 후 기준 · '):''}${String(page+1).padStart(2,'0')} / ${views.length}</span>`}</footer></article>`;$('#pageCount').textContent=`${String(page+1).padStart(2,'0')} / ${views.length} · ${title}`;$('#presentCount').textContent=`${page+1} / ${views.length}`;document.querySelectorAll('[data-action="prev"]').forEach(b=>b.disabled=page<=0);document.querySelectorAll('[data-action="next"]').forEach(b=>b.disabled=page>=views.length-1);if(v.id!=='annual'){applyLayout();animateSlide();requestAnimationFrame(annotateTableOverflow)}schedulePresentationFit();}
 function render(){if(!draft)return;rebuildViews();const v=view();$('#month').value=month;if($('#editorLink'))$('#editorLink').href=`recap-keynote.html?month=${encodeURIComponent(month)}`;$('#docName').textContent=`${monthName()} · ${draft.teamName||'Team'} Recap${isShare?'':readOnly?' · 열람':' · 작성 및 저장'}`;$('#chapters').innerHTML=`<div class="rail-intro"><button class="chapter ${v.id==='cover'?'active':''}" data-action="page" data-index="0"><span class="no">↗</span><span><b>표지</b><small>OPENING</small></span></button><button class="chapter ${v.id==='contents'?'active':''}" data-action="page" data-index="1"><span class="no">☷</span><span><b>목차</b><small>CONTENTS</small></span></button></div>`+chapterSequence().map(({en,ko,c:i},order)=>`<button class="chapter ${i===v.c?'active':''}" data-action="chapter" data-index="${i}" ${i===v.c?'aria-current="page"':''}><span class="no">${String(order+1).padStart(2,'0')}</span><span><b>${ko}</b><small>${en}</small></span></button>`).join('');$('#chapterLabel').textContent=v.c<0?'TEAM RECAP · OPENING':chapterKicker(v);const tabs=v.c===8&&(draft.notes?.ownerFeedback||draft.notes?.upcomingSchedule?.length)?[...(draft.notes?.upcomingSchedule?.length?[{id:'upcomingSchedule',title:'앞으로의 일정'}]:[]),...(draft.notes?.ownerFeedback?[{id:'ownerFeedback',title:'리캡 피드백'}]:[]),...baseViews.filter(x=>x.c===8)]:v.c<0?INTRO:baseViews.flatMap(x=>x.id==='sales'&&M.rejectionTrend(draft)?[x,{id:'rejectionTrend',c:0,title:'3개월 리젝 추이'}]:[x]).filter(x=>x.c===v.c&&!(x.id==='rank'&&(draft.month==='2026-10'&&draft.sourceNotes?.salesSnapshot?.confirmed===true||M.compactFinancialTables(draft)&&M.recruitingSummary(draft.recruiting).firstFieldCohort)));$('#subnav').innerHTML=ownerNavigation(v,tabs);renderCanvas();renderEditor();renderNotice();status();document.querySelectorAll('[data-action="save"],[data-action="edit"],[data-action="publish"],[data-action="refresh"],[data-action="import"]').forEach(b=>b.disabled=readOnly);}
 
 function renderNotice(){if(isShare){$('#notice').hidden=true;return;}const entries=[...noticeMessages];if(readOnly)entries.unshift(params.has('published')?'게시된 발표본을 열람하고 있습니다.':(draft?.liveSource?'워크북 원본을 자동 반영한 월별 리캡입니다.':'저장된 리캡을 열람하고 있습니다.'));$('#notice').hidden=!entries.length;$('#notice').innerHTML=entries.map(esc).join('<br>')+(readOnly&&!isPublishedReader&&user?.uid==='admin'?'<button data-action="open-draft">작성 및 저장으로</button>':'');}
@@ -531,7 +639,7 @@ function setPresent(value){presenting=value;if(value){setEditing(false);$('#docM
 async function openViewer(){if(!draft)return;if((dirty||!draft.revision)&&!await save())return;location.href=`recap-view.html?month=${encodeURIComponent(month)}${hasYearPlan()?'&present=1'+annualHash(view()):''}`;}
 let exportingPptx=false;
 async function downloadPptx(){if(!draft||exportingPptx)return;rebuildViews();const snapshot={draft:copy(draft),views:copy(views),month},unsaved=!readOnly&&(dirty||!draft.revision),button=$('[data-action="export-pptx"]');exportingPptx=true;if(button){button.disabled=true;button.textContent='PPTX 생성 중…';}toast(unsaved?'현재 편집 내용으로 PPTX를 만듭니다. 클라우드 저장은 저장 버튼을 사용하세요.':'리캡 PPTX를 만들고 있습니다.');try{const {exportPptx}=await import('./pptx-export.js?v=20261231-annual2');await exportPptx(snapshot);toast(unsaved?'현재 편집 내용의 PPTX를 내려받았습니다.':'저장된 리캡 PPTX를 내려받았습니다.');}finally{exportingPptx=false;if(button){button.disabled=false;button.textContent='PPT로 저장';}}}
-async function action(button){const {action:act,id,kind,index}=button.dataset;if(act==='pair-compare'){compareDeductions();return;}if(act==='deduction-basis'){showDeductionBasis();return;}if(isPublishedReader&&!['page','chapter','prev','next','ic-prev','ic-next','present','exit-present','fullscreen','menu','close-dialog','retry-load','logout'].includes(act))return;if(readOnly&&!['page','chapter','prev','next','ic-prev','ic-next','present','exit-present','fullscreen','menu','close-dialog','retry-load','open-draft','export','export-pptx','logout'].includes(act))return;switch(act){case 'save':await save();break;case 'page':navigate(Number(index));break;case 'chapter':navigate(views.findIndex(v=>v.c===Number(index)));break;case 'ic-prev':case 'ic-next':{const list=views.map((v,i)=>({v,i})).filter(x=>x.v.id==='ic'&&!x.v.kind),at=list.findIndex(x=>x.i===page),next=list[at+(act==='ic-next'?1:-1)];if(next)navigate(next.i);break;}case 'prev':navigate(page-1);break;case 'next':navigate(page+1);break;case 'edit':setEditing(!editing);break;case 'close-edit':setEditing(false);break;case 'present':if(isViewer||readOnly)setPresent(true);else await openViewer();break;case 'exit-present':setPresent(false);break;case 'fullscreen':if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen?.();break;case 'menu':$('#docMenu').hidden=!$('#docMenu').hidden;button.setAttribute('aria-expanded',String(!$('#docMenu').hidden));if(!$('#docMenu').hidden)$('#docMenu button').focus();break;case 'close-dialog':closeModal();break;case 'retry-load':await loadMonth(month);break;case 'open-draft':{const url=new URL('recap-keynote.html',location.href);url.searchParams.set('month',month);location.href=url;break;}case 'add-record':editRecord(kind);break;case 'edit-record':editRecord(kind,id);break;case 'delete-record':confirmAction('기록 삭제','선택한 기록을 이달의 리캡에서 삭제합니다.',()=>{setRecords(kind,records(kind).filter(r=>r.id!==id));changed();render();},'삭제');break;case 'member-team':memberTeam(id);break;case 'callback-auto':callbackAutomatic(id);break;case 'ic-plan':icPlan(id);break;case 'tree-add':treeAdd(id);break;case 'tree-choice-existing':treeEditor(null,false,id);break;case 'tree-choice-planned':treeEditor(null,true,id);break;case 'tree-edit':treeEditor(id);break;case 'tree-delete':{const node=draft[editableTreeKey()].find(n=>n.id===id);if(!node?.planned)break;confirmAction('추가 예정 노드 삭제',`${node.name} 노드를 삭제합니다. 연결된 하위 노드는 상위 리더에게 연결됩니다.`,()=>{draft[editableTreeKey()].forEach(n=>{if(n.parent===id)n.parent=node.parent||null});draft[editableTreeKey()]=draft[editableTreeKey()].filter(n=>n.id!==id);changed();render();},'삭제');break;}case 'refresh':await refreshSource();break;case 'reload-tree':await auditTreeSource();break;case 'export-pptx':await downloadPptx();break;case 'share':await openShare();break;case 'share-revoke':confirmAction('공유 해제','이 링크로는 더 이상 리캡을 볼 수 없게 됩니다.',async()=>{await api.removeShare(draft.shareToken);delete draft.shareToken;changed();await save();toast('공유를 해제했습니다.');},'공유 해제');break;case 'share-copy':{const input=$('#shareLink');try{await navigator.clipboard.writeText(input.value);toast('공유 링크를 복사했습니다.');}catch{input.select();document.execCommand('copy');toast('공유 링크를 복사했습니다.');}break;}case 'le-pick':{if(!editing)setEditing(true);const el=byPath(id);if(el){leSelect(el);el.scrollIntoView({block:'nearest'});lePlaceBar();}break;}case 'le-restore':{const L=pageLayout();delete L[id];if(draft.layout&&!Object.keys(L).length)delete draft.layout[layoutKey(view()?.key)];changed();renderCanvas();renderEditor();break;}case 'layout-reset-page':confirmAction('이 페이지 배치 원래대로','이 페이지에서 직접 바꾼 글자·크기·위치를 모두 되돌립니다.',()=>{if(draft.layout)delete draft.layout[layoutKey(view()?.key)];changed();renderCanvas();},'되돌리기');break;case 'export':{const blob=new Blob([JSON.stringify(draft,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`Presence-Team-Recap-${month}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('리캡 JSON 파일을 내보냈습니다.');break;}case 'import':$('#importFile').click();break;case 'publish':confirmAction('발표본 게시','현재 리캡을 저장하고 이달의 발표본으로 게시합니다. 이후 편집은 재게시하기 전까지 발표본에 반영되지 않습니다.',async()=>{if(!(await save()))return;await api.publish(copy(draft));toast('발표본을 게시했습니다.');},'저장하고 게시');break;case 'logout':if(dirty)confirmAction('로그아웃','현재 수정본은 이 기기에 남아 있습니다. 클라우드에 저장하려면 취소한 뒤 저장을 눌러 주세요.',async()=>{await api.logout();location.reload();},'로그아웃');else{await api.logout();location.reload();}break;}}
+async function action(button){const {action:act,id,kind,index}=button.dataset;if(act==='pair-compare'){compareDeductions(button.dataset.series);return;}if(act==='deduction-basis'){showDeductionBasis();return;}if(isPublishedReader&&!['page','chapter','prev','next','ic-prev','ic-next','present','exit-present','fullscreen','menu','close-dialog','retry-load','logout'].includes(act))return;if(readOnly&&!['page','chapter','prev','next','ic-prev','ic-next','present','exit-present','fullscreen','menu','close-dialog','retry-load','open-draft','export','export-pptx','logout'].includes(act))return;switch(act){case 'save':await save();break;case 'page':navigate(Number(index));break;case 'chapter':navigate(views.findIndex(v=>v.c===Number(index)));break;case 'ic-prev':case 'ic-next':{const list=views.map((v,i)=>({v,i})).filter(x=>x.v.id==='ic'&&!x.v.kind),at=list.findIndex(x=>x.i===page),next=list[at+(act==='ic-next'?1:-1)];if(next)navigate(next.i);break;}case 'prev':navigate(page-1);break;case 'next':navigate(page+1);break;case 'edit':setEditing(!editing);break;case 'close-edit':setEditing(false);break;case 'present':if(isViewer||readOnly)setPresent(true);else await openViewer();break;case 'exit-present':setPresent(false);break;case 'fullscreen':if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen?.();break;case 'menu':$('#docMenu').hidden=!$('#docMenu').hidden;button.setAttribute('aria-expanded',String(!$('#docMenu').hidden));if(!$('#docMenu').hidden)$('#docMenu button').focus();break;case 'close-dialog':closeModal();break;case 'retry-load':await loadMonth(month);break;case 'open-draft':{const url=new URL('recap-keynote.html',location.href);url.searchParams.set('month',month);location.href=url;break;}case 'add-record':editRecord(kind);break;case 'edit-record':editRecord(kind,id);break;case 'delete-record':confirmAction('기록 삭제','선택한 기록을 이달의 리캡에서 삭제합니다.',()=>{setRecords(kind,records(kind).filter(r=>r.id!==id));changed();render();},'삭제');break;case 'member-team':memberTeam(id);break;case 'callback-auto':callbackAutomatic(id);break;case 'ic-plan':icPlan(id);break;case 'tree-add':treeAdd(id);break;case 'tree-choice-existing':treeEditor(null,false,id);break;case 'tree-choice-planned':treeEditor(null,true,id);break;case 'tree-edit':treeEditor(id);break;case 'tree-delete':{const node=draft[editableTreeKey()].find(n=>n.id===id);if(!node?.planned)break;confirmAction('추가 예정 노드 삭제',`${node.name} 노드를 삭제합니다. 연결된 하위 노드는 상위 리더에게 연결됩니다.`,()=>{draft[editableTreeKey()].forEach(n=>{if(n.parent===id)n.parent=node.parent||null});draft[editableTreeKey()]=draft[editableTreeKey()].filter(n=>n.id!==id);changed();render();},'삭제');break;}case 'refresh':await refreshSource();break;case 'reload-tree':await auditTreeSource();break;case 'export-pptx':await downloadPptx();break;case 'share':await openShare();break;case 'share-revoke':confirmAction('공유 해제','이 링크로는 더 이상 리캡을 볼 수 없게 됩니다.',async()=>{await api.removeShare(draft.shareToken);delete draft.shareToken;changed();await save();toast('공유를 해제했습니다.');},'공유 해제');break;case 'share-copy':{const input=$('#shareLink');try{await navigator.clipboard.writeText(input.value);toast('공유 링크를 복사했습니다.');}catch{input.select();document.execCommand('copy');toast('공유 링크를 복사했습니다.');}break;}case 'le-pick':{if(!editing)setEditing(true);const el=byPath(id);if(el){leSelect(el);el.scrollIntoView({block:'nearest'});lePlaceBar();}break;}case 'le-restore':{const L=pageLayout();delete L[id];if(draft.layout&&!Object.keys(L).length)delete draft.layout[layoutKey(view()?.key)];changed();renderCanvas();renderEditor();break;}case 'layout-reset-page':confirmAction('이 페이지 배치 원래대로','이 페이지에서 직접 바꾼 글자·크기·위치를 모두 되돌립니다.',()=>{if(draft.layout)delete draft.layout[layoutKey(view()?.key)];changed();renderCanvas();},'되돌리기');break;case 'export':{const blob=new Blob([JSON.stringify(draft,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`Presence-Team-Recap-${month}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('리캡 JSON 파일을 내보냈습니다.');break;}case 'import':$('#importFile').click();break;case 'publish':confirmAction('발표본 게시','현재 리캡을 저장하고 이달의 발표본으로 게시합니다. 이후 편집은 재게시하기 전까지 발표본에 반영되지 않습니다.',async()=>{if(!(await save()))return;await api.publish(copy(draft));toast('발표본을 게시했습니다.');},'저장하고 게시');break;case 'logout':if(dirty)confirmAction('로그아웃','현재 수정본은 이 기기에 남아 있습니다. 클라우드에 저장하려면 취소한 뒤 저장을 눌러 주세요.',async()=>{await api.logout();location.reload();},'로그아웃');else{await api.logout();location.reload();}break;}}
 
 document.addEventListener('click',async e=>{const button=e.target.closest('button[data-action]');if(!button||button.disabled)return;try{if(!['menu','close-dialog'].includes(button.dataset.action)){$('#docMenu').hidden=true;$('[data-action="menu"]').setAttribute('aria-expanded','false');}await action(button);}catch(error){toast(error.message||'작업 중 오류가 발생했습니다.');}});
 document.addEventListener('change',e=>{const path=e.target.dataset.bind;if(!path||!draft||readOnly)return;const parts=path.split('.');let obj=draft;parts.slice(0,-1).forEach(p=>{obj[p]??={};obj=obj[p]});const value=e.target.type==='number'?number(e.target.value):e.target.value;if(e.target.type==='number'&&value!=null&&(!Number.isFinite(value)||value<0)){e.target.setCustomValidity('0 이상의 숫자를 입력해 주세요.');e.target.reportValidity();return;}e.target.setCustomValidity('');obj[parts.at(-1)]=value;changed();renderCanvas();$('#docName').textContent=`${monthName()} · ${draft.teamName||'Team'} Recap`;});

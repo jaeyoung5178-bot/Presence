@@ -37,6 +37,34 @@ assert.equal(ctx.association([1,2,3].map(a=>({sales:a,a})),'a'),1);
 assert.equal(readAnnualPlan({month:'2030-12'}),null);
 assert.equal(readAnnualPlan({month:'2030-11',sourceNotes:{annualPlan:{},recruitingPlan:{}}}),null);
 
+
+// Compare only real work. Four earlier pay periods plus the reporting month
+// stay in their own positions, including across a year boundary.
+const staff=[{id:'a',name:'One'},{id:'b',name:'Two'},{id:'c',name:'Partial'},{id:'d',name:'New'}];
+const yr=['2030-09','2030-10','2030-11','2030-12','2031-01'];
+const sheet={};
+for(const [i,m]of yr.slice(0,-1).entries()){
+  const weeks=M.schedule(m);
+  sheet[weeks[0].start]={One:{count:10+i,checked:true},Two:{count:i,checked:true},New:{count:0},Partial:i>=2?{count:i*5}:{na:true,count:7}};
+  sheet[weeks.at(-1).end]={One:{count:1}};
+}
+sheet[M.schedule(yr.at(-1))[0].start]={One:{count:100}};
+const asOf=()=>({sales:6,days:2});
+const history=ctx.salesWindow('2031-01',sheet,staff,staff,asOf);
+assert.deepEqual([...history.labels],yr);
+assert.deepEqual(Array.from(history.people,p=>[...p.values]),[[11,12,13,14,6],[0,1,2,3,6],[null,null,10,15,6]]);
+assert.deepEqual([...history.team.sizes],[2,2,3,3,4]);
+assert.deepEqual([...history.team.values],[11,13,25,32,24]);
+assert.deepEqual([...history.common.values],[11,13,15,17,12]);
+assert.equal(history.maximum,15);
+assert.equal(ctx.salesWindow('2031-01',{},staff,staff,asOf),null);
+assert.equal(ctx.historyCell(history,staff[3]).includes('button'),false);
+ctx.esc=s=>s;ctx.fmt=String;
+assert.equal((ctx.historyCell(history,staff[2]).match(/<i style=/g)||[]).length,3);
+assert.equal(ctx.historyCell(history,staff[1]).includes('9월 0건'),true);
+const thirty=x=>M.financialMemberMetric({}, {scores:[x],rejectWeeks:[{cl:30,sw:0,clResub:0,swResub:0}]}).rejectRate;
+assert.equal(thirty(100),30);assert.equal(thirty(30),100);assert.equal(thirty(15),200);assert.equal(thirty(0),null);
+
 const run=vm.createContext({M,baseViews:[{id:'promotion',c:7},{id:'overview',c:8}],INTRO:[],draft:{month:'2030-12',sourceNotes:{annualPlan:{}}},views:[],page:0,annualModel:()=>({}),annualSections});
 vm.runInContext(block('function rebuildViews(){','function renderCover(){'),run);
 run.rebuildViews();
@@ -44,4 +72,4 @@ const sequence=Array.from(run.views,v=>v.key);
 assert.deepEqual(sequence,['overview:main:0',...annualSections.map(([kind])=>'annual:'+kind)]);
 assert.equal(sequence[1],'annual:cover');
 assert.equal(sequence.at(-1),'annual:finish');
-console.log('PASS private comparison, actual-field eligibility, year boundary and summary → annual cover → closing order');
+console.log('PASS rolling sales, missing months, verified zero, loss denominator, private comparison, actual-field eligibility, year boundary and summary → annual cover → closing order');

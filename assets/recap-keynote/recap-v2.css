@@ -608,13 +608,17 @@ body:not(.presenting) #canvas .callback-days-cell{padding-top:8px;padding-bottom
 #canvas .trend-end-label small{font-size:10px;opacity:.75}
 @media(max-width:760px){#canvas .trend-labeled-chart{height:250px}#canvas .trend-end-label{font-size:12px;gap:3px}#canvas .trend-end-label small:not(.trend-end-prior){display:none}}
 
-/* Private Hub recap. The second line is historical context, not the denominator. */
+/* Private Hub recap. History is context, not the denominator. */
 #canvas .sales-overview-table.owner-overview th:nth-child(3){width:21%}
 #canvas .sales-overview-table.owner-overview th:nth-child(4){width:18%}
 #canvas .sales-overview-table.owner-overview th:nth-child(7){width:13.35%}
 #canvas .owner-overview th:nth-child(n+6){background:#e8effa;color:#263f66}
+#canvas .owner-overview th:nth-child(6){padding-inline:4px;font-size:20px}
+#canvas .owner-overview th:last-child{padding-block:2px;line-height:24px}
+#canvas .owner-overview .loss-basis{display:block;font-size:16px;line-height:20px;font-weight:550;color:#385d86}
+#canvas .owner-basis .loss-scope{display:inline-block;margin-left:1em}
+@media(max-width:760px){#canvas .owner-basis .loss-scope{display:block;margin:2px 0 0}}
 #canvas .owner-overview tbody td:last-child{padding:2px 5px;font-weight:650;line-height:24px;font-size:21px}
-#canvas .owner-overview .prior-sales{display:block;font-size:16px;font-weight:550;line-height:19px;white-space:nowrap;color:#385d86;letter-spacing:0}
 #canvas .owner-overview td:first-child{overflow-wrap:anywhere}
 #canvas .owner-overview tbody td{height:47px;padding-top:4px;padding-bottom:4px}
 #canvas .owner-overview tbody td:nth-child(7){padding-top:2px;padding-bottom:2px}
@@ -710,8 +714,8 @@ body.recap-personal #chapters [aria-current="page"]{scroll-margin-inline:12px}
   #canvas .owner-overview td:nth-child(3):before{content:"세일즈(건)"}
   #canvas .owner-overview td:nth-child(4):before{content:"일평균(건)"}
   #canvas .owner-overview td:nth-child(5):before{content:"실인컴"}
-  #canvas .owner-overview td:nth-child(6):before{content:"순차감(건)"}
-  #canvas .owner-overview td:nth-child(7):before{content:"순차감 비중"}
+  #canvas .owner-overview td:nth-child(6):before{content:"손실 건수"}
+  #canvas .owner-overview td:nth-child(7):before{content:"리젝 손실률\A 당월 실적 대비";white-space:pre-line}
   #canvas .owner-overview td .metric-bar-lane{display:block;width:auto;height:auto}
   #canvas .owner-overview td .metric-bar-value{position:static;transform:none;font-weight:650;font-size:16px;line-height:1.45}
   #canvas .owner-overview td :is(.sales-bar,.avg-fill,.avg-reference){display:none}
@@ -724,4 +728,100 @@ body.recap-personal #chapters [aria-current="page"]{scroll-margin-inline:12px}
   body.recap-personal .slide[data-view=promotion] h1{font-size:23px;line-height:1.42;word-break:keep-all}
   body.recap-personal #subnav{column-gap:8px;row-gap:8px}
   body.recap-personal #subnav button{font-size:13px}
+}
+
+/* The current sales column and the month series use the same field periods.
+   Empty slots keep their month position without drawing a zero. */
+@media(min-width:761px){
+  body.recap-personal #canvas .slide[data-view=sales]:has(.with-history){grid-template-rows:142px minmax(0,1fr) 14px;gap:8px;padding:20px 48px}
+  body.recap-personal #canvas .slide[data-view=sales]:has(.with-history) .slide-content{height:598px;max-height:598px}
+  body.recap-personal #canvas .slide[data-view=sales]:has(.with-history) .slide-head{padding-top:6px;margin:0}
+  body.recap-personal #canvas .slide[data-view=sales]:has(.with-history) .slide-kicker{margin-bottom:12px}
+  #canvas .owner-overview.with-history th{font-size:20px;line-height:24px;padding:4px 6px}
+  #canvas .owner-overview.with-history th:nth-child(1){width:13%}
+  #canvas .owner-overview.with-history th:nth-child(2){width:6%}
+  #canvas .owner-overview.with-history th:nth-child(3){width:15.25%}
+  #canvas .owner-overview.with-history th:nth-child(4){width:13.5%}
+  #canvas .owner-overview.with-history th:nth-child(5){width:14.25%}
+  #canvas .owner-overview.with-history th:nth-child(6){width:7.5%}
+  #canvas .owner-overview.with-history th:nth-child(7){width:10%}
+  #canvas .owner-overview.with-history th:nth-child(8){width:20.5%;background:#e6edf5;color:#223656}
+  #canvas .owner-overview.with-history :is(td,th):first-child{padding-left:12px}
+  #canvas .owner-overview.with-history tbody td{height:51px;padding:2px 6px}
+  #canvas .owner-overview.with-history td:nth-child(5){font-size:21px}
+  #canvas .owner-overview.with-history td:nth-child(7){font-size:22px;font-weight:700}
+  #canvas .owner-overview.with-history tfoot td{padding:3px 6px}
+  #canvas .owner-overview.with-history .history-cell{padding:2px 6px;border-left:1px solid #dae2ed}
+  #canvas .owner-overview.with-history tbody:has(tr:nth-child(10)) td{height:46px;padding-block:1px}
+  #canvas .owner-overview.with-history tbody:has(tr:nth-child(10)) .prior-sales{height:44px;--bar:26px}
+  #canvas .owner-overview .history-item em{display:none}
+}
+#canvas .owner-overview .history-months,#canvas .owner-overview .prior-sales{display:grid;width:100%;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;letter-spacing:0;text-align:center}
+#canvas .owner-overview .history-months{font-size:16px;line-height:20px;font-weight:600;color:#435979}
+#canvas .owner-overview .prior-sales{--bar:28px;box-sizing:border-box;position:relative;height:46px;min-height:44px;padding:0;background:none;border:0;border-radius:0;color:#304b70;font-variant-numeric:tabular-nums}
+#canvas .owner-overview .history-item{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;line-height:1}
+#canvas .owner-overview .history-item b{font-size:17px;line-height:18px;font-weight:700}
+#canvas .owner-overview .history-item i{width:59%;height:calc(var(--bar)*var(--v));background:#7898bc}
+#canvas .owner-overview .history-months span:last-child,#canvas .owner-overview .history-item:last-child{color:#0e50c4;font-weight:750}
+#canvas .owner-overview .history-item:last-child i{background:#1454ef}
+#canvas .owner-overview tfoot .prior-sales{align-items:center;height:44px}
+#canvas .owner-overview tfoot .history-item small{color:#46617e;font-size:14px;font-weight:550;line-height:18px}
+#canvas .owner-overview .prior-sales:is(:focus-visible,:hover){background:#dce9ff;outline:2px solid #6993cf;outline-offset:-1px}
+#dialog:has(.history-panel){width:min(938px,calc(100vw - 32px));padding:26px 32px 28px;background:#101d2e}
+#dialog:has(.history-panel) .dialog-head{margin-bottom:14px}
+#dialog:has(.history-panel) .dialog-head h2{margin:0;font-size:26px;letter-spacing:-.04em}
+#dialog .history-panel [hidden]{display:none!important}
+#dialog .history-modes,#dialog .history-pick,#dialog .history-choice{display:flex;align-items:center;gap:12px;margin:0 0 18px}
+#dialog .history-modes{border-bottom:1px solid #3d4a60;gap:24px}
+#dialog .history-modes button,#dialog .history-pick button{font-size:16px;font-weight:650;color:#b6c7df;min-height:44px;border:0;border-radius:0;border-bottom:3px solid transparent;background:transparent;padding:8px 3px}
+#dialog .history-modes button[aria-pressed=true]{color:#fff;border-color:#78b6ff}
+#dialog .history-pick button{flex:1;background:#1c304b;border:0;border-radius:6px}
+#dialog .history-pick button[aria-pressed=true]{background:#e1ecff;color:#153665}
+#dialog .history-modes button:hover,#dialog .history-pick button:hover{color:#fff;background:#254a77}
+#dialog .history-choice{justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:15px;color:#b6c7df}
+#dialog .history-choice select{width:auto;max-width:100%;min-height:44px;font:inherit;font-size:17px;font-weight:650;color:#f8fbff;background-color:#1d324c;border:1px solid #516681;border-radius:6px;padding:8px 12px}
+#dialog .trend-mean,#dialog .trend-loss{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px;color:#d0ddee;font-size:17px;font-variant-numeric:tabular-nums}
+#dialog .trend-mean b,#dialog .trend-mean strong{font-size:26px;line-height:1.3;font-weight:700;color:#fff}
+#dialog .trend-mean strong{color:#93c4ff}
+#dialog .trend-mean span{color:#8b9db8;margin-inline:4px}
+#dialog .trend-loss{display:block;border-top:1px solid #3d4a60;padding-top:14px;margin:0;text-align:center}
+#dialog .trend-loss b{color:#fff}
+#dialog .focus-chart{margin:42px 6px 63px 44px;position:relative;height:clamp(142px,28vh,250px);font-variant-numeric:tabular-nums}
+#dialog .focus-chart.has-counts{margin-bottom:76px}
+#dialog .focus-ticks span{position:absolute;left:0;right:0;line-height:0;border-top:1px solid #8197b838;text-indent:-42px;font-size:14px;color:#aec2de}
+#dialog .focus-ticks span:first-child{border-color:#8098b8}
+#dialog .focus-series{position:absolute;inset:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+#dialog .focus-slot{position:relative;display:flex;align-items:flex-end;justify-content:center;min-width:0}
+#dialog .focus-column{position:relative;width:53%;max-width:84px;background:#8eaacc}
+#dialog .focus-slot:last-child .focus-column{background:#4588ff}
+#dialog .focus-column b{position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);font-size:22px;line-height:1.2;color:#f8fcff}
+#dialog .focus-label{position:absolute;top:calc(100% + 8px);font-size:17px;font-weight:650;color:#c2d2e8;text-align:center;white-space:nowrap}
+#dialog .focus-label small{display:block;line-height:1.2;font-size:14px;opacity:.9}
+#dialog .focus-slot:last-child .focus-label{color:#97c6ff}
+@media(max-width:760px){
+  #canvas .owner-overview.with-history tr:has(.prior-sales){grid-template-areas:"person person income" "sales net ratio" "days average ratio" "history history history"}
+  #canvas .owner-overview.with-history tr .history-cell{grid-area:history;min-width:0;display:none}
+  #canvas .owner-overview.with-history tr .history-cell:has(.prior-sales){display:block;border-top:1px solid #d3dfef;margin-top:4px;padding-top:6px}
+  #canvas .owner-overview .history-cell:has(.prior-sales):before{content:"월별 세일즈(건)";font-size:12px;line-height:18px}
+  #canvas .owner-overview .prior-sales{--bar:45px;height:92px}
+  #canvas .owner-overview .history-item b{line-height:22px;font-size:16px}
+  #canvas .owner-overview .history-item em{font-size:13px;line-height:22px;font-style:normal;font-weight:550}
+  #canvas .owner-overview tfoot .prior-sales{height:64px}
+  #canvas .owner-overview tfoot .history-item small{font-size:12px;line-height:17px}
+  #dialog:has(.history-panel){padding:16px}
+  #dialog:has(.history-panel) .dialog-head{margin:0 0 6px}
+  #dialog:has(.history-panel) .dialog-head h2{font-size:22px}
+  #dialog .history-choice select{width:100%;font-size:16px}
+  #dialog .history-choice,#dialog .history-modes,#dialog .history-pick{margin-bottom:12px}
+  #dialog .history-modes{gap:18px}
+  #dialog .history-pick{gap:8px}
+  #dialog .trend-mean,#dialog .trend-loss{font-size:14px;gap:4px 6px}
+  #dialog .trend-mean b,#dialog .trend-mean strong{font-size:19px}
+  #dialog .focus-chart{margin:36px 0 50px 31px;height:clamp(128px,24vh,202px)}
+  #dialog .focus-ticks span{font-size:12px;text-indent:-31px}
+  #dialog .focus-column b{font-size:17px}
+  #dialog .focus-label{font-size:15px}
+}
+@media print{
+  #canvas .with-history :is(.history-cell,th:last-child),#dialog:has(.history-panel){display:none!important}
 }
