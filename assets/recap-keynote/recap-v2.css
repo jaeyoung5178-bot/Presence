@@ -607,3 +607,121 @@ body:not(.presenting) #canvas .callback-days-cell{padding-top:8px;padding-bottom
 #canvas .trend-end-label span{font-variant-numeric:tabular-nums}
 #canvas .trend-end-label small{font-size:10px;opacity:.75}
 @media(max-width:760px){#canvas .trend-labeled-chart{height:250px}#canvas .trend-end-label{font-size:12px;gap:3px}#canvas .trend-end-label small:not(.trend-end-prior){display:none}}
+
+/* Private Hub recap. The second line is historical context, not the denominator. */
+#canvas .sales-overview-table.owner-overview th:nth-child(3){width:21%}
+#canvas .sales-overview-table.owner-overview th:nth-child(4){width:18%}
+#canvas .sales-overview-table.owner-overview th:nth-child(7){width:13.35%}
+#canvas .owner-overview th:nth-child(n+6){background:#e8effa;color:#263f66}
+#canvas .owner-overview tbody td:last-child{padding:2px 5px;font-weight:650;line-height:24px;font-size:21px}
+#canvas .owner-overview .prior-sales{display:block;font-size:16px;font-weight:550;line-height:19px;white-space:nowrap;color:#385d86;letter-spacing:0}
+#canvas .owner-overview td:first-child{overflow-wrap:anywhere}
+#canvas .owner-overview tbody td{height:47px;padding-top:4px;padding-bottom:4px}
+#canvas .owner-overview tbody td:nth-child(7){padding-top:2px;padding-bottom:2px}
+#canvas .owner-overview+.table-scroll-hint{margin-top:0}
+#canvas .owner-basis{font-size:17px;line-height:1.42;color:#465974;margin-top:10px;word-break:keep-all}
+#canvas .owner-basis span{display:block}
+#canvas .owner-basis b{color:#183e72}
+#subnav button.annual-jump,#subnav button.basis-help{margin-left:auto;color:#bbd8ff;border:1px solid #435878;border-radius:10px;min-height:44px;white-space:nowrap;padding:8px 14px;background:#1b293e}
+#subnav button:is(.annual-jump,.basis-help):is(:hover,:focus-visible){background:#253b5a;color:white;border-color:#89b6ff}
+#dialog .deduction-detail{font-size:16px;line-height:1.65;word-break:keep-all;color:inherit}
+#dialog .deduction-detail p{margin:0 0 14px;font-size:inherit;line-height:inherit}
+#dialog .deduction-detail h3{font-size:17px;line-height:1.45;margin:20px 0 6px;font-weight:750}
+#dialog .deduction-detail .deduction-equation{padding:14px 16px;background:#e6efff;color:#143c78;border-radius:10px;font-size:21px;font-weight:750;letter-spacing:-.015em;font-variant-numeric:tabular-nums}
+#dialog .deduction-detail .owner-period{border-top:1px solid #7b91ad55;padding-top:14px;margin-bottom:0;font-size:14px}
+#dialog:has(.deduction-detail) footer[hidden]{display:none}
+#dialog:has(.deduction-detail) .dialog-head button{min-height:44px;min-width:44px}
+@media(max-width:760px){
+  #canvas .owner-overview .prior-sales{font-size:14px}
+  #canvas .owner-basis{font-size:14px;line-height:1.55}
+  #subnav button.annual-jump,#subnav button.basis-help{margin-left:0}
+}
+/* The plan is a slide in the same presentation. The chart belongs to its shadow root. */
+body.recap-personal #canvas .slide.annual-surface{padding:0!important;margin:0;display:block;border:0;width:100%;box-sizing:border-box;overflow:visible;box-shadow:none;isolation:isolate}
+body.recap-personal #canvas .annual-surface::before,body.recap-personal #canvas .annual-surface::after{display:none}
+body.recap-personal #subnav .compare-help+.basis-help{margin-left:0}
+body.annual-active #subnav{max-width:100%;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;scrollbar-width:thin}
+body.annual-active #subnav button{white-space:nowrap;flex:none;padding-inline:12px}
+#dialog:has(.pair-review){width:min(976px,calc(100% - 32px))}
+#dialog .pair-review p{font-size:17px}
+#dialog .pair-graphic{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:28px;align-items:center;margin:14px 0}
+#dialog .pair-graphic figure{margin:0;min-width:0}
+#dialog .pair-graphic figcaption{font-size:15px;color:#d8e6fc}
+#dialog .pair-graphic figcaption:last-child{text-align:right}
+#dialog .pair-graphic svg{display:block;width:100%;fill:#d5e1f5;font-size:17px}
+#dialog .pair-graphic table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#dialog .pair-graphic :is(td,th){font-size:15px;padding:5px 6px;border-bottom:1px solid #52698888;text-align:right;word-break:keep-all;line-height:1.4}
+#dialog .pair-graphic :is(td,th):first-child{text-align:left}
+#dialog .pair-graphic th{color:#b9d4f3}
+#dialog .pair-readout{background:#e5f0ff;color:#152f54;border-radius:6px;padding:14px 16px}
+#dialog .pair-readout b{display:inline-block;white-space:nowrap}
+#dialog .pair-review p.owner-period{font-size:15px}
+@media(max-width:540px){
+  #dialog .pair-readout b{margin-top:4px}
+  #dialog .pair-review .pair-readout{font-size:15px;padding:12px}
+  #dialog .pair-readout b:first-child{display:block}
+}
+@media(max-width:760px){
+  body.recap-personal #canvas .slide.annual-surface{height:auto!important;min-height:0!important;max-height:none;aspect-ratio:auto}
+  body.annual-active .canvas-viewport{overflow:visible}
+  body.annual-active #canvas{width:100%;max-width:100%;min-width:0}
+  #dialog .pair-graphic{grid-template-columns:1fr;gap:15px}
+  #dialog .pair-graphic :is(td,th){font-size:14px;padding-inline:2px}
+}
+@media print{#canvas .prior-sales,#canvas .owner-basis,#subnav button.basis-help{display:none}}
+body.recap-personal #editorLink{max-width:none!important;white-space:nowrap}
+body.recap-personal .toolbar{gap:8px}
+body.recap-personal :is(#chapters,#subnav,.toolbar,.stage-footer) button{min-height:44px}
+body.recap-personal #chapters [aria-current="page"]{scroll-margin-inline:12px}
+@media(min-width:761px) and (max-width:1200px){
+  body.recap-personal .toolbar{flex-wrap:wrap}
+  body.recap-personal .topbar{height:auto;min-height:78px}
+  body.recap-personal .stage-toolbar>div{min-width:0}
+}
+@media(max-width:760px){
+  body.recap-personal .toolbar{display:flex;flex-wrap:wrap;gap:8px}
+  body.recap-personal .toolbar .month-control{flex:1 0 100%}
+  body.recap-personal .toolbar button,body.recap-personal .toolbar .text-link{flex:1 1 auto;white-space:nowrap;min-height:44px}
+  body.recap-personal .toolbar input{font-size:16px}
+  body.recap-personal .stage-toolbar>div{min-width:0}
+  body.recap-personal .slide[data-view=sales] .slide-head{padding-right:0}
+  body.recap-personal .slide[data-view=sales] .slide-head h1{font-size:25px;line-height:1.4;word-break:keep-all}
+  body.recap-personal .slide[data-view=sales] .slide-sub{word-break:keep-all}
+  body.recap-personal .slide[data-view=sales] .slide-content:has(.owner-overview){display:flex;flex-direction:column;gap:12px;height:auto;max-height:none}
+  #canvas .table-wrap:has(.owner-overview){width:100%;max-width:100%;overflow:visible}
+  #canvas .owner-overview{display:flex;flex-direction:column;min-width:0;width:100%;gap:12px;table-layout:auto}
+  #canvas .owner-overview thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  #canvas .owner-overview tbody,#canvas .owner-overview tfoot{display:grid;gap:12px}
+  #canvas .owner-overview tfoot{order:-1}
+  #canvas .owner-overview tr{display:grid;grid-template-columns:1fr 1fr 1.35fr;grid-template-areas:"person person income" "sales net ratio" "days average ratio";row-gap:6px;align-items:center;padding:12px;background:#f4f7fc;border-radius:12px;border:1px solid #e3ebf6;font-variant-numeric:tabular-nums}
+  #canvas .owner-overview tfoot tr{background:#e8f1ff;border-color:#cbdffc}
+  #canvas .owner-overview :is(tfoot,tbody) tr td{height:auto;display:block;min-width:0;font-size:16px;font-weight:650;line-height:1.45;letter-spacing:0;background:transparent!important;white-space:normal;text-align:left;padding:0;border:0}
+  #canvas .owner-overview tr td:first-child{grid-area:person}
+  #canvas .owner-overview tr td:first-child .role{font-size:13px;line-height:1.5;color:#536989}
+  #canvas .owner-overview tr td:nth-child(2){grid-area:days}
+  #canvas .owner-overview tr td:nth-child(3){grid-area:sales}
+  #canvas .owner-overview tr td:nth-child(4){grid-area:average}
+  #canvas .owner-overview tr td:nth-child(5){grid-area:income;justify-self:end;font-size:14px;white-space:nowrap;text-align:right;overflow-wrap:normal}
+  #canvas .owner-overview tfoot tr td:nth-child(5){color:#754913!important}
+  #canvas .owner-overview tr td:nth-child(6){grid-area:net}
+  #canvas .owner-overview tr td:nth-child(7){grid-area:ratio;text-align:center;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-left:1px solid #d5e0f1;font-size:18px}
+  #canvas .owner-overview td:before{display:block;font-size:12px;font-weight:550;line-height:1.5;color:#516989}
+  #canvas .owner-overview td:nth-child(2):before{content:"필드일"}
+  #canvas .owner-overview td:nth-child(3):before{content:"세일즈(건)"}
+  #canvas .owner-overview td:nth-child(4):before{content:"일평균(건)"}
+  #canvas .owner-overview td:nth-child(5):before{content:"실인컴"}
+  #canvas .owner-overview td:nth-child(6):before{content:"순차감(건)"}
+  #canvas .owner-overview td:nth-child(7):before{content:"순차감 비중"}
+  #canvas .owner-overview td .metric-bar-lane{display:block;width:auto;height:auto}
+  #canvas .owner-overview td .metric-bar-value{position:static;transform:none;font-weight:650;font-size:16px;line-height:1.45}
+  #canvas .owner-overview td :is(.sales-bar,.avg-fill,.avg-reference){display:none}
+  #canvas .owner-overview .prior-sales{font-size:12px;line-height:1.5;white-space:normal;word-break:keep-all}
+  #canvas .owner-basis{order:-1;text-align:left;font-size:14px;line-height:1.5;margin:0}
+  #canvas .owner-basis span+span{margin-top:6px}
+  #dialog:has(.deduction-detail){max-width:calc(100vw - 24px)}
+  #dialog .deduction-detail .deduction-equation{font-size:18px}
+  body.recap-personal .slide[data-view=promotion] .slide-head{padding-right:0;padding-top:26px}
+  body.recap-personal .slide[data-view=promotion] h1{font-size:23px;line-height:1.42;word-break:keep-all}
+  body.recap-personal #subnav{column-gap:8px;row-gap:8px}
+  body.recap-personal #subnav button{font-size:13px}
+}
