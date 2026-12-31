@@ -29,7 +29,7 @@ export function readAnnualPlan(draft) {
   return {...model,history};
 }
 
-const annualStyles=`:host{display:block;container-type:inline-size;width:100%;min-width:0;color-scheme:light;--ink:#10243c;--muted:#475d72;--blue:#154ac7;--rule:#c8d4df;--ground:#f9fbfc;--accent:#086c67}
+const annualStyles=`.calc{margin-top:1em;font-size:.85em;color:var(--muted)}.calc summary{cursor:pointer}.calc p{margin-top:.2em}:host{display:block;container-type:inline-size;width:100%;min-width:0;color-scheme:light;--ink:#10243c;--muted:#475d72;--blue:#154ac7;--rule:#c8d4df;--ground:#f9fbfc;--accent:#086c67}
 *{box-sizing:border-box}
 h1,h2,h3,figure,p,ul{margin:0}
 button{cursor:pointer;background:none;border:0;font:inherit;color:inherit;letter-spacing:inherit;padding:0;touch-action:manipulation;text-align:inherit}
@@ -258,7 +258,7 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
       const desc=title(i)+' 팀 · '+(p.parent?'하위 리더':'내 직속')+' · '+mo+'월 '+role;
       svg+='<g class="tile col'+i+'" data-piece="'+p.id+'" transform="translate('+(x*100)+' '+(y*100)+')" role="button" tabindex="0" aria-label="'+desc+' 상세 보기"><title>'+desc+'</title><path d="'+path+'"/><text x="50" y="51">'+role+'</text><text class="tmonth" x="50" y="69">'+mo+'월</text>'+(!p.parent?'<circle cx="15" cy="15" r="4.5"/>':'')+'</g>';
     }));
-    return '<figure class="puzzle"><svg viewBox="-4 -4 508 508" role="group" aria-label="퍼즐 한 조각이 리더 한 명입니다">'+svg+'</svg><figcaption><span>● 내 직속 리더</span><span>조각을 누르면 성장 경로가 열려요</span></figcaption></figure>';
+    return '<figure class="puzzle"><svg viewBox="-4 -4 508 508" role="group" aria-label="퍼즐 한 조각이 리더 한 명입니다">'+svg+'</svg><figcaption><span>● 내 직속 리더</span><span>한 조각당 리더 1명</span></figcaption></figure>';
   }
   function cover(finish=false){
     const brand=opts.onRender?'':opts.logo?'<img class="plogo" alt="Presence" src="'+e(opts.logo)+'">':'<b>Presence</b>';
@@ -275,7 +275,7 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
       '<div class="from"><h2>1월 분리 직전</h2><b>'+total+'명</b>'+roster(total,first+1,'new')+'<p>내 직속 '+(first+1)+'명과 그 아래 '+(total-first-1)+'명</p></div>'+right+
       '<div class="after">'+[[minus,d.months[0].first,'내 팀에 잔류'],[total-minus,first+1-d.months[0].first,'상위 오너 팀으로 이동']].map(([n,f,name])=>'<div><h2>'+name+' <strong>'+n+'명</strong></h2>'+roster(n,f,'out')+'<p>직속 '+f+'명과 그 아래 '+(n-f)+'명</p></div>').join('')+'</div></div>'+
       '<div class="key"><span class="direct"></span>내 직속 리더<span></span>그 아래 리더</div>'+
-      '<div class="steps">'+[['OP 조건 확인','내 직속 4명과 전체 10명, 본인 제외 2주 연속 생산성과 개인 조건을 확인해요.'],['리더 두 명 육성','직속 한 명과 하위 리더 한 명을 키워 분리 전 인원을 채워요.'],['이동 인원 협의','어떤 직속 리더가 자기 팀과 함께 이동할지 상위 오너와 정해요.'],['분리 후 인원 확인','승급 조건을 채우면 분리하고 남은 직속 인원에 맞춰 2월 계획을 조정해요.']].map(([h,t],i)=>'<section><h3><em>'+(i+1)+'주</em> '+h+'</h3><p>'+t+'</p></section>').join('')+'</div><div class="bottom">'+toMonth(1,'1월 조직도로 연결 '+right,'forward')+'</div>';
+      '<div class="steps">'+[['OP 조건 확인','내 직속 4명과 전체 10명, 본인 제외 2주 연속 생산성과 개인 조건 확인'],['리더 두 명 육성','직속 한 명과 하위 리더 한 명을 키워 분리 전 인원을 채워요.'],['이동 인원 협의','어떤 직속 리더가 자기 팀과 함께 이동할지 상위 오너와 정해요.'],['분리 후 인원 확인','승급 조건을 채우면 분리하고 남은 직속 인원에 맞춰 2월 계획을 조정해요.']].map(([h,t],i)=>'<section><h3><em>'+(i+1)+'주</em> '+h+'</h3><p>'+t+'</p></section>').join('')+'</div><div class="bottom">'+toMonth(1,'1월 조직도로 연결 '+right,'forward')+'</div>';
   }
 
   function drawTree(m, sel){
@@ -325,57 +325,58 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
     const a=d.months[month-1];
     return upper(month+'월 팀 트리　/　Q'+a.q+'　'+(month<=6?'상반기':'하반기'))+
       '<div class="treehead"><h1>직속 '+a.first+'명과 그 아래 '+(a.count-a.first)+'명, <em>총 '+a.count+'명</em></h1>'+stageNumbers(rows.filter(p=>p.start<=month),month)+'</div>'+
-      '<div class="subline"><span>한 칸에 리더 한 명 · 직속 리더 칸의 인원은 본인 포함 · '+me+' 제외</span><button data-play>'+(timer?'Ⅱ　일시정지':paused?'▶　이어 재생':'▶　1년 재생')+'</button></div>'+
+      '<div class="subline"><span>팀별 인원은 직속 포함 · '+me+' 제외</span><button data-play>'+(timer?'Ⅱ　일시정지':paused?'▶　이어 재생':'▶　1년 재생')+'</button></div>'+
       drawTree(month,focus)+
       '<div class="calendar"><div class="quarters">'+d.qs.map(v=>toMonth(v.to,'<b>Q'+v.idx+'</b> <span>'+e(v.title)+'</span>　'+v.count+'명',a.q===v.idx?'selected':'')).join('')+'</div><div class="monthline">'+d.months.map(v=>toMonth(v.m,'<span>'+v.m+'월</span><b>'+v.count+'명</b>',month===v.m?'selected':'')).join('')+'</div></div>';
   }
   function road(){
     const split=d.months[0], end=d.months.at(-1);
-    return head('연간 계획　/　두 번의 인원 점검','1월 '+split.count+'명에서 12월 <em>'+end.count+'명으로</em>','한 달에 새 리더 '+hist.goal+'명씩 키우는 계획입니다. 1월의 두 명은 분리 전 인원에 이미 포함돼요.')+
+    return head('연간 계획　/　두 번의 인원 점검','1월 '+split.count+'명에서 12월 <em>'+end.count+'명으로</em>','월 신규 리더 '+hist.goal+'명　·　1월 승급은 분리 전 인원에 포함')+
       '<div class="growth">'+d.months.map(v=>toMonth(v.m,'<b>'+v.count+'명</b><i style="--fill:'+(v.count*4)+';height:'+(v.count/25*75)+'%"></i><span>'+v.m+'월</span>',v.m%3===0?'milestone':'')).join('')+'</div>'+
       '<div class="qrow">'+d.qs.map(v=>'<button data-to="'+(v.idx<=2?'first':'second')+'"><span>Q'+v.idx+'　'+v.from+'–'+v.to+'월</span><b>'+e(v.title)+'</b><span>월말 '+v.count+'명 '+right+'</span></button>').join('')+'</div>'+
-      '<div class="math"><b>1월 잔류 '+split.count+'명</b> + 2~12월 신규 '+(11*hist.goal)+'명 − 이동 예상 '+d.months.reduce((s,v)=>s+v.move,0)+'명 = <strong>연말 '+end.count+'명</strong></div><p class="foot">2월, 7월, 10월에 각 한 명이 이동한다고 가정했습니다. 월별 막대를 누르면 그달의 조직도가 열려요.</p>';
+      '<div class="math"><b>1월 잔류 '+split.count+'명</b> + 2~12월 신규 '+(11*hist.goal)+'명 − 이동 예상 '+d.months.reduce((s,v)=>s+v.move,0)+'명 = <strong>연말 '+end.count+'명</strong></div><p class="foot">이동 예상　2월, 7월, 10월 각 1명</p>';
   }
   function half(second=false){
     const part=second?d.months.slice(6):d.months.slice(0,6), qs=second?d.qs.slice(2):d.qs.slice(0,2);
-    return head(second?'하반기　/　7–12월':'상반기　/　1–6월',second?'9월에 두 번째 AOP, <em>12월에 첫 OP</em>':'6월까지 직속 5명 포함 <em>리더 15명</em>',second?'7월과 10월에 각 한 명이 이동해도 12월에 스물다섯 명이 남도록 키웁니다.':'분리 후 2월과 3월에 직속을 한 명씩 더 키워 다섯 팀을 만듭니다.')+
+    return head(second?'하반기　/　7–12월':'상반기　/　1–6월',second?'9월에 두 번째 AOP, <em>12월에 첫 OP</em>':'6월까지 직속 5명 포함 <em>리더 15명</em>',second?'7월과 10월에 각 1명 이동 예상':'2월과 3월에 직속 1명씩 육성')+
       '<div class="seasons">'+qs.map(qr=>'<section><div class="seasontop"><b>Q'+qr.idx+'</b><h2>'+e(qr.title)+'</h2><strong>'+qr.count+'명</strong></div><div class="weeklist">'+part.filter(v=>v.q===qr.idx).map(v=>toMonth(v.m,'<span>'+v.m+'월</span><div><h3>'+e(v.short)+'</h3><p>직속 '+v.first+'명 · 하위 '+(v.count-v.first)+'명'+(v.move?' · 1명 이동 예상':'')+'</p></div><b>'+v.count+'명</b>'+right)).join('')+'</div><div class="quarterplan"><b>기존 팀 계획</b><span>부킹 '+qr.b+'건　쇼업 '+qr.s+'건　첫 필드 '+qr.t+'명</span></div></section>').join('')+'</div>'+
-      '<div class="bottom"><p>각 월을 누르면 팀별 인원과 승급 목표를 볼 수 있어요.</p>'+link(second?'teams':'second',second?'다섯 팀의 성장 경로':'하반기 계획')+'</div>';
+      '<div class="bottom"><p>월말 리더 수　·　직속 포함</p>'+link(second?'teams':'second',second?'다섯 팀의 성장 경로':'하반기 계획')+'</div>';
   }
 
   function teams(){
     const selected=lead(team),members=group(team),end=rank(selected)[0],tot=members.length,[f,n]=span(selected.id,12);
     const snapshot=m=>members.filter(p=>p.start<=m);
-    return head('팀별 성장 경로','직속 다섯 명은 <em>어디까지 성장할까?</em>','각 팀은 목표 직급과 도전하는 달로 구분합니다. 총인원에는 그 팀을 이끄는 직속 리더 한 명이 포함돼요.')+
+    return head('팀별 성장 경로','직속 다섯 명은 <em>어디까지 성장할까?</em>','12월 기준　·　팀별 인원은 직속 리더 포함')+
       '<div class="teamsList">'+[1,2,3,4,5].map(i=>'<button data-team="'+i+'" aria-pressed="'+(team===i)+'" class="col'+i+'"><i></i><span>'+title(i)+'</span><b>'+group(i).length+'명</b></button>').join('')+'</div>'+
-      '<div class="teamBody"><div><h2>'+title(team)+(team===5?'':' 도전')+'</h2><p class="kicker">'+trail(selected)+'</p><div class="squad">'+members.map(p=>'<button data-piece="'+p.id+'" class="col'+team+' '+(p.parent?'':'boss')+'"><b>'+rank(p)[0]+'</b><small>'+(p.parent?rank(p)[1]+'월':'내 직속')+'</small></button>').join('')+'</div><p class="sumline">'+end+' 한 명이 이끄는 팀입니다. 그 아래 '+n+'명 중 '+f+'명이 직속입니다.</p></div><div class="teamTable"><h3>분기 말 인원과 직급</h3>'+d.qs.map(qr=>{
+      '<div class="teamBody"><div><h2>'+title(team)+(team===5?'':' 도전')+'</h2><p class="kicker">'+trail(selected)+'</p><div class="squad">'+members.map(p=>'<button data-piece="'+p.id+'" class="col'+team+' '+(p.parent?'':'boss')+'"><b>'+rank(p)[0]+'</b><small>'+(p.parent?rank(p)[1]+'월':'내 직속')+'</small></button>').join('')+'</div><p class="sumline">'+end+' 1명　·　직속 '+f+'명　·　그 아래 '+(n-f)+'명</p></div><div class="teamTable"><h3>분기 말 인원과 직급</h3>'+d.qs.map(qr=>{
       const s=snapshot(qr.to);
       return toMonth(qr.to,'<span>'+qr.to+'월</span><b>'+(s.length?s.length+'명':'준비 중')+'</b><span>'+roleCounts(s,qr.to).filter(x=>x[1]).map(([r,n])=>r+' '+n+'명').join(' · ')+'</span>'+right);
     }).join('')+'</div></div>'+
-    '<div class="bottom"><p>직급을 누르면 연말 조직도에서 해당 리더의 위치를 볼 수 있어요.</p>'+link('recruiting','월 '+hist.goal+'명 리쿠르팅 역산')+'</div>';
+    '<div class="bottom"><p></p>'+link('recruiting','월 '+hist.goal+'명 리쿠르팅 역산')+'</div>';
   }
   function recruiting(){
     const raw=early?hist.earlier:[hist.bookings,hist.shows,hist.fields,hist.leaders],target=raw.map(x=>Math.ceil(x*goal/raw[3])),weekly=Math.ceil(raw[0]*goal*12/(52*raw[3])),pct=(raw[1]*100/raw[0]).toFixed(1);
     const unit=['건','건','명','명'];
     return upper('개인 리쿠르팅　/　'+me+' 직접 부킹')+
     '<div class="recruitHead"><h1>한 달에 리더 <em>'+goal+'명</em>을 키우려면?</h1><div class="picker"><span>목표</span>'+[1,2,3].map(v=>'<button data-target="'+v+'" aria-pressed="'+(goal===v)+'">'+v+'명</button>').join('')+'</div></div>'+
-    '<p class="deck">'+hist.year+'년 '+(early?'상반기':'전체')+' 면접에서 승급일이 확인된 '+raw[3]+'명이 기준입니다. 각 단계의 기록에 '+goal+'/'+raw[3]+'을 곱한 뒤 올림했어요.</p>'+
+    '<p class="deck">'+hist.year+'년 '+(early?'상반기':'전체')+'　·　직접 부킹 후 승급 확인 '+raw[3]+'명</p>'+
     '<div class="funnel">'+['직접 부킹','쇼업','첫 필드','신규 리더'].map((label,i)=>'<div><h2>'+label+(i===2?' *':'')+'</h2><strong>'+fmt(target[i])+'<small>'+unit[i]+'</small></strong><span>'+(early?'상반기':'연간')+' '+fmt(raw[i])+unit[i]+(i===2?' 이상':'')+'</span>'+(i===3?'':right)+'</div>').join('')+'</div>'+
-    '<div class="interpret"><div><h3>주당 부킹 약 '+weekly+'건 · 쇼업 약 '+Math.ceil(raw[1]*goal*12/(52*raw[3]))+'건</h3><p>쇼업률은 '+pct+'%예요. '+hist.year+'년 개인 월 최대 부킹은 '+hist.peak+'건으로, 목표보다 '+Math.abs(target[0]-hist.peak)+'건 '+(target[0]>hist.peak?'적어요.':'많아요.')+' '+(early?'상반기 면접자는 모두 연말까지 6개월 이상 지났어요.':'최근 면접자는 승급까지 시간이 더 필요할 수 있어요.')+'</p></div><div><h3>첫 필드는 확인된 최소 인원입니다</h3><p>담당자와 출근이 확인된 기록만 셌어요. 승급까지는 몇 달이 걸릴 수 있습니다. 이 수치는 꾸준히 모집할 때의 개인 기준으로 팀 목표와 따로 봐요.</p></div></div>'+
+    '<div class="interpret"><div><h3>주당 부킹 '+weekly+'건 · 쇼업 '+Math.ceil(raw[1]*goal*12/(52*raw[3]))+'건</h3><p>쇼업률 '+pct+'%　·　개인 월 최고 '+hist.peak+'건</p></div><div><h3>리더 한 명당 부킹 '+Math.round(raw[0]/raw[3])+'건</h3><p>* 첫 필드는 출근 확인분만 집계</p></div></div>'+
+    '<details class="calc"><summary>계산 기준</summary><p>단계별 실적 × 목표 '+goal+'명 ÷ 승급 '+raw[3]+'명, 소수점 올림. 최근 면접자는 승급까지 시간이 더 걸릴 수 있습니다.</p></details>'+
     '<div class="bottom"><div class="picker period"><span>면접 기간</span><button data-base="all" aria-pressed="'+(!early)+'">연간 전체</button><button data-base="early" aria-pressed="'+early+'">상반기만</button></div>'+link('cases','실제 승급 경로 보기')+'</div>';
   }
   function cases(){
     const h=hist.cases,lag=h.map(c=>c.days).sort((a,b)=>a-b);
-    return head('개인 리쿠르팅　/　'+hist.year+'년 승급 기록','첫 필드에서 승급까지 <em>'+lag[0]+'일에서 '+lag.at(-1)+'일</em>',me+'이 직접 부킹하고 실제 면접에 참석한 뒤 첫 필드와 리더 승급일이 모두 확인된 사례입니다.')+
+    return head('개인 리쿠르팅　/　'+hist.year+'년 승급 기록','첫 필드에서 승급까지 <em>'+lag[0]+'일에서 '+lag.at(-1)+'일</em>',me+' 직접 부킹　·　면접, 첫 필드, 승급일 확인분')+
       '<div class="casesheet"><table><thead><tr>'+['면접 참석','첫 필드','리더 승급','첫 필드 → 승급','면접일 누적','승급일 누적','면접~승급 기간'].map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+h.map(c=>'<tr>'+[md(c.interview),md(c.first),md(c.hit),'<i style="--ratio:'+c.days/lag.at(-1)+'"></i>'+c.days+'일',c.atInterview+'건','<b>'+c.booked+'건</b>',c.range+'건'].map((x,i)=>'<td data-label="'+['면접 참석','첫 필드','리더 승급','첫 필드 → 승급','면접일 누적','승급일 누적','면접~승급 기간'][i]+'">'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+
-    '<div class="interpret"><div><h3>누적 부킹은 1월 1일부터 셌어요</h3><p>면접 예정일을 기준으로 그날까지 직접 잡은 면접 수예요. 마지막 열은 해당 면접일부터 승급일까지 양 끝 날짜를 포함한 부킹입니다. 각 기간은 겹칩니다.</p></div><div><h3>전체 부킹 '+(hist.bookings/hist.leaders).toFixed(0)+'건당 리더 한 명 확인</h3><p>인터뷰로그, 출근 기록, 승급 설문을 대조했어요. 면접일과 승급일이 확인되는 경로를 추적했어요. 첫 필드 담당자가 불명확하면 면접까지만 셌습니다.</p></div></div>'+
+    '<div class="interpret"><div><h3>연초 누적 부킹</h3><p>1월 1일부터 각 승급일까지</p></div><div><h3>기간 부킹</h3><p>해당 면접일부터 승급일까지 · 중복 기간 포함</p></div></div>'+
     '<div class="bottom"><p>'+hist.year+'년 인터뷰로그 · 워크북 현장 기록 · IC와 LR 설문</p>'+link('goals','승급 기준 보기')+'</div>';
   }
   function goals(){
-    return head('승급 기준　/　12월 목표','Owner 인원 기준은 <em>직속 5명 포함 15명</em>','기준을 확인할 때 승급 당사자는 빼고, 직속 리더는 전체 인원에 한 번만 셉니다.')+
-    '<div class="goalsgrid"><div><table><thead><tr><th>목표 직급</th><th>직속 최소</th><th>전체 최소</th><th>연말 목표</th></tr></thead><tbody>'+['TL','AOP','OP','Owner'].map((r,i)=>'<tr><td><b>'+r+'</b></td><td>'+d.thresholds[r][0]+'명</td><td>'+d.thresholds[r][1]+'명</td><td>'+(i===3?me:rows.filter(p=>rank(p)[0]===r).length+'명')+'</td></tr>').join('')+'</tbody></table><p class="foot">12월 전체 25명 중 LR 18명은 표에 포함되지 않아요. 승급 전에는 생산성과 개인 조건도 확인합니다.</p></div>'+
+    return head('승급 기준　/　12월 목표','Owner 인원 기준은 <em>직속 5명 포함 15명</em>','전체 인원 기준　·　직속 포함, 승급 당사자 제외')+
+    '<div class="goalsgrid"><div><table><thead><tr><th>목표 직급</th><th>직속 최소</th><th>전체 최소</th><th>연말 목표</th></tr></thead><tbody>'+['TL','AOP','OP','Owner'].map((r,i)=>'<tr><td><b>'+r+'</b></td><td>'+d.thresholds[r][0]+'명</td><td>'+d.thresholds[r][1]+'명</td><td>'+(i===3?me:rows.filter(p=>rank(p)[0]===r).length+'명')+'</td></tr>').join('')+'</tbody></table><p class="foot">승급 전 확인　·　생산성, 개인 조건</p></div>'+
       '<div class="milestones">'+[['6월','Owner 인원 기준','내 직속 5명과 하위 리더 10명을 키웁니다.'],['9월','두 번째 AOP','직속 3명을 포함해 다섯 명을 키운 리더가 AOP에 도전합니다.'],['12월','Owner와 첫 OP','OP 후보가 직속 4명을 포함해 10명을 키우면 그 팀은 11명이 됩니다.']].map(([m,r,t])=>'<div><b>'+m+'</b><div><h3>'+r+'</h3><p>'+t+'</p></div></div>').join('')+'</div></div>'+
-      '<div class="math"><b>연말 이후 첫 OP가 독립하면</b>　내 팀 19명 + 독립팀 6명</div><p class="foot">OP와 하위 5명이 함께 이동하는 경우입니다. 남은 직속 리더 수가 5명 이상인지 다시 확인해요.</p>';
+      '<div class="math"><b>연말 이후 첫 OP가 독립하면</b>　내 팀 19명 + 독립팀 6명</div><p class="foot">독립팀은 OP 1명과 하위 리더 5명. 분리 후 직속 5명 유지 여부 확인.</p>';
   }
   const routes={cover:()=>cover(false),start,tree,road,first:()=>half(false),second:()=>half(true),teams,recruiting,cases,goals,finish:()=>cover(true)};
   function stop(){if(timer!==null)clearInterval(timer);timer=null}

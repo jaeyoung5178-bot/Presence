@@ -420,7 +420,7 @@ function annualPage(slide, d, v, pptx, index, count, logoData) {
       head('다섯 팀의 승급 일정과 분기별 인원');
       const groups=a.labels.map((label,i)=>{const team=a.plan.filter(p=>Number(p.id[0])===i+1);return [label,...a.qs.map(q=>{const size=team.filter(p=>p.start<=q.to).length;return size?cm(size):'준비 중'}),['OP','AOP','TL','LR'].map(r=>[r,team.filter(p=>roleAt(p)===r).length]).filter(row=>row[1]).map(row=>row.join(' ')).join(' · ')]});
       table(slide,['직속 리더 목표','3월','6월','9월','12월','연말 직급별 인원'],groups,.7,1.68,[2.28,1.26,1.18,1.18,1.18,4.85],{fontSize:14,rowH:.63,footer:['전체',...a.qs.map(q=>cm(q.count)),owner+' 제외']});
-      note('시점과 목표 직급으로 팀을 구분합니다. 각 팀의 인원은 팀을 이끄는 직속 리더를 포함합니다.');return;
+      note('팀별 인원은 직속 리더 포함');return;
     }
     case 'recruiting':{
       head('직접 부킹으로 월 '+cm(hist.goal)+'의 리더를 키우려면');
@@ -432,14 +432,14 @@ function annualPage(slide, d, v, pptx, index, count, logoData) {
         ['상반기 면접만 사용',...hist.earlier.map((n,i)=>format(Math.ceil(n*hist.goal/hist.earlier[3]),i))]
       ],.7,2.25,[3.13,2.2,2.2,2.2,2.2],{fontSize:17,rowH:.64});
       topic('매주 약 '+num(Math.ceil(hist.bookings*hist.goal*12/(hist.leaders*52)))+' 부킹, '+num(Math.ceil(hist.shows*hist.goal*12/(hist.leaders*52)))+' 쇼업이 필요합니다.',5.18);
-      note('각 단계를 따로 역산해 올림했습니다. 첫 필드는 기록으로 확인된 최소치입니다. 최근 면접자는 승급까지 더 걸릴 수 있어요.');return;
+      note('첫 필드는 출근 확인분 기준　·　월별 개인 목표');return;
     }
     case 'cases':{
       head('면접일에서 승급일까지의 부킹 기록');
       topic('직접 부킹한 사람 중 리더가 된 세 사례입니다.');
       table(slide,['면접','첫 필드','승급일','필드부터 승급','승급일 누적','면접~승급 기간'],hist.cases.map(c=>[md(c.interview),md(c.first),md(c.hit),c.days+'일',num(c.booked),num(c.range)]),.7,2.39,[1.43,1.58,1.62,2.36,2.35,2.59],{fontSize:16,rowH:.66});
       topic('전체 직접 부킹 '+num(hist.bookings)+'에서 리더 '+cm(hist.leaders)+'의 승급일을 확인했어요.',5.4);
-      note('누적은 1월 1일부터 승급일까지, 마지막 열은 면접일부터 승급일까지입니다. 기간이 겹쳐 합산하지 않습니다.');return;
+      note('누적 부킹은 1월 1일부터, 기간 부킹은 개인별 면접일부터 승급일까지 집계');return;
     }
     case 'goals':{
       head('Owner 인원 기준은 직속 5명 포함 15명입니다');

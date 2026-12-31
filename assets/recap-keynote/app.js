@@ -1,4 +1,4 @@
-import {annualSections,readAnnualPlan,mountAnnual} from './annual-plan.js?v=20261231-mp';
+import {annualSections,readAnnualPlan,mountAnnual} from './annual-plan.js?v=20261231-final';
 import * as M from './model.js?v=20261205-overview-goal2';
 import {gateway, allowed, shareReader} from './cloud.js?v=20261205-overview-goal2';
 
@@ -166,9 +166,7 @@ function ownerHistory() {
 function ownerNote(t, earlier) {
   const basis=t.rejectSales ?? t.sales, coverage=t.partialReject || t.incomeComplete===false;
   const count=basis!=null && t.reject!=null ? ' ('+fmt(t.reject)+'건 ÷ '+fmt(basis)+'건)' : '';
-  const note=earlier?.counts.size
-    ? '4개월 전 '+Number(earlier.month.slice(5))+'월 실적은 비교용입니다. 당시 실적이 많거나 이번 달 실적이 줄면 비중이 커질 수 있어요.'
-    : '과거에 시작한 후원과 즉시 취소가 함께 반영됩니다. 이번 달 실적이 줄면 비중이 커질 수 있어요.';
+  const note=comparisonRows(earlier).length?'4개월 전 '+Number(earlier.month.slice(5))+'월 세일즈 · 필드 기록 확인분':'';
   return `<div class="table-note sales-reference-note owner-basis" data-private-recap><span><b>순차감 비중</b> = (리젝 − 리섭) ÷ 당월 정산 확인 실적${count}${coverage?'　* 일부 정산 확인 중':''}</span><span>${note}</span></div>`;
 }
 function renderSales() {
@@ -233,24 +231,22 @@ function compareDeductions(){
   const prior=Number(earlier.month.slice(5))+'월', current=Number(month.slice(5))+'월';
   const raw=association(pairs,'raw'), net=association(pairs,'net');
   const result=n=>n==null?'산출 보류':(n<-.005?'−':n>=.005?'+':'')+Math.abs(n).toFixed(2);
-  const relation=raw==null?'비교할 인원이나 값의 차이가 충분하지 않아 상관계수는 표시하지 않아요.':
-    Math.abs(raw)<.1?'두 수치 사이에 뚜렷한 직선 관계가 보이지 않아요.':
-    prior+' 실적이 많을수록 '+current+' 리젝 건수도 '+(raw>0?'많은':'적은')+' 경향이 있어요.';
+  const relation=prior+' 세일즈 × '+current+' 리젝';
   const max=k=>Math.max(4,Math.ceil(Math.max(...pairs.map(p=>p[k]))/4)*4);
   const sx=max('sales'), sy=max('raw');
   const ticks=[0,1,2,3,4].map(i=>`<path d="M38 ${222-i*49}H432" stroke="#5c7490" opacity=".42"/><text x="26" y="${228-i*49}" text-anchor="end">${sy*i/4}</text><text x="${38+i*98.5}" y="246" text-anchor="middle">${sx*i/4}</text>`).join('');
   const points=pairs.map(p=>`<circle cx="${38+394*p.sales/sx}" cy="${222-196*p.raw/sy}" r="6" fill="#69ded1" stroke="#10253e" stroke-width="1"><title>${esc(p.name)} · ${p.sales}건, 리젝 ${p.raw}건</title></circle>`).join('');
   const body=pairs.map(p=>`<tr><td>${esc(p.name)}</td><td>${fmt(p.sales)}</td><td>${fmt(p.raw)}</td><td>${fmt(p.net)}</td></tr>`).join('');
   openModal('4개월 전 세일즈와 이번 달 리젝',`<section class="deduction-detail pair-review" data-private-recap>
-    <p><b>두 달의 기록을 확인한 ${pairs.length}명</b> · ${relation}</p>
+    <p><b>비교 대상 ${pairs.length}명</b> · ${relation}</p>
     <div class="pair-graphic">
       <figure><figcaption>세로　${current} 리젝(건)</figcaption>
         <svg viewBox="0 0 450 260" role="img" aria-label="${prior} 세일즈와 ${current} 리젝 비교. 각 점의 값은 표에서 확인할 수 있어요.">${ticks}${points}</svg>
         <figcaption>가로　${prior} 세일즈(건)</figcaption></figure>
       <table aria-label="두 달 모두 기록이 확인된 인원"><thead><tr><th>리더</th><th>${prior} 실적</th><th>${current} 리젝</th><th>순차감</th></tr></thead><tbody>${body}</tbody></table>
     </div>
-    <p class="pair-readout">피어슨 상관계수　<b>리젝 ${result(raw)}</b>　<b>순차감 ${result(net)}</b></p>
-    <p class="owner-period">점 하나는 한 사람입니다. ${prior} 실적은 ${earlier.start.replaceAll('-','.')} ~ ${earlier.end.replaceAll('-','.')} 필드 기준이에요. +1에 가까울수록 두 수치가 함께 커지는 경향이 있어요. 즉시 취소와 이전 달 후원이 섞여 있어 ${prior} 후원의 취소율은 알 수 없어요. 순차감은 리젝에서 리섭을 뺀 건수입니다.</p>
+    <p class="pair-readout">상관계수　<b>리젝 ${result(raw)}</b>　<b>순차감 ${result(net)}</b></p>
+    <p class="owner-period">${prior} 실적　${earlier.start.replaceAll('-','.')} ~ ${earlier.end.replaceAll('-','.')}　·　순차감 = 리젝 − 리섭</p>
   </section>`,null);
 }
 let activePlan=null, planState={};
@@ -534,7 +530,7 @@ function navigate(index,options={}){
 function setPresent(value){presenting=value;if(value){setEditing(false);$('#docMenu').hidden=true;}document.body.classList.toggle('presenting',value);$('#presentControls').hidden=!value;renderCanvas();if(!value&&document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});if(value){$('#canvas').setAttribute('tabindex','-1');$('#canvas').focus({preventScroll:true});}else $('[data-action="present"]').focus();}
 async function openViewer(){if(!draft)return;if((dirty||!draft.revision)&&!await save())return;location.href=`recap-view.html?month=${encodeURIComponent(month)}${hasYearPlan()?'&present=1'+annualHash(view()):''}`;}
 let exportingPptx=false;
-async function downloadPptx(){if(!draft||exportingPptx)return;rebuildViews();const snapshot={draft:copy(draft),views:copy(views),month},unsaved=!readOnly&&(dirty||!draft.revision),button=$('[data-action="export-pptx"]');exportingPptx=true;if(button){button.disabled=true;button.textContent='PPTX 생성 중…';}toast(unsaved?'현재 편집 내용으로 PPTX를 만듭니다. 클라우드 저장은 저장 버튼을 사용하세요.':'리캡 PPTX를 만들고 있습니다.');try{const {exportPptx}=await import('./pptx-export.js?v=20261231-annual1');await exportPptx(snapshot);toast(unsaved?'현재 편집 내용의 PPTX를 내려받았습니다.':'저장된 리캡 PPTX를 내려받았습니다.');}finally{exportingPptx=false;if(button){button.disabled=false;button.textContent='PPT로 저장';}}}
+async function downloadPptx(){if(!draft||exportingPptx)return;rebuildViews();const snapshot={draft:copy(draft),views:copy(views),month},unsaved=!readOnly&&(dirty||!draft.revision),button=$('[data-action="export-pptx"]');exportingPptx=true;if(button){button.disabled=true;button.textContent='PPTX 생성 중…';}toast(unsaved?'현재 편집 내용으로 PPTX를 만듭니다. 클라우드 저장은 저장 버튼을 사용하세요.':'리캡 PPTX를 만들고 있습니다.');try{const {exportPptx}=await import('./pptx-export.js?v=20261231-annual2');await exportPptx(snapshot);toast(unsaved?'현재 편집 내용의 PPTX를 내려받았습니다.':'저장된 리캡 PPTX를 내려받았습니다.');}finally{exportingPptx=false;if(button){button.disabled=false;button.textContent='PPT로 저장';}}}
 async function action(button){const {action:act,id,kind,index}=button.dataset;if(act==='pair-compare'){compareDeductions();return;}if(act==='deduction-basis'){showDeductionBasis();return;}if(isPublishedReader&&!['page','chapter','prev','next','ic-prev','ic-next','present','exit-present','fullscreen','menu','close-dialog','retry-load','logout'].includes(act))return;if(readOnly&&!['page','chapter','prev','next','ic-prev','ic-next','present','exit-present','fullscreen','menu','close-dialog','retry-load','open-draft','export','export-pptx','logout'].includes(act))return;switch(act){case 'save':await save();break;case 'page':navigate(Number(index));break;case 'chapter':navigate(views.findIndex(v=>v.c===Number(index)));break;case 'ic-prev':case 'ic-next':{const list=views.map((v,i)=>({v,i})).filter(x=>x.v.id==='ic'&&!x.v.kind),at=list.findIndex(x=>x.i===page),next=list[at+(act==='ic-next'?1:-1)];if(next)navigate(next.i);break;}case 'prev':navigate(page-1);break;case 'next':navigate(page+1);break;case 'edit':setEditing(!editing);break;case 'close-edit':setEditing(false);break;case 'present':if(isViewer||readOnly)setPresent(true);else await openViewer();break;case 'exit-present':setPresent(false);break;case 'fullscreen':if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen?.();break;case 'menu':$('#docMenu').hidden=!$('#docMenu').hidden;button.setAttribute('aria-expanded',String(!$('#docMenu').hidden));if(!$('#docMenu').hidden)$('#docMenu button').focus();break;case 'close-dialog':closeModal();break;case 'retry-load':await loadMonth(month);break;case 'open-draft':{const url=new URL('recap-keynote.html',location.href);url.searchParams.set('month',month);location.href=url;break;}case 'add-record':editRecord(kind);break;case 'edit-record':editRecord(kind,id);break;case 'delete-record':confirmAction('기록 삭제','선택한 기록을 이달의 리캡에서 삭제합니다.',()=>{setRecords(kind,records(kind).filter(r=>r.id!==id));changed();render();},'삭제');break;case 'member-team':memberTeam(id);break;case 'callback-auto':callbackAutomatic(id);break;case 'ic-plan':icPlan(id);break;case 'tree-add':treeAdd(id);break;case 'tree-choice-existing':treeEditor(null,false,id);break;case 'tree-choice-planned':treeEditor(null,true,id);break;case 'tree-edit':treeEditor(id);break;case 'tree-delete':{const node=draft[editableTreeKey()].find(n=>n.id===id);if(!node?.planned)break;confirmAction('추가 예정 노드 삭제',`${node.name} 노드를 삭제합니다. 연결된 하위 노드는 상위 리더에게 연결됩니다.`,()=>{draft[editableTreeKey()].forEach(n=>{if(n.parent===id)n.parent=node.parent||null});draft[editableTreeKey()]=draft[editableTreeKey()].filter(n=>n.id!==id);changed();render();},'삭제');break;}case 'refresh':await refreshSource();break;case 'reload-tree':await auditTreeSource();break;case 'export-pptx':await downloadPptx();break;case 'share':await openShare();break;case 'share-revoke':confirmAction('공유 해제','이 링크로는 더 이상 리캡을 볼 수 없게 됩니다.',async()=>{await api.removeShare(draft.shareToken);delete draft.shareToken;changed();await save();toast('공유를 해제했습니다.');},'공유 해제');break;case 'share-copy':{const input=$('#shareLink');try{await navigator.clipboard.writeText(input.value);toast('공유 링크를 복사했습니다.');}catch{input.select();document.execCommand('copy');toast('공유 링크를 복사했습니다.');}break;}case 'le-pick':{if(!editing)setEditing(true);const el=byPath(id);if(el){leSelect(el);el.scrollIntoView({block:'nearest'});lePlaceBar();}break;}case 'le-restore':{const L=pageLayout();delete L[id];if(draft.layout&&!Object.keys(L).length)delete draft.layout[layoutKey(view()?.key)];changed();renderCanvas();renderEditor();break;}case 'layout-reset-page':confirmAction('이 페이지 배치 원래대로','이 페이지에서 직접 바꾼 글자·크기·위치를 모두 되돌립니다.',()=>{if(draft.layout)delete draft.layout[layoutKey(view()?.key)];changed();renderCanvas();},'되돌리기');break;case 'export':{const blob=new Blob([JSON.stringify(draft,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`Presence-Team-Recap-${month}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('리캡 JSON 파일을 내보냈습니다.');break;}case 'import':$('#importFile').click();break;case 'publish':confirmAction('발표본 게시','현재 리캡을 저장하고 이달의 발표본으로 게시합니다. 이후 편집은 재게시하기 전까지 발표본에 반영되지 않습니다.',async()=>{if(!(await save()))return;await api.publish(copy(draft));toast('발표본을 게시했습니다.');},'저장하고 게시');break;case 'logout':if(dirty)confirmAction('로그아웃','현재 수정본은 이 기기에 남아 있습니다. 클라우드에 저장하려면 취소한 뒤 저장을 눌러 주세요.',async()=>{await api.logout();location.reload();},'로그아웃');else{await api.logout();location.reload();}break;}}
 
 document.addEventListener('click',async e=>{const button=e.target.closest('button[data-action]');if(!button||button.disabled)return;try{if(!['menu','close-dialog'].includes(button.dataset.action)){$('#docMenu').hidden=true;$('[data-action="menu"]').setAttribute('aria-expanded','false');}await action(button);}catch(error){toast(error.message||'작업 중 오류가 발생했습니다.');}});
