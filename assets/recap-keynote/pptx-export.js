@@ -943,7 +943,8 @@ export function buildPptx({draft,views,month,logoData,planMedia,clockData,goalSh
   pptx._recapConnections=[];
   const annualFlow=pages.some(v=>v.id==='annual');
   const sheet=pages.some(v=>v.id==='annual' && v.kind==='personal') && goalSheet?.year===d.sourceNotes?.annualPlan?.year?goalSheet:null;
-  if(sheet && pages.every(v=>v.id==='annual')){
+  const standalone=pages.every(v=>v.id==='annual');
+  if(sheet && standalone){
     pptx.subject='Business Goals / Personal Goals';
     // In the full recap the current team introduces the plan. A standalone deck opens on the cover.
     if(pages[0]?.kind==='current' && pages[1]?.kind==='cover' && pages[2]?.kind==='axes')pages.splice(2,0,pages.shift());
@@ -953,7 +954,9 @@ export function buildPptx({draft,views,month,logoData,planMedia,clockData,goalSh
       const journey=d.sourceNotes?.annualPlan?.ownerPath;
       if(journey?.edition===2){
         ownerPage(slide,d,v,pptx,index,pages.length,planMedia,sheet);
-        slide.addNotes(sheet?.notes?.[v.kind]||journey.notes?.[v.kind]||v.title);
+        // The recap introduces the current team before the cover, so its spoken transitions may differ.
+        const recapCue=standalone?null:sheet?.recapNotes?.[v.kind];
+        slide.addNotes(recapCue||sheet?.notes?.[v.kind]||journey.notes?.[v.kind]||v.title);
         return;
       }
       annualPage(slide,d,v,pptx,index,pages.length,planMedia);
