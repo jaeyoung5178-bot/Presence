@@ -676,6 +676,15 @@ const journeyStyles=`.paper.journey:not(.tree){--amber:#e9c78f;--cool:#adbed1;--
  .journey .smalltree .kids span{display:flex;align-items:center;flex-direction:column;font-size:13px;color:var(--muted)}
  .journey .smalltree .kids .pin{filter:grayscale(1);width:30px;height:30px}
  .journey .smalltree .kids i{display:block;border-left:1px solid #7c96b3;height:12px;margin:3px 0}
+ .journey .smalltree .kids .siblings{display:flex;flex-direction:row;align-items:flex-start;justify-content:center;position:relative;width:126px;gap:6px}
+ .journey .smalltree .kids .siblings .pin{width:26px;height:26px}
+ .journey .smalltree .kids:has(.siblings)>span:has(.siblings){order:1;flex-basis:100%;flex-direction:row;justify-content:flex-start;font-weight:700;color:#f6e5c7;gap:4px}
+ .journey .smalltree .kids:has(.siblings)>span:has(.siblings)>.pin{filter:saturate(.5)}
+ .journey .smalltree .kids span:has(.siblings)>i{border:0;border-top:1px solid #7c96b3;height:0;flex:1;max-width:36px;margin-right:-4px}
+ .journey .smalltree .kids .siblings>span{font-weight:500;min-width:48px}
+ .journey .smalltree .kids span:has(.siblings)>.siblings:after{content:'';width:5px;height:5px;transform:rotate(45deg);position:absolute;top:calc(50% - 3px);left:-4px;border-right:1px solid #7c96b3;border-top:1px solid #7c96b3}
+ .journey .smalltree .kids:has(.siblings)>span:not(:has(.siblings)){flex:0 0 max(54px,24%)}
+ .journey .smalltree .kids:has(.siblings){gap:13px 8px}
  .paper.journey.cover,.paper.journey.finish{padding:31px 24px;min-height:max(590px,120cqw);background:#030f25}
  .journey .closingArt{top:auto;bottom:0;height:56%;object-fit:cover;object-position:88% center;mask-image:linear-gradient(transparent,#000 20%)}
  .journey.cover .plogo,.journey.finish .plogo{width:80px}
@@ -1161,7 +1170,13 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
       return {edge,pos}
     });
     const childList=id=>a.nodes.map((r,j)=>({...r,j})).filter(r=>r.parent===id);
-    const mini='<div class="smalltree"><div class="parent">'+portrait()+'<b>'+me+' '+e(a.nodes[0].role)+'</b></div>'+childList(0).map(r=>'<div class="side"><div class="line">'+portrait()+'<strong>'+(r.name?e(r.name)+' ':'')+e(r.role)+' · 리더 '+r.total+'명</strong></div>'+(r.total>1?'<div class="kids">'+childList(r.j).map(k=>'<span>'+portrait()+(k.name?e(k.name)+' ':'')+e(k.role)+childList(k.j).map(s=>'<i></i>'+portrait()+(s.name?e(s.name)+' ':'')+e(s.role)).join('')+'</span>').join('')+'</div>':'')+'</div>').join('')+'</div>';
+    const subordinates=id=>{
+      const kids=childList(id);
+      if(!kids.length)return '';
+      const entries=kids.map(s=>'<span>'+portrait()+(s.name?e(s.name)+' ':'')+e(s.role)+'</span>').join('');
+      return '<i></i>'+(kids.length===1?entries:'<span class="siblings" role="group">'+entries+'</span>');
+    };
+    const mini='<div class="smalltree"><div class="parent">'+portrait()+'<b>'+me+' '+e(a.nodes[0].role)+'</b></div>'+childList(0).map(r=>'<div class="side"><div class="line">'+portrait()+'<strong>'+(r.name?e(r.name)+' ':'')+e(r.role)+' · 리더 '+r.total+'명</strong></div>'+(r.total>1?'<div class="kids">'+childList(r.j).map(k=>'<span>'+portrait()+(k.name?e(k.name)+' ':'')+e(k.role)+subordinates(k.j)+'</span>').join('')+'</div>':'')+'</div>').join('')+'</div>';
     return head('현재 조직도　'+e(pathData.asOf),'지금 우리 팀에는 <em>리더 '+d.actual.count+'명</em>이 있습니다')+
       '<div class="jorg"><svg viewBox="0 0 1000 370" preserveAspectRatio="none" aria-hidden="true">'+loc.filter(x=>x.edge).map(x=>'<path d="'+x.edge+'"/>').join('')+'</svg>'+loc.map(x=>x.pos).join('')+
       '<div class="jcall">'+[['내 직속',d.actual.first],['그 아래',d.actual.count-d.actual.first],['리더 합계',d.actual.count]].map(([k,x])=>'<span>'+k+'<b>'+x+'명</b></span>').join('')+'</div></div>'+mini+

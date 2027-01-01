@@ -1,4 +1,4 @@
-import {clone, validate, recruitingSummary, workbookTreeAudit, mergeRecapFinancialSource} from './model.js?v=20270101-close2';
+import {clone, validate, recruitingSummary, workbookTreeAudit, mergeRecapFinancialSource} from './model.js?v=20270101-close3';
 
 const CFG = {
   apiKey:'AIzaSyCYKKnK8myrSM-eip9HEJxYRq_hzpfPUY0',
@@ -55,8 +55,8 @@ function withoutTraining(record) {
   if (!record || typeof record!=='object' || Array.isArray(record)) return record;
   let result=record;
   const notes=record.sourceNotes;
-  if (notes && ['trainingStarters','annualPlan','recruitingPlan'].some(key=>Object.hasOwn(notes,key))) {
-    const {trainingStarters,annualPlan,recruitingPlan,...sourceNotes}=notes;
+  if (notes && ['trainingStarters','annualPlan','recruitingPlan','teamTreeRoles'].some(key=>Object.hasOwn(notes,key))) {
+    const {trainingStarters,annualPlan,recruitingPlan,teamTreeRoles,...sourceNotes}=notes;
     result={...record,sourceNotes};
   }
   if(record.currentTreeSource?.privateNames&&Array.isArray(record.currentTree)){
