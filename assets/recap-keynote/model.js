@@ -477,6 +477,75 @@ export function rejectionTrend(draft = {}) {
   return {rows,combined,people,...rejectionTrendGroups(draft,people)};
 }
 
+// A PR start is a first training date. Interview bookings and first field
+// attendance use their own dates and must never be inferred from this list.
+const personName = /^[\p{L}·.'-]{1,30}$/u;
+function validTrainingDay(month,date) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date.slice(0,7)!==month) return false;
+  const d=new Date(date+'T00:00:00Z');
+  return !isNaN(d.valueOf()) && d.toISOString().slice(0,10)===date;
+}
+export function parseTrainingList(draft, text) {
+  const month=draft.month, rows=[], people=new Map();
+  const leaders=new Set([...arr(draft.roster),...arr(draft.members)].filter(p=>p.role && p.role!=='IC').map(p=>p.name));
+  for (const [i,line] of String(text).split(/\r?\n/).entries()) {
+    if (!line.trim()) continue;
+    const [day,name,leader,...rest]=line.trim().split(/\s+/);
+    const mark=rest.at(-1)==='잔류' ? rest.pop() : '';
+    const field=rest[0], firstField=field&&/^\d{1,2}$/.test(field)?month+'-'+field.padStart(2,'0'):field;
+    const date=/^\d{1,2}$/.test(day) ? month+'-'+day.padStart(2,'0') : day;
+    if (rest.length>1 || (field && (!validTrainingDay(month,firstField) || firstField<date)) || !name || !leader || !validTrainingDay(month,date) || !personName.test(name) || !personName.test(leader))
+      throw new Error((i+1)+'번째 줄을 확인해 주세요. 교육일, 신입 이름, 담당 리더, 첫 필드일 순으로 확인해 주세요.');
+    if (!leaders.has(leader)) throw new Error((i+1)+'번째 줄의 담당 리더를 이달 팀 명단에서 찾을 수 없어요.');
+    const prior=people.get(name);
+    if (prior && (prior.date!==date || prior.leader!==leader || (firstField && prior.firstField && prior.firstField!==firstField))) throw new Error((i+1)+'번째 줄에 같은 이름의 교육일이나 담당 리더가 달라요.');
+    if (prior && firstField) prior.firstField=firstField;
+    if (prior && mark) prior.retained=true;
+    if (!prior) {
+      const row={date,name,leader,kind:'PR',...(firstField?{firstField}:{}),...(mark?{retained:true}:{})};
+      people.set(name,row);rows.push(row);
+    }
+  }
+  if (!rows.length) throw new Error('확인된 PR 스타터를 한 명 이상 입력해 주세요.');
+  return {month,rows:rows.sort((a,b)=>a.date.localeCompare(b.date))};
+}
+export function trainingMovement(draft) {
+  const events=reportEvents(draft);
+  const start=num(draft.qc?.startCount);
+  const ordered=[...events].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const person=e=>({name:e.name,date:e.date,detail:[e.reason,e.action,e.owner].filter(Boolean).join(' · ')});
+  const ins=ordered.filter(e=>e.type==='In').map(person);
+  const outs=ordered.filter(e=>!['In','Retain'].includes(e.type)).map(person);
+  return {start,ins,outs,end:start==null?null:start+ins.length-outs.length};
+}
+
+export function trainingReport(draft) {
+  const source=draft?.sourceNotes?.trainingStarters;
+  if (!source || source.month!==draft.month) return null;
+  const people=new Set(), groups=new Map(), days=new Map(), retained=[], fields=[];
+  for (const row of arr(source.rows)) {
+    if (row?.kind!=='PR' || !validTrainingDay(draft.month,row.date) ||
+        typeof row.name!=='string' || typeof row.leader!=='string' ||
+        !personName.test(row.name) || !personName.test(row.leader) || people.has(row.name)) continue;
+    const {name,date,leader}=row;
+    people.add(name);
+    if (row.retained===true) retained.push(name);
+    if (row.firstField && validTrainingDay(draft.month,row.firstField) && row.firstField>=date)
+      fields.push({name,leader,trainingDate:date,date:row.firstField,elapsed:(Date.parse(row.firstField)-Date.parse(date))/86400000});
+    if (!groups.has(leader)) groups.set(leader,{leader,count:0,byDay:{}});
+    const group=groups.get(leader);
+    group.count++;
+    (group.byDay[date]??=[]).push(name);
+    days.set(date,(days.get(date)||0)+1);
+  }
+  if (!people.size) return null;
+  const leaders=[...groups.values()].sort((a,b)=>b.count-a.count);
+  const dates=[...days.keys()].sort().map(date=>({
+    date,label:Number(date.slice(5,7))+'월 '+Number(date.slice(8))+'일',count:days.get(date)
+  }));
+  return {total:people.size,leaders,dates,retained,fields:fields.sort((a,b)=>a.date.localeCompare(b.date))};
+}
+
 export function recruitingSummary(input, month = '') {
   const rows = arr(Array.isArray(input) ? input : input?.rows).map(row => {
     const booking = num(row.booking ?? row.booked), showup = num(row.showup), starter = num(row.starter ?? row.starters);

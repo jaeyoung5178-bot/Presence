@@ -1,4 +1,4 @@
-import {clone, validate, recruitingSummary, workbookTreeAudit, mergeRecapFinancialSource} from './model.js?v=20270101-pay1';
+import {clone, validate, recruitingSummary, workbookTreeAudit, mergeRecapFinancialSource} from './model.js?v=20270101-start1';
 
 const CFG = {
   apiKey:'AIzaSyCYKKnK8myrSM-eip9HEJxYRq_hzpfPUY0',
@@ -49,6 +49,15 @@ function readWithin(promise, label, ms = 18000) {
 }
 
 // Only this gateway touches Firebase. Workbook source paths are read-only here.
+// The named PR register belongs to the owner copy only.
+function withoutTraining(record) {
+  if (!record) return record;
+  if (record.draft) return {...record,draft:withoutTraining(record.draft)};
+  if (!record.sourceNotes?.trainingStarters) return record;
+  const {trainingStarters,...sourceNotes}=record.sourceNotes;
+  return {...record,sourceNotes};
+}
+
 export function gateway(options = {}) {
   const readerOnly = options.readerOnly === true;
   const loginAllowed = readerOnly ? allowedReader : allowed;
@@ -167,6 +176,9 @@ export function gateway(options = {}) {
         else {values[i] = null;warnings.push(`${paths[i]} 목록을 불러오지 못했습니다. 다시 시도해 주세요.`);}
       });
       if (values.every(v => v === null)) throw error('recap/load',warnings.join('\n'));
+      if (current.uid!=='admin' && values[0]) {
+        for (const key of Object.keys(values[0])) values[0][key]=withoutTraining(values[0][key]);
+      }
       return {saved:values[0],published:values[1],warnings};
     },
     async auditTree() {
@@ -240,7 +252,8 @@ export function gateway(options = {}) {
       state.sourceWarnings = [...new Set(warnings)];
       state.sourceComplete = sourceComplete;
       state.current = clone(current);
-      return {state,saved:documents[`recaps/keynote/${month}`] || null,
+      const saved=documents[`recaps/keynote/${month}`] || null;
+      return {state,saved:actor.uid==='admin'?saved:withoutTraining(saved),
         legacy:documents[`recaps/monthly/${month}`] || null,
         published:documents[`recaps/published/${month}`] || null,warnings:state.sourceWarnings,sourceComplete};
     },
@@ -313,7 +326,7 @@ export function gateway(options = {}) {
       const reference = f.db.ref(f.database,`recaps/published/${draft.month}`);
       const pinned = await pinSnapshot(reference,'발행 리캡');
       try {
-        const snapshot = clone(draft), publishedAt = Date.now(), recruiting = recruitingSummary(draft.recruiting);
+        const snapshot = withoutTraining(clone(draft)), publishedAt = Date.now(), recruiting = recruitingSummary(draft.recruiting);
         const result = await f.db.runTransaction(reference,previous => {
           if (generation !== token || !allowed(current)) return undefined;
           // Preserve old monthly archive fields while attaching the new frozen keynote snapshot.
