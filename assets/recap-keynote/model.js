@@ -14,6 +14,46 @@ export const views = [
   {id:'promotion',c:7,title:'Promotion'}, {id:'overview',c:8,title:'Next Month'},
 ];
 
+// Callback attendance follows the workbook calendar, independently of the payroll weeks.
+// Registration can lag the first field. Only an actual, checked field record counts.
+export function callbackFieldDates(state,month,people,sales=flatSales(state?.sales)) {
+  if (!monthValid(month) || state?.sales==null) return null;
+  const inMonth=sales.filter(row=>row.date.slice(0,7)===month && isField(row));
+  return Object.fromEntries(people.map(person=>{
+    const id=person.id||person.uid, uid=person.uid||id;
+    const firstField=arr(state.users?.[uid]?.surveys).map(s=>dateOnly(s?.answers?.firstField)).find(Boolean);
+    const since=firstField||dateOnly(person.join);
+    const dates=new Set();
+    for (const row of inMonth) {
+      const who=row.uid||row.memberUid;
+      if (who ? who!==uid : nk(row.name)!==nk(person.name)) continue;
+      if (since && row.date<since) continue;
+      dates.add(Number(row.date.slice(-2)));
+    }
+    return [id,[...dates].sort((a,b)=>a-b)];
+  }));
+}
+
+export function callbackCalendarFor(state,month,roster,sales) {
+  const dates=callbackFieldDates(state,month,roster,sales);
+  const end=dateString(new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),0)));
+  return {month,start:month+'-01',end,available:dates!==null,
+    days:Object.fromEntries(Object.entries(dates||{}).map(([id,list])=>[id,list.length]))};
+}
+
+// The day-by-day grid is derived in the owner's session, never added to shared snapshots.
+export function callbackChecklist(draft,state) {
+  const members=callbackMembers(draft);
+  const dates=callbackFieldDates(state,draft.month,members);
+  const rows=members.map(m=>{
+    const days=callbackDays(draft,m), submitted=num(draft.callbacks?.[m.id]), daySource=callbackDaySource(draft,m);
+    return {id:m.id,name:m.name,role:m.role||'',days,submitted,rate:ratio(submitted,days),daySource,
+      dates:daySource==='automatic' && dates?.[m.id]?.length===days?dates[m.id]:null};
+  }).filter(row=>row.days>0 || row.daySource==='manual' || row.submitted!=null);
+  const summary=callbackAggregate(rows);
+  const count=Number(dateString(new Date(Date.UTC(Number(draft.month.slice(0,4)),Number(draft.month.slice(5)),0))).slice(-2));
+  return {...summary,rows,count,month:Number(draft.month.slice(5)),people:rows.filter(r=>r.days>0).length};
+}
 export const id = () => globalThis.crypto?.randomUUID?.() || `r${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
 export const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 export function leaderLabel(draft){const leader=String(draft.leader||'임재영');return /\b(IC|LR|TL|AOP|OP|O|OWNER)$/.test(leader)?leader:leader+' '+((draft.members||[]).find(m=>m.name===leader)?.role||'AOP');}
@@ -496,14 +536,15 @@ export function parseTrainingList(draft, text) {
     const field=rest[0], firstField=field&&/^\d{1,2}$/.test(field)?month+'-'+field.padStart(2,'0'):field;
     const date=/^\d{1,2}$/.test(day) ? month+'-'+day.padStart(2,'0') : day;
     if (rest.length>1 || (field && (!validTrainingDay(month,firstField) || firstField<date)) || !name || !leader || !validTrainingDay(month,date) || !personName.test(name) || !personName.test(leader))
-      throw new Error((i+1)+'번째 줄을 확인해 주세요. 교육일, 신입 이름, 담당 리더, 첫 필드일 순으로 확인해 주세요.');
-    if (!leaders.has(leader)) throw new Error((i+1)+'번째 줄의 담당 리더를 이달 팀 명단에서 찾을 수 없어요.');
+      throw new Error((i+1)+'번째 줄을 확인해 주세요. 교육일, 신입 이름, 상위리더, 첫 필드일 순으로 확인해 주세요.');
+    if (!leaders.has(leader)) throw new Error((i+1)+'번째 줄의 상위리더를 이달 팀 명단에서 찾을 수 없어요.');
     const prior=people.get(name);
-    if (prior && (prior.date!==date || prior.leader!==leader || (firstField && prior.firstField && prior.firstField!==firstField))) throw new Error((i+1)+'번째 줄에 같은 이름의 교육일이나 담당 리더가 달라요.');
+    if (prior && (prior.date!==date || prior.leader!==leader || (firstField && prior.firstField && prior.firstField!==firstField))) throw new Error((i+1)+'번째 줄에 같은 이름의 교육일이나 상위리더가 달라요.');
     if (prior && firstField) prior.firstField=firstField;
     if (prior && mark) prior.retained=true;
     if (!prior) {
-      const row={date,name,leader,kind:'PR',...(firstField?{firstField}:{}),...(mark?{retained:true}:{})};
+      const existing=arr(draft.sourceNotes?.trainingStarters?.rows).find(r=>r?.name===name&&r.date===date&&r.leader===leader);
+      const row={date,name,leader,kind:'PR',...(firstField?{firstField}:{}),...(mark?{retained:true}:existing?.retained===false?{retained:false}:{})};
       people.set(name,row);rows.push(row);
     }
   }
@@ -517,32 +558,25 @@ export function trainingMovement(draft) {
   const person=e=>({name:e.name,date:e.date,detail:[e.reason,e.action,e.owner].filter(Boolean).join(' · ')});
   const ins=ordered.filter(e=>e.type==='In').map(person);
   const outs=ordered.filter(e=>!['In','Retain'].includes(e.type)).map(person);
-  return {start,ins,outs,end:start==null?null:start+ins.length-outs.length};
-}
-
-// The month roster is the source of named reporting lines. The separate
-// presentation tree may be anonymised or describe next year's target.
-function trainingLeaders(draft) {
-  const source=arr(draft.roster).length ? draft.roster : draft.members;
-  const people=arr(source).filter(p=>p?.name && p.role && p.role!=='IC' && !p.planned);
-  const unique=list=>list.length===1 ? list[0] : null;
-  const byName=name=>unique(people.filter(p=>p.name===name));
-  const byId=id=>unique(people.filter(p=>p.id===id || p.uid===id));
-  const links=new Map();
-  for (const person of people) {
-    if (byName(person.name)!==person) continue;
-    const ref=String(person.parent||'').trim(),label=String(person.upline||'').trim();
-    const parent=ref && byId(ref), named=label && (byName(label)||byId(label));
-    if ((ref && !parent) || (label && !named) || (parent && named && parent!==named)) continue;
-    const upper=parent||named;
-    if (upper && upper!==person && byName(upper.name)===upper) links.set(person.name,{upline:upper.name});
-    else if (!upper && (person.id==='admin'||person.uid==='admin')) links.set(person.name,{direct:true});
+  const report=trainingReport(draft);
+  if(report?.closed){
+    // Count the resolved starter cohort once, even when payroll already contains an In or Out.
+    const enrolled=new Set(report.starters.map(row=>row.name));
+    const separate=rows=>[...new Map(rows.filter(r=>!enrolled.has(r.name)).map(r=>[r.name,r])).values()];
+    const otherIns=separate(ins), otherOuts=separate(outs);
+    const joined=[...report.starters.map(({name,leader})=>({name,leader})),...otherIns];
+    const exits=report.starters.filter(row=>!row.retained).map(({name,leader})=>({name,leader}));
+    const departed=[...exits,...otherOuts.map(({name})=>({name}))];
+    const byLeader=report.leaders.map(g=>{
+      const members=report.starters.filter(row=>row.leader===g.leader);
+      const retained=members.filter(row=>row.retained).length;
+      return {leader:g.leader,total:members.length,first:members.filter(row=>row.firstField).length,
+        retained,left:members.length-retained};
+    });
+    return {start,ins:joined,outs:departed,otherIns,otherOuts,exits,byLeader,closed:true,
+      end:start==null?null:start+joined.length-departed.length};
   }
-  return links;
-}
-
-export function trainingUpline(leader) {
-  return leader?.upline || (leader?.direct ? '팀 최상위' : '');
+  return {start,ins,outs,end:start==null?null:start+ins.length-outs.length};
 }
 
 
@@ -576,7 +610,7 @@ export function yearPresentation(draft,views){
   const review=salesComparison(draft);
   return views.flatMap(v=>{
     if(hasLayout(v)&&!['wins','challenges','tree'].includes(v.id))return [v];
-    if(v.id==='callback'&&!hasCallbacks)return [];
+    if(v.id==='callback'&&!hasCallbacks&&!v.calendarCheck)return [];
     if(v.id==='ic'&&!hasPlan&&!v.items?.length)return [];
     if(v.id==='sales'&&v.kind==='note'&&review&&v.parts===1)return [{...v,comparison:review,noteTitle:'11월과 12월, 현장에서 달라진 점'}];
     if(v.id==='tree'&&v.kind==='current'&&v.parts===1&&Array.isArray(v.items)&&draft.currentTreeSource?.status==='reconciled'){
@@ -589,7 +623,7 @@ export function yearPresentation(draft,views){
           leaderScope:'리더 '+count+'명 + '+draft.sourceNotes.annualPlan.owner+' 1명 + IC '+ic+'명 = 전체 '+members.length+'명',
           items:v.items.map(p=>p.team==='부킹 기록 없음'?{...p,team:''}:p)}];
     }
-    if(v.id==='overview'&&!hasCallbacks&&!draft.learning?.length&&!hasGoals)return [{...v,yearClose:true}];
+    if(v.id==='overview'&&(!hasCallbacks||views.some(page=>page.calendarCheck))&&!draft.learning?.length&&!hasGoals)return [{...v,yearClose:true}];
     if(v.id==='learning'&&v.kind==='goals'&&!hasGoals&&!draft.learning?.length&&
        [g.focus,g.actions].every(text=>typeof text==='string'&&text.split(/\n+/).filter(s=>s.trim()).length===2))
       return [{...v,january:true,title:'1월에 먼저 할 일'}];
@@ -601,7 +635,7 @@ export function yearPresentation(draft,views){
         if(!win||t.fields.length<=2||row.id!=='dec-win-1'||!/^이번 달 처음 필드에 나온 두 분 중 한 분은 /.test(row.win||''))return row;
         return {...row,win:row.win.replace(/^이번 달 처음 필드에 나온 두 분 중 한 분은 /,'12월 첫 필드에 함께한 한 분은 ')};
       });
-      return [{...v,items,storyReview:true,title:win?'반가웠던 세 장면':'다음에는 리더가 먼저'}];
+      return [{...v,items,storyReview:true,title:win?Number(draft.month.slice(5))+'월, 우리가 잘한 일':'다음에는 리더가 먼저'}];
     }
     return [v];
   });
@@ -611,17 +645,19 @@ export function trainingReport(draft) {
   const source=draft?.sourceNotes?.trainingStarters;
   if (!source || source.month!==draft.month) return null;
   const people=new Set(), groups=new Map(), days=new Map(), retained=[], fields=[];
-  const links=trainingLeaders(draft);
+  // The leader on the PR line is the starter's immediate leader. Never walk up another level.
+  const starters=[];
   for (const row of arr(source.rows)) {
     if (row?.kind!=='PR' || !validTrainingDay(draft.month,row.date) ||
         typeof row.name!=='string' || typeof row.leader!=='string' ||
         !personName.test(row.name) || !personName.test(row.leader) || people.has(row.name)) continue;
     const {name,date,leader}=row;
     people.add(name);
+    starters.push({name,leader,date,retained:row.retained,firstField:validTrainingDay(draft.month,row.firstField)&&row.firstField>=date?row.firstField:''});
     if (row.retained===true) retained.push(name);
     if (row.firstField && validTrainingDay(draft.month,row.firstField) && row.firstField>=date)
-      fields.push({name,leader,...links.get(leader),trainingDate:date,date:row.firstField,elapsed:(Date.parse(row.firstField)-Date.parse(date))/86400000});
-    if (!groups.has(leader)) groups.set(leader,{leader,...links.get(leader),count:0,byDay:{}});
+      fields.push({name,leader,trainingDate:date,date:row.firstField,elapsed:(Date.parse(row.firstField)-Date.parse(date))/86400000});
+    if (!groups.has(leader)) groups.set(leader,{leader,count:0,byDay:{}});
     const group=groups.get(leader);
     group.count++;
     (group.byDay[date]??=[]).push(name);
@@ -632,7 +668,9 @@ export function trainingReport(draft) {
   const dates=[...days.keys()].sort().map(date=>({
     date,label:Number(date.slice(5,7))+'월 '+Number(date.slice(8))+'일',count:days.get(date)
   }));
-  return {total:people.size,leaders,dates,retained,hasUplines:leaders.some(g=>g.upline),fields:fields.sort((a,b)=>a.date.localeCompare(b.date))};
+  starters.sort((a,b)=>a.date.localeCompare(b.date));
+  const closed=starters.every(p=>typeof p.retained==='boolean');
+  return {total:people.size,leaders,dates,retained,starters,closed,fields:fields.sort((a,b)=>a.date.localeCompare(b.date))};
 }
 
 // Rank each recruiter's own PRs only. Reporting lines are labels, not roll-ups.
@@ -643,7 +681,7 @@ export function trainingRanking(recruiting,report) {
   const rows=[...source.values()].map(row=>{
     const group=byLeader.get(row.name);
     const starter=group?.count??0;
-    return {...row,starter,starters:starter,upper:trainingUpline(group),
+    return {...row,starter,starters:starter,
       fieldCount:report.fields.filter(f=>f.leader===row.name).length};
   }).sort((a,b)=>b.starter-a.starter || (b.showup??-1)-(a.showup??-1) || a.name.localeCompare(b.name,'ko'));
   for (const [i,row] of rows.entries()){
@@ -721,8 +759,8 @@ export function buildLive(state = {}, month, saved = null) {
     if (m.join >= `${month}-01` && m.join <= monthEnd) events.push({id:`in_${m.id}_${m.join}`,memberId:m.id,name:m.name,date:m.join,type:'In',reason:'',action:'',owner:'',status:''});
     if (m.left >= `${month}-01` && m.left <= monthEnd) events.push({id:`out_${m.id}_${m.left}`,memberId:m.id,name:m.name,date:m.left,type:'Out · 확인 필요',reason:'',action:'',owner:'',status:''});
   }
-  const callbackAvailable=Object.hasOwn(state,'sales')&&state.sales!=null;
-  const callbackCalendar={month,start:month+'-01',end:monthEnd,available:callbackAvailable,days:callbackAvailable?Object.fromEntries(roster.map(person=>[person.id||person.uid,new Set(sales.filter(row=>(row.uid||row.memberUid?(row.uid||row.memberUid)===(person.uid||person.id):nk(row.name)===nk(person.name))&&row.date>=month+'-01'&&row.date<=monthEnd&&(!person.join||row.date>=person.join)&&isField(row)).map(row=>row.date)).size])):{}};
+  const callbackCalendar=callbackCalendarFor(state,month,roster,sales);
+
   return {weeks,members,roster,lifecycle:sourceRoster,events,recruiting:recruitingFrom(state,month,roster),callbackCalendar};
 }
 

@@ -38,13 +38,12 @@ const named={...monthDraft,roster:[
   {id:'lr',name:'Lead',role:'LR',parent:'tl',upline:'Manager'}
 ]};
 const linked=M.trainingReport(named);
-assert.equal(linked.hasUplines,true);
-assert.deepEqual(linked.leaders.map(g=>g.upline),['Manager','Owner']);
-assert.equal(linked.fields[0].upline,'Owner');
+assert.deepEqual(linked,report);
+assert.equal(linked.fields[0].leader,'Manager');
 const conflict=structuredClone(named);
 conflict.roster[2].upline='Owner';
-assert.equal(M.trainingReport(conflict).leaders[0].upline,undefined);
-assert.equal(report.hasUplines,false);
+assert.deepEqual(M.trainingReport(conflict),report);
+assert(!('upline' in linked.leaders[0]));
 const interviews={rows:[{name:'Manager',showup:22,booking:30,starter:88},{name:'Lead',showup:12,booking:14,starter:0}]};
 const board=M.trainingRanking(interviews,linked);
 assert.deepEqual(board.rows.map(r=>[r.name,r.rank,r.starter,r.fieldCount]),[['Lead',1,2,0],['Manager',2,1,1]]);
@@ -56,8 +55,42 @@ interviews.rows.push({name:'Owner',showup:22,booking:35});
 const shared=M.trainingRanking(interviews,joint);
 assert.deepEqual(shared.rows.map(r=>[r.rank,r.tied]),[[1,true],[1,true],[3,false]]);
 assert.deepEqual(shared.awards.map(a=>[a.badge,a.names.length]),[['스타터 공동 1위',2],['쇼업 공동 1위',2]]);
-assert.equal(shared.rows[0].upper,'팀 최상위');
+assert(shared.rows.every(r=>!('upper' in r)));
 assert.equal(shared.rows.reduce((a,v)=>a+v.starter,0),5);
 assert.equal(M.trainingRanking({rows:[]},linked).awards.length,1);
 assert.equal(M.trainingRanking({rows:[{name:'Lead',showup:42}]},linked).awards.every(a=>a.names[0]==='Lead'),true);
-console.log('PASS monthly upline cross-check, direct PR ranking, separate starter and show-up awards, ties, and no double counting');
+console.log('PASS direct PR leaders, separate starter and show-up awards, ties, and no double counting');
+
+// Unknown status must never be inferred from a missing retention mark.
+assert.equal(report.closed,false);
+assert.equal(M.trainingMovement(monthDraft).outs.length,1);
+const final=structuredClone(named);
+final.sourceNotes.trainingStarters.rows=source.rows.slice(0,3).map(r=>({...r,retained:r.retained===true}));
+final.events.push({name:'Third',type:'Out',date:month+'-28'}, {name:'Separate',type:'In',date:month+'-14'});
+const movement=M.trainingMovement(final);
+assert.equal(movement.closed,true);
+assert.deepEqual(movement.ins.map(p=>p.name),['First','Second','Third','Separate']);
+assert.deepEqual(movement.outs.map(p=>p.name),['First','Third','Other']);
+assert(movement.outs.every(p=>!('date' in p)));
+assert.equal(movement.end,5);
+assert.deepEqual(movement.byLeader.map(p=>[p.leader,p.retained,p.left]),[['Lead',0,2],['Manager',1,0]]);
+assert.equal(M.parseTrainingList(final,'1 First Lead').rows[0].retained,false);
+assert.equal(M.parseTrainingList(final,'1 New Lead').rows[0].retained,undefined);
+
+const fieldPeople=[{id:'A',name:'First',join:month+'-07'},{id:'B',name:'Second'}];
+const state={users:{A:{surveys:[{answers:{firstField:month+'-02'}}]}},sales:{}};
+for(const [n,props] of [[1,{}],[2,{}],[3,{count:0,checked:true}],[4,{count:0}],[5,{rally:true}],[6,{cleared:true}],[7,{uid:'B'}],[8,{na:true}],[9,{excluded:true}],[29,{}]]){
+  state.sales[month+'-'+String(n).padStart(2,'0')]={First:{count:1,uid:'A',...props}};
+}
+state.sales['2032-03-01']={First:{uid:'A',count:4}};
+assert.deepEqual(M.callbackFieldDates(state,month,fieldPeople),{A:[2,3,29],B:[7]});
+const calendar=M.callbackCalendarFor(state,month,fieldPeople);
+assert.equal(calendar.end,month+'-29');
+assert.deepEqual(calendar.days,{A:3,B:1});
+const checked={month,members:fieldPeople,callbackCalendar:calendar};
+const blank=M.callbackChecklist(checked,state);
+assert.equal(blank.people,2);
+assert(blank.rows.every(p=>p.submitted==null&&p.rate==null));
+checked.callbacks={A:0,B:1};
+assert.deepEqual(M.callbackChecklist(checked,state).rows.map(p=>p.rate),[0,100]);
+console.log('PASS resolved vs unknown starters, deduplicated movement and independent calendar-month callback attendance');
