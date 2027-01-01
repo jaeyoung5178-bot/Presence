@@ -544,6 +544,58 @@ export function trainingUpline(leader) {
   return leader?.upline || (leader?.direct ? '팀 최상위' : '');
 }
 
+
+// December's imported recap predates structured comparison fields. Only use
+// signed changes and rates when the note agrees with the current ledger.
+// Unrecognised or revised notes stay verbatim in both viewers.
+export function salesComparison(draft) {
+  const parts=String(draft.notes?.sales||'').trim().split(/\n\s*\n/).map(s=>s.trim());
+  if(parts.length!==4 || !draft.month?.endsWith('-12'))return null;
+  const t=financialTotals(draft),[period,monthly,weekly,ask]=parts;
+  const m=monthly.match(/^(\d+)명이 필드 (\d+)일 동안 (\d+)건을 만들었어요\. 하루 평균은 ([\d.]+)건입니다\. 11월보다 (\d+)일 더 뛰었고 실적은 (\d+)건 줄었어요\.$/);
+  const w=weekly.match(/^주별 실적은 (\d+)건, (\d+)건, (\d+)건, (\d+)건이에요\. 마지막 주에 필드가 (\d+)일 줄었지만 하루 평균은 ([\d.]+)건에서 ([\d.]+)건으로 올랐어요\.$/);
+  if(!m||!w||t.count!==+m[1]||t.days!==+m[2]||t.sales!==+m[3]||Number(t.avg?.toFixed(2))!==+m[4]||
+     t.weekly?.length!==4||!t.weekly.every((v,i)=>v===+w[i+1])||!ask)return null;
+  const days=t.days-Number(m[5]),sales=t.sales+Number(m[6]);
+  if(days<=0||t.weekly[3]>=t.weekly[2]||!(+w[6]<+w[7]))return null;
+  return {period,ask,prior:{days,sales,avg:sales/days},now:{days:t.days,sales:t.sales,avg:t.avg},
+    weekly:t.weekly,dayDrop:+w[5],rates:[+w[6],+w[7]]};
+}
+
+// This function only operates on the private annual sequence, never on
+// published snapshots, team exports or editable draft records.
+export function yearPresentation(draft,views){
+  if(!views.some(v=>v.id==='annual')||!draft?.sourceNotes?.annualPlan)return views;
+  const t=trainingReport(draft);
+  if(!t)return views;
+  const hasCallbacks=Object.values(draft.callbacks||{}).some(value=>num(value)!=null);
+  const hasPlan=Object.values(draft.icPlans||{}).some(p=>p&&Object.values(p).some(value=>value!=null&&String(value).trim()));
+  const g=draft.goals||{},hasGoals=['sales','income','avg','headcount','recruit'].some(key=>num(g[key])!=null);
+  const hasLayout=v=>Object.keys(draft.layout?.[String(v.key||'').replace(/[.#$\/\[\]]/g,'_')]||{}).length>0;
+  const review=salesComparison(draft);
+  return views.flatMap(v=>{
+    if(hasLayout(v)&&!['wins','challenges'].includes(v.id))return [v];
+    if(v.id==='callback'&&!hasCallbacks)return [];
+    if(v.id==='ic'&&!hasPlan&&!v.items?.length)return [];
+    if(v.id==='sales'&&v.kind==='note'&&review&&v.parts===1)return [{...v,comparison:review,noteTitle:'11월과 12월, 현장에서 달라진 점'}];
+    if(v.id==='overview'&&!hasCallbacks&&!draft.learning?.length&&!hasGoals)return [{...v,yearClose:true}];
+    if(v.id==='learning'&&v.kind==='goals'&&!hasGoals&&!draft.learning?.length&&
+       [g.focus,g.actions].every(text=>typeof text==='string'&&text.split(/\n+/).filter(s=>s.trim()).length===2))
+      return [{...v,january:true,title:'1월에 먼저 할 일'}];
+    if(v.id==='wins'||v.id==='challenges'){
+      const win=v.id==='wins';
+      const items=v.items.map(row=>{
+        // Early interview matching covered two people. The larger, verified
+        // PR cohort supersedes that count, while the November interview stands.
+        if(!win||t.fields.length<=2||row.id!=='dec-win-1'||!/^이번 달 처음 필드에 나온 두 분 중 한 분은 /.test(row.win||''))return row;
+        return {...row,win:row.win.replace(/^이번 달 처음 필드에 나온 두 분 중 한 분은 /,'12월 첫 필드에 함께한 한 분은 ')};
+      });
+      return [{...v,items,storyReview:true,title:win?'반가웠던 세 장면':'다음에는 리더가 먼저'}];
+    }
+    return [v];
+  });
+}
+
 export function trainingReport(draft) {
   const source=draft?.sourceNotes?.trainingStarters;
   if (!source || source.month!==draft.month) return null;
