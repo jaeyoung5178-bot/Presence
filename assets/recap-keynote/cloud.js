@@ -344,7 +344,7 @@ export function gateway(options = {}) {
       if (!/^[A-Za-z0-9_-]{10,64}$/.test(String(token || ''))) throw error('recap/validation','공유 링크 형식을 확인해 주세요.');
       const user = await requireEditor(), f = await firebase();
       await f.db.set(f.db.ref(f.database,`recapShares/${token}`),{month:draft.month,teamName:draft.teamName || 'Presence',
-        createdAt:Date.now(),createdBy:user.uid,keynote:clone(draft)});
+        createdAt:Date.now(),createdBy:user.uid,keynote:withoutTraining(clone(draft))});
       return token;
     },
     async removeShare(token) {

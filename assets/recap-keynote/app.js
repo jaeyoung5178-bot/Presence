@@ -1,6 +1,6 @@
 import {annualSections,readAnnualPlan,mountAnnual} from './annual-plan.js?v=20270101-tree3';
 import * as M from './model.js?v=20270101-start1';
-import {gateway, allowed, shareReader} from './cloud.js?v=20270101-start1';
+import {gateway, allowed, shareReader} from './cloud.js?v=20270101-start2';
 
 const $ = s => document.querySelector(s);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
