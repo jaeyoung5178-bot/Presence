@@ -14,6 +14,18 @@ export const views = [
   {id:'promotion',c:7,title:'Promotion'}, {id:'overview',c:8,title:'Next Month'},
 ];
 
+// Only label a rate as final after every eligible member has a count.
+export function callbackFigures(summary) {
+  const some=summary.filled>0,partial=some&&!summary.complete;
+  return {
+    label:partial?'입력 '+summary.filled+'/'+(summary.filled+summary.missing)+'명':'팀 합계',
+    days:partial?summary.knownDays:summary.days,
+    count:some?summary.knownSubmitted:null,
+    rate:some?summary.knownRate:null,
+    rateLabel:partial?'입력분 제출률':'전체 제출률'
+  };
+}
+
 // Callback attendance follows the workbook calendar, independently of the payroll weeks.
 // Registration can lag the first field. Only an actual, checked field record counts.
 export function callbackFieldDates(state,month,people,sales=flatSales(state?.sales)) {
@@ -41,18 +53,59 @@ export function callbackCalendarFor(state,month,roster,sales) {
     days:Object.fromEntries(Object.entries(dates||{}).map(([id,list])=>[id,list.length]))};
 }
 
-// The day-by-day grid is derived in the owner's session, never added to shared snapshots.
-export function callbackChecklist(draft,state) {
-  const members=callbackMembers(draft);
-  const dates=callbackFieldDates(state,draft.month,members);
-  const rows=members.map(m=>{
-    const days=callbackDays(draft,m), submitted=num(draft.callbacks?.[m.id]), daySource=callbackDaySource(draft,m);
-    return {id:m.id,name:m.name,role:m.role||'',days,submitted,rate:ratio(submitted,days),daySource,
-      dates:daySource==='automatic' && dates?.[m.id]?.length===days?dates[m.id]:null};
-  }).filter(row=>row.days>0 || row.daySource==='manual' || row.submitted!=null);
-  const summary=callbackAggregate(rows);
-  const count=Number(dateString(new Date(Date.UTC(Number(draft.month.slice(0,4)),Number(draft.month.slice(5)),0))).slice(-2));
-  return {...summary,rows,count,month:Number(draft.month.slice(5)),people:rows.filter(r=>r.days>0).length};
+// Keep the calendar-month denominator even when reporting in team groups.
+// A missing count is not a zero. During entry only compare counts to their own field days.
+export function callbackChecklist(draft) {
+  const rows=callbackGroups(draft).rows.filter(r=>r.days>0 || r.daySource==='manual' || r.submitted!=null);
+  const groups=new Map();
+  for (const r of rows) {
+    if(!groups.has(r.team))groups.set(r.team,[]);
+    groups.get(r.team).push(r);
+  }
+  const teams=[...groups].map(([name,members])=>({name,...callbackAggregate(members)}));
+  const count=new Date(Date.UTC(Number(draft.month.slice(0,4)),Number(draft.month.slice(5)),0)).getUTCDate();
+  return {...callbackAggregate(rows),teams,count,month:Number(draft.month.slice(5)),people:rows.filter(r=>r.days>0).length};
+}
+
+// One header and one subtotal per team. Preserve workbook order and balance
+// the two columns without splitting a team that can fit in one column.
+export function callbackTeamPages({teams}) {
+  const columns=[],capacity=12;
+  let column=[],height=0;
+  for (const team of teams) {
+    const parts=Math.ceil(team.rows.length/(capacity-2));
+    for(let part=0;part<parts;part++){
+      const rows=team.rows.slice(part*(capacity-2),(part+1)*(capacity-2));
+      if(height+rows.length+2>capacity){columns.push(column);column=[];height=0;}
+      column.push({name:team.name,part,parts,ids:rows.map(r=>r.id)});
+      height+=rows.length+2;
+    }
+  }
+  if(column.length)columns.push(column);
+  const pages=[];
+  for(let i=0;i<columns.length;i+=2){
+    const groups=columns.slice(i,i+2).flat();
+    if(groups.length<2){pages.push([groups]);continue;}
+    const weight=groups.reduce((n,g)=>n+g.ids.length+2,0);
+    let cut=1,left=0,best=Infinity;
+    for (let k=1;k<groups.length;k++) {
+      left+=groups[k-1].ids.length+2;
+      if(Math.abs(weight-2*left)<best){best=Math.abs(weight-2*left);cut=k;}
+    }
+    pages.push([groups.slice(0,cut),groups.slice(cut)]);
+  }
+  return pages;
+}
+
+export function callbackTeamView(draft,part=0) {
+  const summary=callbackChecklist(draft);
+  const page=callbackTeamPages(summary)[part]||[];
+  const teams=new Map(summary.teams.map(t=>[t.name,t]));
+  const columns=page.map(col=>col.map(g=>{
+    const team=teams.get(g.name);
+    return {...team,part:g.part,parts:g.parts,rows:team.rows.filter(row=>g.ids.includes(row.id))};
+  }));
+  return {...summary,columns};
 }
 export const id = () => globalThis.crypto?.randomUUID?.() || `r${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
 export const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
@@ -289,9 +342,10 @@ export function memberMetric(member = {}, draft = {}) {
 function callbackAggregate(rows) {
   const applicable = rows.filter(r => r.days > 0), missing = rows.filter(r => r.days == null || r.days > 0 && r.submitted == null).length;
   const days = sum(rows, r => r.days), knownSubmitted = sum(rows, r => r.submitted);
+  const knownDays=sum(applicable.filter(r=>r.submitted!=null),r=>r.days);
   return {rows, members:rows, days, submitted:missing ? null : knownSubmitted, knownSubmitted,filled:applicable.filter(r=>r.submitted!=null).length,
     rate:missing ? null : ratio(knownSubmitted, days), missing, complete:missing === 0,
-    knownRate:ratio(knownSubmitted, sum(applicable.filter(r => r.submitted != null), r => r.days))};
+    knownDays,knownRate:ratio(knownSubmitted,knownDays)};
 }
 export function callbackDays(draft, member) {
   const manual=num(draft?.callbackDays?.[member.id]);
@@ -566,6 +620,7 @@ export function trainingMovement(draft) {
     const otherIns=separate(ins), otherOuts=separate(outs);
     const joined=[...report.starters.map(({name,leader})=>({name,leader})),...otherIns];
     const exits=report.starters.filter(row=>!row.retained).map(({name,leader})=>({name,leader}));
+    const stays=report.starters.filter(row=>row.retained).map(({name,leader})=>({name,leader}));
     const departed=[...exits,...otherOuts.map(({name})=>({name}))];
     const byLeader=report.leaders.map(g=>{
       const members=report.starters.filter(row=>row.leader===g.leader);
@@ -573,7 +628,7 @@ export function trainingMovement(draft) {
       return {leader:g.leader,total:members.length,first:members.filter(row=>row.firstField).length,
         retained,left:members.length-retained};
     });
-    return {start,ins:joined,outs:departed,otherIns,otherOuts,exits,byLeader,closed:true,
+    return {start,ins:joined,outs:departed,otherIns,otherOuts,exits,stays,byLeader,closed:true,
       end:start==null?null:start+joined.length-departed.length};
   }
   return {start,ins,outs,end:start==null?null:start+ins.length-outs.length};
@@ -603,9 +658,14 @@ export function salesComparison(draft) {
 export function closingProductivity(draft,t=financialTotals(draft)){
   const unit=num(draft?.sourceNotes?.presentation?.unitValue);
   if(!(unit>0)||!t.incomeComplete||!t.rejectComplete||!(t.rejectSales>0)||t.reject==null||t.reject<0||t.reject>t.rejectSales||t.sales<t.rejectSales||!(t.days>0))return null;
-  const net=t.sales-t.reject,performanceNet=t.rejectSales-t.reject;
-  return {unit,net,performanceNet,hourlySales:t.sales-t.rejectSales,netValue:net*unit,netDaily:net/t.days,
+  return {unit,grossValue:t.sales*unit,performanceNet:t.rejectSales-t.reject,hourlySales:t.sales-t.rejectSales,
     loss:t.reject*unit,rate:ratio(t.reject,t.rejectSales),income:t.income};
+}
+
+// Older snapshots stored booking / show-up captions in the team field.
+// Keep real team names and the unmodified source for recruiting and editing.
+export function treeDisplayNodes(nodes) {
+  return nodes.map(node=>/(?:부킹|쇼업|booking|show[ -]?up)/i.test(node.team||'')?{...node,team:''}:node);
 }
 
 export function yearPresentation(draft,views){
@@ -631,7 +691,7 @@ export function yearPresentation(draft,views){
         count===draft.sourceNotes.annualPlan.actual?.count&&direct===draft.sourceNotes.annualPlan.actual?.first)
         return [{...v,title:draft.layout?.[v.key]?.['1-0-1']?.t||Number(draft.month.slice(5))+'월 말 리더 '+count+'명 · 직속 '+direct+'명 포함',
           leaderScope:'리더 '+count+'명 + '+draft.sourceNotes.annualPlan.owner+' 1명 + IC '+ic+'명 = 전체 '+members.length+'명',
-          items:v.items.map(p=>p.team==='부킹 기록 없음'?{...p,team:''}:p)}];
+          items:treeDisplayNodes(v.items)}];
     }
     if(v.id==='overview'&&(!hasCallbacks||views.some(page=>page.calendarCheck))&&!draft.learning?.length&&!hasGoals)return [{...v,yearClose:true}];
     if(v.id==='learning'&&v.kind==='goals'&&!hasGoals&&!draft.learning?.length&&

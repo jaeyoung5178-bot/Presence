@@ -43,7 +43,7 @@ const slides=[{id:'learning',kind:'goals'},{id:'annual',kind:'current'}];
 assert.deepEqual(M.yearPresentation(yearEnd,slides).map(v=>v.id),['annual']);
 const closing={sales:90,days:120,income:900001,rawReject:26,resub:6,reject:20,rejectSales:80,incomeComplete:true,rejectComplete:true};
 assert.deepEqual(M.closingProductivity(yearEnd,closing),{
-  unit:110000,net:70,performanceNet:60,hourlySales:10,netValue:7700000,netDaily:70/120,loss:2200000,rate:25,income:900001
+  unit:110000,grossValue:9900000,performanceNet:60,hourlySales:10,loss:2200000,rate:25,income:900001
 });
 for(const partial of [{incomeComplete:false},{rejectComplete:false},{days:0},{reject:null},{rejectSales:0},{reject:81}]){
   assert.equal(M.closingProductivity(yearEnd,{...closing,...partial}),null);
@@ -95,6 +95,12 @@ assert.deepEqual(movement.outs.map(p=>p.name),['First','Third','Other']);
 assert(movement.outs.every(p=>!('date' in p)));
 assert.equal(movement.end,5);
 assert.deepEqual(movement.byLeader.map(p=>[p.leader,p.retained,p.left]),[['Lead',0,2],['Manager',1,0]]);
+assert.deepEqual(movement.exits,[{name:'First',leader:'Lead'},{name:'Third',leader:'Lead'}]);
+assert.deepEqual(movement.stays,[{name:'Second',leader:'Manager'}]);
+const tree=[{name:'Manager',team:'직접 부킹 10건\n쇼업 8건'},{name:'Lead',team:'부킹 기록 없음'},{name:'Member',team:'Team West'}];
+assert.deepEqual(M.treeDisplayNodes(tree).map(n=>n.team),['','','Team West']);
+assert.match(tree[0].team,/부킹 10건/);
+assert.equal(M.closingProductivity(yearEnd,{...closing,sales:162,days:191,rejectSales:153,reject:68}).grossValue,17820000);
 assert.equal(M.parseTrainingList(final,'1 First Lead').rows[0].retained,false);
 assert.equal(M.parseTrainingList(final,'1 New Lead').rows[0].retained,undefined);
 
@@ -114,4 +120,25 @@ assert.equal(blank.people,2);
 assert(blank.rows.every(p=>p.submitted==null&&p.rate==null));
 checked.callbacks={A:0,B:1};
 assert.deepEqual(M.callbackChecklist(checked,state).rows.map(p=>p.rate),[0,100]);
+const mock={...checked,members:fieldPeople.map(p=>({...p,team:'North'})),callbacks:{}};
+const teamFigures=()=>M.callbackFigures(M.callbackTeamView(mock).columns[0][0]);
+assert.deepEqual(teamFigures(),{count:null,rate:null,days:4,label:'팀 합계',rateLabel:'전체 제출률'});
+mock.callbacks.A=0;
+assert.deepEqual(teamFigures(),{count:0,rate:0,days:3,label:'입력 1/2명',rateLabel:'입력분 제출률'});
+mock.callbacks.A=2;
+assert.equal(teamFigures().rate,2/3*100);
+mock.callbacks.B=1;
+assert.deepEqual(teamFigures(),{count:3,rate:75,days:4,label:'팀 합계',rateLabel:'전체 제출률'});
+delete mock.callbacks.A;
+assert.equal(teamFigures().rate,100);
+mock.members[0].team='South';
+assert.deepEqual(M.callbackTeamView(mock).columns.flat().map(t=>[t.name,t.rate]),[['South',null],['North',100]]);
+const sample=sizes=>({teams:sizes.map((n,i)=>({name:'team'+i,rows:Array.from({length:n},(_,k)=>({id:i+'-'+k}))}))});
+const one=M.callbackTeamPages(sample([1,3,1,4,3]));
+assert.equal(one.length,1);
+assert.deepEqual(one[0].map(col=>col.map(g=>g.ids.length)),[[1,3,1],[4,3]]);
+const lots=sample([1,18,2,9,15,2,2,1]);
+const pages=M.callbackTeamPages(lots);
+assert.deepEqual(pages.flat(2).flatMap(g=>g.ids),lots.teams.flatMap(team=>team.rows.map(r=>r.id)));
+assert(pages.every(page=>page.length<=2&&page.every(col=>col.reduce((n,g)=>n+g.ids.length+2,0)<=12)));
 console.log('PASS resolved vs unknown starters, deduplicated movement and independent calendar-month callback attendance');

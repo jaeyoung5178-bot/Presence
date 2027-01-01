@@ -53,47 +53,43 @@ dialog{border:1px solid #435068;background:#1b2330;color:#eef4ff;border-radius:1
 #canvas .callback-check .slide-head{margin-bottom:12px}
 #canvas .callback-check .slide-content{overflow:visible}
 #canvas .field-calendar{width:100%;font-variant-numeric:tabular-nums;color:#15223b;container-type:inline-size}
-#canvas .field-range{display:flex;align-items:baseline;gap:26px;margin:0 0 15px;font-size:16px;color:#516584;line-height:1.4}
-#canvas .field-range span:first-child{font-weight:700;color:#162641;font-size:20px}
-#canvas .field-range span:nth-last-child(2){margin-left:auto}
-#canvas .field-range b{color:#2153d7;font-size:23px;margin-left:6px}
-#canvas .field-key:before{content:"";display:inline-block;width:10px;height:10px;margin:0 7px 1px 0;background:#275bec;border-radius:2px}
-#canvas .field-calendar table{width:100%;min-width:0;table-layout:fixed;border:none;border-collapse:collapse;border-spacing:0;font-size:16px;text-align:center}
-#canvas .field-calendar :is(td,th){text-align:center;border:0;border-bottom:1px solid #dae2ef;white-space:nowrap;line-height:1.12;vertical-align:middle;padding:0 3px;height:36px;font-size:inherit;color:inherit;background:white;letter-spacing:-.025em}
-#canvas .field-calendar th:first-child{width:25%;text-align:left;padding-left:12px;font-weight:750}
-#canvas .field-calendar.with-dates th:first-child{width:12%}
-#canvas .field-calendar .field-days{width:7.6%;font-weight:750}
-#canvas .field-calendar .field-submitted{width:8%}
-#canvas .field-calendar .field-rate{width:8%}
-#canvas .field-calendar thead th{background:#16233b;color:#fff;font-size:15px;font-weight:650;height:39px}
-#canvas .field-calendar .field-date{font-size:13px;padding:0}
-#canvas .field-calendar tbody .field-date{background:#f5f8fd;border-right:1px solid #fff;border-bottom:1px solid #fff}
-#canvas .field-calendar tbody .field-date.field-work{background:#2b5be0;box-shadow:inset 0 0 0 2px #f5f8fd}
-#canvas .field-calendar small{color:#60718b;font-size:12px;font-weight:550;margin-left:4px}
-#canvas .field-calendar tbody .field-days{color:#204cc1}
-#canvas .field-calendar tbody .field-submitted{border-left:1px solid #dae2ef;border-right:1px solid #dae2ef}
-#canvas .field-calendar tfoot :is(th,td){background:#eaf0fe;color:#17294c;font-weight:750;height:39px}
-#canvas .field-calendar .field-entry{display:block;width:calc(100% - 8px);min-width:0;min-height:40px;height:40px;text-align:center;padding:0 3px;border-radius:4px;background:#f3f7ff;border:1px solid #c3d2ef;margin:3px auto;color:#16294b;font:inherit;appearance:textfield;-moz-appearance:textfield}
+#canvas .field-range{display:flex;align-items:baseline;gap:14px 28px;margin:0 0 20px;font-size:16px;color:#516584;line-height:1.35}
+#canvas .field-range strong{margin-right:auto;font-weight:700;color:#162641;font-size:20px}
+#canvas .field-range b{display:inline-block;color:#2153c9;font-size:22px;margin-left:8px;vertical-align:baseline}
+#canvas .field-range b:empty{width:3.25em;border-bottom:1px solid #bdcbe2}
+#canvas .field-teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+#canvas .field-teams>div{display:flex;flex-direction:column;gap:18px;min-width:0}
+#canvas .field-teams>div:only-child{grid-column:1/-1}
+#canvas .field-calendar table{width:100%;min-width:0;margin:0;table-layout:fixed;border:0;border-collapse:collapse;border-spacing:0;font-size:18px;text-align:center}
+#canvas .field-calendar :is(td,th){text-align:center;border:0;border-bottom:1px solid #d8e2ef;white-space:nowrap;line-height:1.2;vertical-align:middle;padding:0 5px;height:41px;font-size:inherit;font-weight:550;color:inherit;background:white;letter-spacing:-.025em}
+#canvas .field-calendar th:first-child{width:33%;text-align:left;padding-left:14px;font-weight:720}
+#canvas .field-calendar thead th{background:#162d4b;color:white;font-size:16px;font-weight:650;border:0}
+#canvas .field-calendar thead th:first-child{font-size:18px;letter-spacing:0}
+#canvas .field-calendar tbody td.field-rate{font-weight:700;color:#204cc1}
+#canvas .field-calendar tbody .field-submitted{border-left:1px solid #d8e2ef;border-right:1px solid #d8e2ef}
+#canvas .field-calendar tfoot :is(th,td){background:#eaf0fe;color:#1f468f;font-weight:750;height:39px}
+#canvas .field-calendar .field-entry{display:block;width:calc(100% - 6px);min-width:0;min-height:44px;height:44px;text-align:center;padding:0 3px;border-radius:4px;background:#f4f7ff;border:1px solid #b6caec;margin:4px auto;color:#16294b;font:inherit;appearance:textfield}
 #canvas .field-entry::-webkit-inner-spin-button,#canvas .field-entry::-webkit-outer-spin-button{-webkit-appearance:none}
 #canvas .field-entry:focus-visible{outline:2px solid #255dee;outline-offset:0}
-#canvas .field-calendar:not(.with-dates) :is(.field-submitted,.field-rate,.field-days){width:22%}
-@container (max-width:900px){
-  #canvas .field-calendar :is(.field-date,.field-key){display:none}
-  #canvas .field-calendar.with-dates th:first-child{width:32%}
-  #canvas .field-calendar :is(.field-days,.field-submitted,.field-rate){width:22%}
-  #canvas .field-calendar .field-range{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:14px}
-  #canvas .field-range span:first-child{grid-column:1/-1;font-size:17px}
-  #canvas .field-range span:nth-last-child(2){margin:0}
-  #canvas .field-calendar .field-range b{font-size:19px}
-  #canvas .field-calendar :is(td,th){font-size:15px;height:39px}
-  #canvas .field-calendar .field-entry{min-height:44px}
+#canvas .field-calendar .field-entry:invalid{outline:2px solid #ad402d}
+@container (max-width:1000px){
+  #canvas .field-range{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 12px;margin-bottom:14px;font-size:15px}
+  #canvas .field-range strong{grid-column:1/-1;font-size:18px}
+  #canvas .field-range b{font-size:18px}
+  #canvas .field-teams{gap:18px}
+  #canvas .field-calendar table{font-size:16px}
+  #canvas .field-calendar thead th{font-size:15px}
+  #canvas .field-calendar thead th:first-child{font-size:16px}
+  #canvas .field-calendar th:first-child{padding-left:9px}
 }
-@container (max-width:460px){
-  #canvas .field-calendar :is(td,th){font-size:14px}
-  #canvas .field-calendar th:first-child{padding-left:5px}
-  #canvas .field-calendar small{font-size:10px;margin-left:1px}
-  #canvas .field-calendar .field-range{font-size:13px;gap:5px}
-  #canvas .field-calendar .field-range b{font-size:17px;margin-left:2px}
+@container (max-width:745px){
+  #canvas .field-teams{grid-template-columns:1fr}
+  #canvas .field-range{grid-template-columns:repeat(2,1fr);font-size:14px}
+  #canvas .field-range b{font-size:17px;margin-left:5px}
+  #canvas .field-calendar :is(td,th){padding:0 1px}
+  #canvas .field-calendar th:first-child{padding-left:6px}
+  #canvas .field-calendar thead th{font-size:14px}
+  #canvas .field-calendar thead th:first-child{font-size:15px}
 }
 @media (max-width:760px){
   body.recap-personal:not(.presenting) #canvas .slide.callback-check .slide-head h1{font-size:clamp(21px,6vw,26px);line-height:1.25}
@@ -1047,23 +1043,27 @@ body.recap-personal #chapters [aria-current="page"]{scroll-margin-inline:12px}
 #canvas .resolved-grid th:first-child{text-align:left;padding-left:15px;width:23%}
 #canvas .resolved-grid thead th{font-size:18px;background:#172e4c;color:white}
 #canvas .resolved-grid tfoot :is(th,td){color:#204998;background:#eaf1ff;font-weight:750}
-#canvas .resolved-stay{display:flex;gap:6%;margin-top:19px}
-#canvas .resolved-stay p{margin:0;color:#536680;font-size:17px;line-height:1.45}
-#canvas .resolved-stay b{display:block;font-size:22px;color:#142744;font-weight:720}
-#canvas .out-lines{display:grid;grid-template-columns:43% 1fr;gap:6px;border-top:2px solid #173257;padding:6px 0}
-#canvas .out-lines+.out-lines{border-top:1px solid #c7d5ec}
-#canvas .out-lines span{font-size:18px;line-height:1.48;font-weight:560;color:#526687}
-#canvas .out-lines ol{list-style:none;margin:0;padding:0}
-#canvas .out-lines li{letter-spacing:.03em;line-height:1.42;font-size:19px;font-weight:650;color:#172c4f}
+#canvas .resolved-stay{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:5%;margin-top:18px;align-items:start}
+#canvas .resolved-stay p{margin:0;color:#536680;font-size:17px;line-height:1.6;border-top:2px solid #173257;padding:4px 0}
+#canvas .resolved-stay b{display:block;font-size:21px;color:#142744;font-weight:720}
+#canvas .resolved-grid table.starter-pairs :is(td,th){font-size:18px;text-align:center;width:50%;padding:3px 4px;line-height:1.22}
+#canvas .resolved-grid .starter-pairs thead th{padding-block:7px}
+#canvas .resolved-grid .starter-pairs tbody th{font-weight:700}
+#canvas .resolved-grid .starter-pairs tbody td{color:#334e73}
+#canvas .resolved-grid .starter-pairs tbody tr:nth-child(even)>*{background:#f5f8fc}
+#canvas .resolved-grid .resolved-stay .starter-pairs thead th{background:#eaf1ff;color:#204998}
+#canvas .other-exits{display:grid;grid-template-columns:1fr 1fr;padding:7px 0;background:#eaf1ff;color:#172c4f;text-align:center;line-height:1.32;font-size:18px}
+#canvas .other-exits span{font-weight:600}
 @media(max-width:760px){
   #canvas .resolved-grid{grid-template-columns:1fr;gap:24px}
   #canvas .resolved-grid h3{font-size:19px}
   #canvas .resolved-grid :is(th,td),#canvas .resolved-grid thead th{font-size:clamp(13px,3.6vw,16px);padding-inline:1px;white-space:nowrap}
   #canvas .resolved-grid th:first-child{padding-left:4px;width:25%}
   #canvas .resolved-stay p{font-size:14px}
-  #canvas .resolved-stay b,#canvas .out-lines li{font-size:17px}
-  #canvas .out-lines span{font-size:15px}
-  #canvas .out-lines li{line-height:1.7}
+  #canvas .resolved-stay{grid-template-columns:1fr;gap:11px}
+  #canvas .resolved-stay p{display:grid;grid-template-columns:1fr 1fr;align-items:center;text-align:center}
+  #canvas .resolved-stay b,#canvas .other-exits{font-size:16px}
+  #canvas .resolved-grid table.starter-pairs :is(td,th){font-size:16px;padding:6px 2px}
 }
 /* PR rankings use direct counts. The two winners are independent. */
 #canvas .pr-ranking{display:grid;gap:22px;align-content:start;letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:#172e4a}

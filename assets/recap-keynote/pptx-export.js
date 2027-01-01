@@ -1,4 +1,4 @@
-import * as M from './model.js?v=20270101-close3';
+import * as M from './model.js?v=20270101-pairs1';
 
 // All content is drawn as editable PowerPoint text, tables, shapes and charts.
 // The only runtime dependency is the same-origin, locally vendored bundle.
@@ -95,7 +95,7 @@ ${d.leader||'임재영'}`,.88,4.9,5,.8,17,{bold:true});
 }
 function contents(slide,annualFlow=false,january=false,calendar=false) {
   const sections=annualFlow?[...CHAPTERS.slice(0,7),['OVERVIEW','전체 성과 요약'],['MASTER PLAN','마스터플랜']]:[...CHAPTERS];
-  if(calendar)sections[5]=january?['FIELD REVIEW','콜백싯 · 계획']:['CALLBACK','콜백싯 제출 체크'];
+  if(calendar)sections[5]=january?['FIELD REVIEW','콜백싯 · 계획']:['CALLBACK','콜백싯 제출률'];
   else if(january)sections[5]=['JANUARY','1월 실행 계획'];
   sections.forEach(([en,ko],i)=>{const col=i%3,row=Math.floor(i/3),x=.7+col*4.03,y=1.65+row*1.55;
     box(slide,String(i+1).padStart(2,'0'),x,y,.54,.38,24,{bold:true,color:C.blue});
@@ -266,24 +266,31 @@ function closedStarterMovement(slide,report,flow){
   box(slide,'신입 스타터 '+report.total+'명',.7,2.68,7.5,.32,16,{bold:true});
   table(slide,['상위리더','스타터','첫 필드','잔류','퇴사'],
     byLeader.map(g=>[g.leader,g.total,g.first,g.retained,g.left]),.7,3.16,[1.65,1.47,1.47,1.36,1.36],
-    {fontSize:12.5,rowH:Math.min(.35,2.85/(byLeader.length+2)),footer:['합계',report.total,report.fields.length,report.retained.length,exits.length]});
-  const group=(label,names,x,w)=>{
-    box(slide,label+' '+names.length+'명',x,6.15,w,.22,11,{color:C.muted});
-    box(slide,names.join(' · '),x,6.43,w,.32,15,{bold:true});
+    {fontSize:12.5,rowH:Math.min(.33,2.65/(byLeader.length+2)),footer:['합계',report.total,report.fields.length,report.retained.length,exits.length]});
+  const pairTable=(label,rows,x,y,w,h,extra=null,quiet=false)=>{
+    const rowH=h/(1+rows.length+(extra?1:0));
+    const cell=(name,fill,color,bold)=>({text:name,options:{bold,color,fill:{color:fill}}});
+    const title=value=>cell(value,quiet?C.pale:C.ink,quiet?'204998':C.paper,true);
+    const data=[[title(label+' '+rows.length+'명'),title('상위리더')]];
+    rows.forEach(({name,leader},i)=>{
+      const bg=i%2?'F5F8FC':C.paper;
+      data.push([cell(name,bg,C.ink,true),cell(leader,bg,'334E73',false)]);
+    });
+    if(extra)data.push(extra.map(value=>cell(value,C.pale,C.ink,true)));
+    slide.addTable(data,{x,y,w,colW:[w/2,w/2],rowH,fontFace:FONT,fontSize:Math.min(12,rowH*48),
+      align:'center',valign:'middle',margin:0,border:{type:'solid',color:C.line,pt:.5},
+      paraSpaceBeforePt:0,paraSpaceAfterPt:0,autoPage:false,verbose:false});
   };
-  group('스타터 잔류',report.retained,.7,3.85);
-  if(otherIns.length)group('스타터 외 합류',otherIns.map(m=>m.name),4.68,3.36);
-  const x=8.48;
-  box(slide,'퇴사 '+outs.length+'명',x,2.68,4.14,.32,16,{bold:true});
-  line(slide,x,3.16,4.14,0,C.ink,1);
-  const rowH=Math.min(.253,3.42/Math.max(exits.length,1));
-  box(slide,'스타터 '+exits.length+'명',x,3.23,1.92,.24,12,{color:C.muted});
-  exits.forEach((item,i)=>box(slide,item.name,x+2.04,3.23+rowH*i,2.0,rowH,Math.min(12,rowH*50),{bold:true}));
-  if(otherOuts.length){
-    line(slide,x,6.59,4.14,0,C.line,.7);
-    box(slide,'기존 팀원 '+otherOuts.length+'명',x,6.67,1.92,.24,11.5,{color:C.muted});
-    box(slide,otherOuts.map(m=>m.name).join(' · '),x+2.04,6.67,2.04,.24,12,{bold:true});
+  pairTable('잔류 스타터',flow.stays,.7,5.98,4.28,.87,null,true);
+  if(otherIns.length){
+    line(slide,5.26,5.98,2.75,0,C.ink,1);
+    box(slide,'스타터 외 합류 '+otherIns.length+'명',5.26,6.04,2.75,.28,11.5,{color:C.muted});
+    box(slide,otherIns.map(r=>r.name).join(' · '),5.26,6.34,2.75,.36,14,{bold:true});
   }
+  const x=8.39;
+  box(slide,'퇴사 '+outs.length+'명',x,2.68,4.24,.32,16,{bold:true});
+  const former=otherOuts.length?['기존 팀원 '+otherOuts.length+'명',otherOuts.map(r=>r.name).join(' · ')]:null;
+  pairTable('퇴사 스타터',exits,x,3.16,4.24,Math.min(3.69,(exits.length+(former?2:1))*.4),former);
 }
 function starterMovement(slide,report,flow){
   if(flow.closed)return closedStarterMovement(slide,report,flow);
@@ -348,40 +355,31 @@ function stories(slide,d,v) {
   });
 }
 function callbackCalendarSlide(slide,d,v) {
-  const summary=M.callbackChecklist(d,null);
-  const valid=new Map(summary.rows.map(m=>[m.id,m]));
-  const rows=v.items.filter(item=>valid.has(item.id)).map(item=>({...valid.get(item.id),dates:item.dates}));
-  const grid=rows.length&&rows.every(r=>r.daySource==='automatic' && Array.isArray(r.dates)&&r.dates.length===r.days);
-  const dates=grid?Array.from({length:summary.count},(_,i)=>i+1):[];
-  box(slide,`${summary.month}월 1일 – ${summary.month}월 ${summary.count}일`,.7,1.46,3.45,.35,16,{bold:true});
-  if(grid){
-    rect(slide,4.26,1.56,.13,.13,'2B5BE0');
-    box(slide,'필드에 나간 날',4.48,1.46,2.3,.35,12,{color:C.muted});
-  }
-  box(slide,'필드 인원',7.47,1.46,1.08,.35,12,{align:'right',color:C.muted});
-  box(slide,summary.people+'명',8.63,1.43,1.05,.39,19,{bold:true,color:C.blue});
-  box(slide,'필드일 합계',9.72,1.46,1.47,.35,12,{align:'right',color:C.muted});
-  box(slide,summary.days+'일',11.31,1.43,1.32,.39,19,{bold:true,color:C.blue,align:'right'});
-  const widths=grid?[1.50,...dates.map(()=>7.6/dates.length),.88,.88,.97]:[4.13,2.6,2.6,2.6];
-  const cell=(label,fill,color,bold=false,size=12,border=C.line)=>({text:String(label),options:{
-    bold,fontSize:size,color,fill:{color:fill},align:'center',border:{type:'solid',color:border,pt:.62}
-  }});
-  const labels=['팀원',...dates,'필드일','제출','제출률'];
-  const data=[labels.map(label=>cell(label,C.ink,C.paper,true,typeof label==='number'?9:11.5,C.ink))];
+  const s=M.callbackTeamView(d,v.part),a=M.callbackFigures(s);
   const submitted=value=>value==null?'':fmt(value)+'회';
   const rate=value=>value==null?'':pct(value);
-  for(const row of rows){
-    const fields=new Set(row.dates||[]);
-    data.push([cell(row.name+(row.role?'  '+row.role:''),C.paper,C.ink,true,11.5),
-      ...dates.map(day=>cell('',fields.has(day)?'2B5BE0':'F2F5FB',C.ink,false,8,C.paper)),
-      cell(row.days+'일',C.paper,C.blue,true),cell(submitted(row.submitted),C.paper,C.ink),
-      cell(rate(row.rate),C.paper,C.ink)]);
-  }
-  data.push(['팀 합계',...dates.map(()=>''),summary.days+'일',submitted(summary.submitted),rate(summary.rate)]
-    .map(t=>cell(t,C.pale,C.ink,true,12,C.pale)));
-  slide.addTable(data,{x:.7,y:1.98,w:11.93,colW:widths,rowH:Math.min(.41,4.78/data.length),
-    fontFace:FONT,fontSize:12,margin:[0,.003,0,.003],valign:'middle',align:'center',
-    paraSpaceBeforePt:0,paraSpaceAfterPt:0,autoPage:false,verbose:false});
+  box(slide,s.month+'월 1일 – '+s.month+'월 '+s.count+'일',.7,1.47,3.02,.36,16,{bold:true});
+  [['필드 인원',s.people+'명'],['필드일 합계',fmt(s.days)+'일'],['제출 횟수',submitted(a.count)],[a.rateLabel,rate(a.rate)]].forEach(([label,value],i)=>{
+    const x=3.66+2.29*i;
+    box(slide,label,x,1.47,1.11,.35,12,{align:'right',color:C.muted});
+    if(value)box(slide,value,x+1.16,1.46,1.03,.37,15,{bold:true,color:C.blue,align:'center'});
+    else line(slide,x+1.24,1.76,.84,0,C.line);
+  });
+  const gap=.18,w=s.columns.length===1?11.93:5.79;
+  const rowH=Math.min(.414,...s.columns.map(col=>(4.86-gap*(col.length-1))/total(col.map(t=>t.rows.length+2))));
+  s.columns.forEach((col,i)=>{
+    const x=.7+i*6.14;
+    let y=2.00;
+    col.forEach(t=>{
+      const figure=M.callbackFigures(t);
+      const title=t.name+(t.parts>1?' · '+(t.part+1)+'/'+t.parts:'');
+      table(slide,[title,'필드일','제출 횟수','제출률'],t.rows.map(r=>[
+        r.name,fmt(r.days)+'일',submitted(r.submitted),{text:rate(r.rate),options:{color:'204CC1',bold:true}}
+      ]),x,y,[w*.31,w*.215,w*.25,w*.225],{fontSize:12.5,rowH,
+        footer:[figure.label,fmt(figure.days)+'일',submitted(figure.count),rate(figure.rate)]});
+      y+=rowH*(t.rows.length+2)+gap;
+    });
+  });
 }
 function callback(slide,d,v) {
   if(v.calendarCheck)return callbackCalendarSlide(slide,d,v);
@@ -417,7 +415,9 @@ function ic(slide,d,v) {
   for(let i=1;i<=3;i++){const x=5.07+(i-1)*2.49;box(slide,`DAY ${i}`,x,6.0,2.26,.2,10,{color:C.blue,bold:true});const value=p[`day${i}`];box(slide,value?.length>70?'상세 계획은 이어지는 페이지에서 확인합니다.':value||'계획 미입력',x,6.3,2.26,.36,12,{valign:'top'});}
 }
 function tree(slide,d,v,pptx,index) {
-  const nodes=presentationRows(d,v.items||(Array.isArray(d.currentTree)?d.currentTree:d.tree)||[]);if(!nodes.length)return empty(slide,'저장된 팀 관계가 없습니다.');
+  const source=presentationRows(d,v.items||(Array.isArray(d.currentTree)?d.currentTree:d.tree)||[]);
+  const nodes=v.id==='tree'?M.treeDisplayNodes(source):source;
+  if(!nodes.length)return empty(slide,'저장된 팀 관계가 없습니다.');
   if(v.treeRows){const rows=nodes;return table(slide,['팀원','역할','직접 리더','이끄는 팀','구분'],rows.map(node=>[node.name,node.role,nodes.find(p=>p.id===node.parent)?.name||'최상위',node.team||'—',node.planned?'추가 예정':'기존 팀원']),.7,1.64,[2.5,1.1,2.5,4.4,1.43],{fontSize:14,rowH:.52});}
   const map=new Map(nodes.map(node=>[node.id,node])),children=id=>nodes.filter(node=>node.parent===id),roots=nodes.filter(node=>!map.has(node.parent));
   const weights=new Map(),depths=new Map();let maxDepth=0;
@@ -452,7 +452,8 @@ function tree(slide,d,v,pptx,index) {
       const color=depth===0?'2B394A':depth===1?'243951':'1B2C42';
       slide.addText(label,{...p,shape:'roundRect',fontFace:FONT,bold:true,fontSize:depth===0?15:depth===1?14:12,align:'center',valign:'mid',margin:.02,fit:'shrink',color:depth===0||depth>1&&node.name!=='LR'?'EAC891':'F6F5F0',fill:{color},line:{color:depth===0?'C5A677':'4E637C',width:.8},objectName:nodeNames.get(node.id)});return;
     }
-    slide.addText([{text:node.name+(!node.planned&&depth<=1?'  '+role:''),options:{bold:true,breakLine:true,fontSize:14}},...(!node.planned&&depth<=1?[]:[{text:role,options:{fontSize:10,breakLine:depth<=1&&!!node.team}}]),...(depth<=1&&node.team?[{text:node.team,options:{fontSize:10}}]:[])],
+    const titleOnly=v.id==='tree'&&depth<=1&&!node.planned&&!node.team;
+    slide.addText(titleOnly?[{text:node.name+'  '+role,options:{bold:true,fontSize:14}}]:[{text:node.name+(!node.planned&&depth<=1?'  '+role:''),options:{bold:true,breakLine:true,fontSize:14}},...(!node.planned&&depth<=1?[]:[{text:role,options:{fontSize:10,breakLine:depth<=1&&!!node.team}}]),...(depth<=1&&node.team?[{text:node.team,options:{fontSize:10}}]:[])],
       {...p,shape:'roundRect',fontFace:FONT,color:node.planned?tc:C.paper,align:'center',valign:'mid',margin:.055,fit:'shrink',fill:{color:node.planned?C.paper:tc},line:{color:tc,width:node.planned?2:0,dashType:node.planned?'dash':'solid'},objectName:nodeNames.get(node.id)});});
   if(v.id==='promotion'&&d.month==='2026-10'){
     const included=nodes.filter(node=>!node.removed&&!node.deleted&&!['deleted','removed'].includes(String(node.status||'').toLowerCase())),plans=new Map((d.promotions||[]).filter(row=>!M.isPresentationExcluded(d,promotionPerson(d,row))).map(row=>[row.memberId,row.targetRole])),counts={};
@@ -566,7 +567,7 @@ function productivitySlide(slide,t,r,s,f,p,pptx){
   box(slide,'성과제 세일즈 '+fmt(t.rejectSales)+'건',.7,3.37,5.78,.34,15,{bold:true});
   box(slide,'리젝 손실률  '+pct(p.rate),7.14,3.33,5.49,.39,18,{bold:true,color:burnt,align:'right'});
   slide.addChart(pptx.ChartType.bar,[
-    {name:'성과제 Net',labels:['성과제 세일즈'],values:[p.performanceNet]},
+    {name:'차감 후',labels:['성과제 세일즈'],values:[p.performanceNet]},
     {name:'리젝 손실',labels:['성과제 세일즈'],values:[t.reject]}
   ],{x:.7,y:3.91,w:11.93,h:.33,barDir:'bar',barGrouping:'stacked',gapSizePct:0,catAxisHidden:true,valAxisHidden:true,
      showTitle:false,showLegend:false,showValue:false,showCatName:false,showBorder:false,showCatAxisLabel:false,
@@ -574,11 +575,11 @@ function productivitySlide(slide,t,r,s,f,p,pptx){
      catAxisLabelPos:'none',valAxisLabelPos:'none',catAxisMajorTickMark:'none',valAxisMajorTickMark:'none',
      catAxisMinorTickMark:'none',valAxisMinorTickMark:'none',catAxisLineColor:'FFFFFF',valAxisLineColor:'FFFFFF',
      valGridLine:{style:'none'},catGridLine:{style:'none'},layout:{x:0,y:0,w:1,h:1},
-     objectName:'성과제 세일즈 구성',altText:'성과제 Net '+p.performanceNet+'건과 손실 '+t.reject+'건'});
-  box(slide,'성과제 Net '+fmt(p.performanceNet)+'건',.7,4.31,5.8,.31,13,{color:navy,bold:true});
+     objectName:'성과제 세일즈 구성',altText:'차감 후 '+p.performanceNet+'건과 손실 '+t.reject+'건'});
+  box(slide,'차감 후 '+fmt(p.performanceNet)+'건',.7,4.31,5.8,.31,13,{color:navy,bold:true});
   box(slide,'리젝 손실 '+fmt(t.reject)+'건',7.13,4.31,5.5,.31,13,{color:burnt,bold:true,align:'right'});
   line(slide,.7,4.97,11.93,0,C.ink);
-  [['Net 세일즈 생산성',money(p.netValue),'전체 '+fmt(p.net)+'건 · 하루 '+avg(p.netDaily)+'건',C.ink],
+  [['리젝 차감 전 생산성',money(p.grossValue),'전체 '+fmt(t.sales)+'건 × '+money(p.unit),C.ink],
    ['리젝 추정 손실액','−'+money(p.loss),'리젝 '+fmt(t.rawReject)+'건 − 리섭 '+fmt(t.resub)+'건',burnt],
    ['실제 인컴',money(p.income),'주간 실지급액 합계'+(t.hourlyCount?' · 시급제 포함':''),navy]].forEach(([k,m,l,color],i)=>{
      const x=.7+4.08*i;
@@ -587,7 +588,7 @@ function productivitySlide(slide,t,r,s,f,p,pptx){
      box(slide,m,x,5.55,3.83,.48,23,{bold:true,color});
      box(slide,l,x,6.12,3.84,.27,12,{color:muted});
    });
-  box(slide,'전체 Net '+fmt(p.net)+'건 = 성과제 '+fmt(p.performanceNet)+'건'+(p.hourlySales?' + 시급제 '+fmt(p.hourlySales)+'건':'')+'     ·     생산성과 손실액은 건당 '+money(p.unit)+' 기준',.7,6.61,11.93,.24,10.8,{color:muted});
+  box(slide,'전체 세일즈 '+fmt(t.sales)+'건 = 성과제 '+fmt(t.rejectSales)+'건'+(p.hourlySales?' + 시급제 '+fmt(p.hourlySales)+'건':''),.7,6.61,11.93,.24,10.8,{color:muted});
 }
 function yearClose(slide,d,v,pptx){
   const t=M.financialTotals(d),r=M.reportRecruiting(d),s=v.training,f=M.trainingMovement(d);
