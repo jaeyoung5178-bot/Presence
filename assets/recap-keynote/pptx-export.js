@@ -1,4 +1,4 @@
-import * as M from './model.js?v=20270101-annual4';
+import * as M from './model.js?v=20270101-plan6';
 
 // All content is drawn as editable PowerPoint text, tables, shapes and charts.
 // The only runtime dependency is the same-origin, locally vendored bundle.
@@ -75,13 +75,18 @@ function header(slide,view,draft,index,count,logoData) {
   box(slide,view.id==='annual'?`${draft.teamName||'Presence'} · ${Number(draft.month.slice(0,4))+1} Master Plan`:view.id==='cover'?`Presence · ${M.leaderLabel(draft)}`:[draft.teamName||'Presence',monthTitle(draft.month),draft.leader].filter(Boolean).join(' · '),.7,7.12,10,.15,8.5,{color:C.muted});
   box(slide,`${String(index+1).padStart(2,'0')} / ${count}`,11.4,7.1,1.2,.19,9,{align:'right',color:C.muted});
 }
-function cover(slide,d) {
+function cover(slide,d,annual=false) {
   const weeks=d.weeks||[],first=weeks[0]||{},last=weeks.at(-1)||{};
   const range=(a,b)=>a&&b?`${a.replaceAll('-','.')}–${(a.slice(0,4)===b.slice(0,4)?b.slice(5):b).replaceAll('-','.')}`:'미확인';
   box(slide,'PRESENCE · TEAM RECAP',.85,.75,7,.3,13,{bold:true,color:C.blue});
   box(slide,d.month.slice(0,4),.85,1.64,7,.4,24,{color:C.muted});
   box(slide,`${Number(d.month.slice(5))}월 리캡`,.85,2.2,8,1.05,62,{bold:true});
-  box(slide,`기간   ${range(first.start,last.end)}`,.88,3.6,7.4,.8,19,{breakLine:false,lineSpacingMultiple:1.2});
+  if(annual){
+    for(const [i,label,value] of [[0,'세일즈 정산',range(first.start,last.end)],[1,'리쿠르팅',Number(d.month.slice(5))+'월 전체']]){
+      box(slide,label,.88,3.52+i*.48,1.84,.38,15,{bold:true,color:C.muted});
+      box(slide,value,2.77,3.52+i*.48,5.38,.38,17,{bold:true});
+    }
+  }else box(slide,`기간   ${range(first.start,last.end)}`,.88,3.6,7.4,.8,19,{breakLine:false,lineSpacingMultiple:1.2});
   box(slide,`${d.teamName||'Presence'}
 ${d.leader||'임재영'}`,.88,4.9,5,.8,17,{bold:true});
 
@@ -114,7 +119,7 @@ function clockMark(slide,clockData,x,y){
 }
 function sales(slide,d,v,clockData,annual=false) {
   const all=performanceRows(d).sort((a,b)=>(M.financialMemberMetric(d,b).sales??0)-(M.financialMemberMetric(d,a).sales??0)),rows=v.items?performanceRows(d,v.items):all,t=M.financialTotals(d);
-  box(slide,`${d.sourceNotes?.financialScope?.label?d.sourceNotes.financialScope.label+' · ':''}필드 ${md(d.weeks?.[0]?.start)}–${md(d.weeks?.at(-1)?.end)}`,.7,1.325,11.9,.18,10.5,{color:C.muted});
+  box(slide,`${annual?'실적 집계 '+all.length+'명 · ':d.sourceNotes?.financialScope?.label?d.sourceNotes.financialScope.label+' · ':''}필드 ${md(d.weeks?.[0]?.start)}–${md(d.weeks?.at(-1)?.end)}`,.7,1.325,11.9,.18,10.5,{color:C.muted});
   if(!rows.length)return empty(slide,'이달의 워크북 기록이 없습니다.');
   // Keep all values in the native table. Office can grow a row after font substitution.
   const widths=[1.65,1.12,1.84,1.92,2.55,1.12,1.73],rh=Math.min(.47,4.78/(rows.length+2));
@@ -129,7 +134,7 @@ function sales(slide,d,v,clockData,annual=false) {
       (a.hourly?'◷ 시급  ':'')+money(a.income),a.hourly?'해당 없음':fmt(a.reject),a.hourly?'해당 없음':pct(a.rate)];
   });
   table(slide,['팀원','필드일','세일즈 (건)','일평균 (건)','실인컴',annual?'손실':'리젝',annual?'리젝 손실률':'리젝률'],data,.7,1.58,widths,{fontSize:Math.min(12,rh*33),rowH:rh,footer:['팀 합계',fmt(t.days),fmt(t.sales),avg(t.avg),money(t.income),fmt(t.reject),pct(t.rate)]});
-  box(slide,annual?'리젝 손실률     리젝에서 리섭을 뺀 '+fmt(t.reject)+'건 ÷ '+(t.hourlyCount?'성과제 ':'')+'세일즈 '+fmt(t.rejectSales)+'건':'관리 필요: 리젝률 35% 초과 · 리젝은 리섭 차감 후 기준',.7,6.49,11.9,.38,10,{color:C.muted});
+  box(slide,annual?'당월 실적 대비 리젝 손실률     리젝에서 리섭을 뺀 '+fmt(t.reject)+'건 ÷ 당월 '+(t.hourlyCount?'성과제 ':'')+'세일즈 '+fmt(t.rejectSales)+'건':'관리 필요: 리젝률 35% 초과 · 리젝은 리섭 차감 후 기준',.7,6.49,11.9,.38,10,{color:C.muted});
 }
 function weekly(slide,d,v,pptx) {
   const totals=M.financialTotals(d),weeks=d.weeks,values=totals.weekly;
@@ -393,6 +398,7 @@ function tree(slide,d,v,pptx,index) {
     const roles=['OP','AOP','TL','LR','IC'],extra=Object.keys(counts).filter(role=>!roles.includes(role));
     box(slide,[...roles,...extra].map(role=>`${role} ${counts[role]||0}명`).join(' · ')+`  |  Team H/C ${included.length}명`,.7,6.65,11.9,.23,12,{bold:true,color:C.ink});
   }else if(v.id==='annual')box(slide,d.sourceNotes.annualPlan.owner+'을 제외한 목표 리더 '+(nodes.length-1)+'명 · 팀별 인원에는 직속 리더를 포함합니다.',.7,6.65,11.9,.23,11,{color:'BDCAD9'});
+  else if(v.leaderScope)box(slide,v.leaderScope,.7,6.65,11.9,.23,11,{color:C.muted});
   else box(slide,`${nodes.filter(node=>!node.planned).length}명${nodes.some(node=>node.planned)?` · 추가 예정 ${nodes.filter(node=>node.planned).length}명`:''}`,.7,6.65,11.9,.23,10,{color:C.muted});
   if(v.id==='promotion'&&d.promotionNote)box(slide,d.promotionNote,9.0,1.0,3.6,.95,9,{align:'right',color:C.muted,valign:'top'});
 }
@@ -492,7 +498,7 @@ function yearClose(slide,d,v){
   const rows=[
     ['팀 인원',f.end==null?null:fmt(f.end)+'명','월초 '+fmt(f.start)+'명 · 입사 '+f.ins.length+'명 · 퇴사 '+f.outs.length+'명'],
     ['인컴',t.income==null?null:money(t.income),t.hourlyCount?'시급제 '+t.hourlyCount+'명 포함':'정산 기간 기준'],
-    ['리젝 손실률',t.rejectRate==null?null:pct(t.rejectRate),'손실 '+fmt(t.reject)+'건 ÷ '+(t.hourlyCount?'성과제 ':'')+fmt(t.rejectSales)+'건']
+    ['리젝 손실률',t.rejectRate==null?null:pct(t.rejectRate),'손실 '+fmt(t.reject)+'건 ÷ 당월 '+(t.hourlyCount?'성과제 ':'')+fmt(t.rejectSales)+'건']
   ].filter(([,v])=>v!=null);
   rows.forEach(([k,m,l],i)=>{
     const y=3.63+i*.67;
@@ -522,10 +528,10 @@ function yearJanuary(slide,d){
 
 // Extend the existing Hub download from the same private annual views as the player.
 function annualPage(slide, d, v, pptx, index, count, media={}) {
-  const a=d.sourceNotes?.annualPlan, hist=d.sourceNotes?.recruitingPlan;
-  if(!a || !hist)throw new Error('연간 계획의 원본을 확인해 주세요.');
+  const a=d.sourceNotes?.annualPlan;
+  if(!a)throw new Error('연간 계획의 원본을 확인해 주세요.');
   const all=a.months.at(-1), start=a.months[0], owner=a.owner;
-  const aim=x=>Math.ceil(x*hist.goal/hist.leaders);
+  const hist={year:a.year-1,goal:start.r};
   const roleAt=(person,month=12)=>Object.entries(person.changes||{}).filter(([m])=>+m<=month).at(-1)?.[1]||'LR';
   const pearl='F6F5F0',gold='EAC891',ink='0C192B',mist='BDCAD9';
   slide.background={color:ink};
@@ -568,7 +574,7 @@ function annualPage(slide, d, v, pptx, index, count, media={}) {
       box(slide,a.year+' Master Plan     /     12월 목표',.81,2.12,6.5,.39,16,{fontFace:'Georgia',color:gold});
       box(slide,owner+' Owner',.78,2.74,6.56,.82,44,{bold:true,color:gold});
       box(slide,'다섯 팀, 리더 '+cm(all.count),.78,3.69,6.56,.81,40,{bold:true,color:pearl});
-      box(slide,'다섯 리더가 각자 누군가의 첫날을\n이끌 수 있는 팀을 만들고 싶어요.',.82,4.9,6.32,1.03,18,{color:mist});
+      box(slide,'다음 신입이 오는 날,\n첫 시범은 누구에게 맡기시겠어요?',.82,4.9,6.32,1.03,18,{color:mist});
       return;
     }
     case 'start':{
@@ -598,8 +604,8 @@ function annualPage(slide, d, v, pptx, index, count, media={}) {
       });
       a.qs.forEach((q,i)=>box(slide,'Q'+q.idx+'   '+cm(q.count)+'     '+['직속 5명','첫 AOP','두 번째 AOP','첫 OP'][i],.7+i*3,4.96,2.93,.37,14,{bold:true,color:pearl,align:'center'}));
       line(slide,.7,5.58,11.93,0,'48596C');
-      topic('1월 잔류 '+cm(start.count)+' + 2~12월 첫 승급 '+cm(promotions)+' − 추가 이동·이탈 '+cm(moves)+' = 연말 '+cm(all.count),5.76);
-      note('2월·7월·10월에 한 명씩 변동을 반영했어요. 추가 이동·이탈이 5명이면 23명, 7명이면 21명이 남아요.',6.35);return;
+      topic('1월 잔류 '+cm(start.count)+' + 2~12월 첫 승급 '+cm(promotions)+' − 이동·이탈 가정 '+cm(moves)+' = 연말 '+cm(all.count),5.76);
+      note('분리 후 '+cm(all.count-start.count)+'이 더 필요합니다. 1월에 승급할 '+cm(start.r)+'은 분리 전 '+cm(a.actual.count+start.r)+'에 이미 포함됩니다.',6.35);return;
     }
     case 'first':case 'second':{
       const offset=v.kind==='first'?0:6,list=a.months.slice(offset,offset+6),sum=k=>total(list.map(m=>m[k]));
@@ -619,57 +625,42 @@ function annualPage(slide, d, v, pptx, index, count, media={}) {
       topic('큰 두 팀에 '+cm(top)+'이 있어요. 다른 세 팀도 직접 첫 교육을 맡아요.');
       const groups=a.labels.map((label,i)=>{const team=a.plan.filter(p=>Number(p.id[0])===i+1);return [label,...a.qs.map(q=>{const size=team.filter(p=>p.start<=q.to).length;return size?cm(size):'준비 중'}),['OP','AOP','TL','LR'].map(r=>[r,team.filter(p=>roleAt(p)===r).length]).filter(row=>row[1]).map(row=>row.join(' ')).join(' · ')]});
       panel(['직속 리더 목표','3월','6월','9월','12월','연말 직급별 인원'],groups,.7,2.35,[2.28,1.26,1.18,1.18,1.18,4.85],{fontSize:14,rowH:.53,footer:['전체',...a.qs.map(q=>cm(q.count)),owner+' 제외']});
-      note('팀별 인원은 직속 리더를 포함합니다. 첫 OP의 후임은 독립 전에 남을 다섯 명과 직접 첫 교육을 진행해요.',6.32);return;
+      note('팀별 인원은 팀을 이끄는 직속 리더를 포함합니다. 연말에는 다섯 팀이 직접 첫 교육과 현장 동행을 맡습니다.',6.32);return;
     }
     case 'recruiting':{
       const pr=M.trainingReport(d);
-      if(pr?.fields.length){
-        const b=pr.fields.length,actual=b/pr.total,better=Math.min(100,Math.ceil(100*actual-1e-8)+10);
-        head('Q1에 매달 첫 필드 '+cm(start.t)+'을 만들려면');
-        [['팀 부킹',num(start.b)],['면접 쇼업',num(start.s)],['첫 필드',cm(start.t)],['첫 LR 승급',cm(start.r)]].forEach(([k,m],i)=>{
-          const x=.7+i*3.03;box(slide,k,x,1.63,2.86,.35,15,{color:mist,bold:true});
-          box(slide,m,x,2.06,2.86,.77,36,{bold:true,color:i===2?gold:pearl});
-        });
-        panel(['첫 교육 기준','스타터','첫 필드 비율','첫 필드'],[
-          ['12월 실적',cm(pr.total),pct(actual*100),cm(b)],
-          ['12월 비율 유지',cm(Math.ceil(start.t*pr.total/b)),pct(actual*100),cm(start.t)],
-          ...(better>actual*100+1e-8?[['개선 가정',cm(Math.ceil(start.t*100/better)),pct(better),cm(start.t)]]:[])
-        ],.7,3.11,[3.53,2.8,2.8,2.8],{fontSize:15,rowH:.52});
-        box(slide,'첫 교육 당일 오후 6시 전에 전화하고 첫 현장에 동행할 리더와 날짜를 잡아요.',.7,5.52,11.93,.48,18,{bold:true,color:gold});
-        note('개인 기록 환산     첫 승급 '+cm(hist.goal)+'당 부킹 '+num(aim(hist.bookings))+' · 쇼업 약 '+num(aim(hist.shows))+' · 확인된 첫 필드 약 '+cm(aim(hist.fields))+'     /     '+cm(hist.leaders)+' 사례 기준',6.28);return;
-      }
-      head('내 기록으로 리더 '+cm(hist.goal)+'을 역산하면');
-      topic(hist.year+'년 직접 부킹에서 확인한 첫 승급 '+cm(hist.leaders)+' 기준');
-      const actual=[hist.bookings,hist.shows,hist.fields,hist.leaders],format=(n,i)=>i<2?num(n):cm(n);
-      panel(['구분','직접 부킹','쇼업','첫 필드','첫 LR 승급'],[
-        ['연간 기록',...actual.map((n,i)=>format(n,i)+(i===2?' 이상':''))],
-        ['개인 기록 환산',...actual.map((n,i)=>format(aim(n),i))]
-      ],.7,2.44,[3.13,2.2,2.2,2.2,2.2],{fontSize:17,rowH:.75});
-      note('승급 사례가 '+cm(hist.leaders)+'이라 모집 규모를 가늠할 때 참고해요. 개인 월 최고 부킹은 '+num(hist.peak)+'이에요.');return;
+      head('분기별 리쿠르팅 목표');
+      topic('팀 월간 목표     /     첫 필드와 첫 승급은 따로 봅니다.');
+      panel(['기간','부킹','쇼업','첫 필드','첫 LR 승급'],a.qs.map(q=>{
+        const row=a.months[q.from-1];
+        return ['Q'+q.idx+' 월 목표',num(row.b),num(row.s),cm(row.t),cm(row.r)];
+      }),.7,2.32,[2.53,2.4,2.4,2.3,2.3],{fontSize:15,rowH:.54});
+      box(slide,'첫 교육을 마친 날 오후 6시 전에 전화해 다음에 만날 시간과 동행할 리더를 정합니다.',.7,5.42,11.93,.53,17,{bold:true,color:gold});
+      note(pr?.fields.length&&pr.fields.length<=pr.total?'12월 PR 스타터 '+cm(pr.total)+' 중 '+cm(pr.fields.length)+'이 첫 필드에 나왔습니다. 같은 비율로 '+cm(start.t)+'과 동행하려면 첫 교육 '+cm(Math.ceil(start.t*pr.total/pr.fields.length))+'이 필요합니다.':'첫 LR 승급은 기존 팀원과 새로 합류한 팀원을 함께 봅니다.',6.25);
+      return;
     }
     case 'cases':{
-      const cases=[...hist.cases].sort((a,b)=>a.days-b.days);
-      head('첫 필드에서 리더가 되기까지 '+cases[0].days+'~'+cases.at(-1).days+'일');
-      box(slide,owner+' 직접 부킹 '+num(hist.bookings)+'   ·   쇼업 '+num(hist.shows)+'   ·   확인된 첫 필드 최소 '+cm(hist.fields)+'   ·   첫 승급 '+cm(hist.leaders),.7,1.58,11.93,.38,16,{bold:true,color:gold});
-      panel(['면접','첫 필드','첫 LR 승급','필드부터 승급','승급일 누적 부킹','면접~승급 부킹'],cases.map(c=>[md(c.interview),md(c.first),md(c.hit),c.days+'일',num(c.booked),num(c.range)]),.7,2.25,[1.38,1.55,1.66,2.32,2.58,2.44],{fontSize:14,rowH:.55});
-      box(slide,'누적 부킹은 1월 1일부터, 기간 부킹은 각 면접일부터 승급일까지 집계했어요.',.7,4.66,11.93,.35,13,{color:mist});
-      [['첫날','함께 시범 보이기'],['7일째','막힌 한마디 연습'],['14일째','혼자 끝까지 상담'],['30일째','계속할 마음과 목표 듣기']].forEach(([day,how],i)=>{
-        const x=.7+i*3.01;
-        line(slide,x,5.34,2.8,0,'70859A');
-        box(slide,day,x,5.59,2.86,.32,16,{color:gold,bold:true});
-        box(slide,how,x,6.1,2.86,.5,15,{color:pearl,bold:true});
-      });return;
+      head('혼자 출발한 리더가 세 명의 팀을 이끌기까지');
+      topic('5월 TL 도전 팀     /     월별 성장 목표');
+      panel(['시점','팀 인원','목표','현장에서 할 일'],[
+        ['1월','1명','첫 동행','제가 먼저 시범을 보이고 다음 상담을 맡깁니다.'],
+        ['4월','2명','첫 직속 육성','리더가 직접 새 동료의 피치를 듣고 피드백합니다.'],
+        ['5월','3명','TL 도전','직속 두 명과 목표를 세우고 팀 실적을 점검합니다.']
+      ],.7,2.33,[1.25,1.52,2.23,6.93],{fontSize:15,rowH:.67});
+      line(slide,.7,5.43,11.93,0,'70859A');
+      box(slide,'“이번 주에 혼자 해낸 일은 무엇이었나요?”',.7,5.67,11.93,.48,19,{bold:true,color:gold});
+      note('월 '+cm(start.r)+'은 팀 전체의 첫 LR 승급 목표입니다. 지금 함께 뛰는 팀원도 포함됩니다.',6.31);return;
     }
     case 'goals':{
-      head('6월에 인원 기준을 채우고 12월에 Owner 도전');
+      head('6월에 인원을 채우고 12월에 오너에 도전합니다');
       panel(['직급','최소 직속','최소 전체','연말 목표'],['TL','AOP','OP','Owner'].map(r=>[r,...a.thresholds[r].map(cm),r==='Owner'?owner:cm(a.plan.filter(p=>roleAt(p)===r).length)]),.7,1.72,[1.55,1.6,1.6,1.62],{fontSize:14,rowH:.61});
-      box(slide,'첫 OP 아래 10명의 팀 구성',7.5,1.73,5.08,.39,17,{color:pearl,bold:true});
-      box(slide,'AOP 팀 6명   ·   2명   ·   1명   ·   1명',7.5,2.26,5.09,.38,15,{color:gold,bold:true});
-      panel(['분리 전','하위 배분','독립','잔류'],[['연말 25명','5명씩','6명','19명'],['육성 후 27명','6명씩','7명','20명']],7.5,2.9,[1.64,1.38,.99,1.12],{fontSize:13,rowH:.57});
-      box(slide,'본인 제외, 직속 포함. Owner 생산성과 개인 요건은 상위 오너와 확인해요.',.7,4.97,11.93,.34,13,{color:mist});
-      line(slide,.7,5.53,11.93,0,'70859A');
-      box(slide,'5명씩 나누면 후임 AOP의 하위 리더가 4명으로 줄어요.',.7,5.77,11.93,.42,19,{bold:true,color:gold});
-      note('연말 이후 작은 세 팀에서 LR 2명을 더 키우면 AOP 팀 6명을 유지해요. 독립 후 양쪽의 직급과 생산성 조건도 확인해요.',6.32);return;
+      const branch=a.plan.filter(p=>p.id.startsWith('1')), direct=branch.filter(p=>p.parent==='1').length;
+      box(slide,'첫 OP를 키울 팀',7.53,1.75,5.04,.41,19,{bold:true,color:pearl});
+      panel(['OP 후보','직속','그 아래'],[['1명',cm(direct),cm(branch.length-direct-1)]],7.53,2.46,[1.68,1.68,1.68],{fontSize:14,rowH:.56});
+      box(slide,'OP 후보가 자리를 비워도 AOP와 TL이 첫 교육과 현장 동행을 이어갑니다.',7.53,3.91,5.04,1,15,{color:pearl});
+      line(slide,.7,5.32,11.93,0,'70859A');
+      box(slide,'직속은 전체 인원에 포함하고, 승급에 도전하는 본인은 제외합니다.',.7,5.55,11.93,.45,17,{bold:true,color:gold});
+      note('생산성과 개인 승급 요건은 상위 오너와 확인합니다.',6.2);return;
     }
     default:throw new Error('알 수 없는 마스터플랜 페이지입니다.');
   }
@@ -719,10 +710,10 @@ export function buildPptx({draft,views,month,logoData,planMedia,clockData},PptxG
           first:'직속 리더가 신입을 맞이하고 첫 현장을 이끌 수 있는지를 함께 확인해요.',
           second:'OP 후보가 자리를 비우는 날에도 다음 리더가 교육과 첫 현장 동행을 주도하는지 확인해요.',
           teams:'직속 5명과 하위 20명, 모두 25명입니다. 첫 OP 팀과 두 번째 AOP 팀에 17명이 있어요.',
-          recruiting:'주 평균 부킹 30건, 쇼업 15건을 생각합니다. 첫 교육에서 첫 필드로 연결되는 비율은 12월 40%예요. 50%는 개선 가정입니다. 기존 LR 후보 네 명 중 두 명이 승급하는 안으로 출발해 실제 기록과 매달 대조합니다.',
-          cases:'면접일 기준 직접 부킹을 첫 필드와 LR 승급 설문에 연결했어요. 기간이 겹쳐 각 행의 부킹을 합산하지 않아요. 승급일을 확인한 세 사례만 사용합니다.',
-          goals:'25명은 연말 목표입니다. 27명은 연말 이후 다른 팀 인원 변동 없이 여섯 명 팀을 온전히 남기는 방안입니다. 독립한 OP와 후임 AOP가 스스로 리더를 키우고 직급을 유지할 수 있는지 상위 오너와 확인합니다.',
-          finish:'다음 첫날에는 누가 곁에 서 줄까요?'
+          recruiting:'매주 부킹 30건, 쇼업 15건이 1분기 목표입니다. 면접이 끝나면 첫 교육까지 연락을 이어갈 담당 리더를 정합니다.',
+          cases:'1월에 혼자 출발한 리더가 4월과 5월에 직속 한 명씩을 육성해 TL에 도전하는 계획입니다. 누가 첫 시범을 맡고, 다음 상담을 누가 맡을지 구체적으로 말해 주세요.',
+          goals:'직속 5명과 하위 20명이 연말 목표입니다. 왼쪽 11명 팀은 OP 후보 본인을 빼면 직속 4명과 하위 6명입니다.',
+          finish:'처음 현장에서 내 차례를 기다려 준 사람을 떠올리고, 다음 시범을 맡길 한 사람을 물어보세요.'
         };
         slide.addNotes(annualNotes[v.kind]||v.title);
       return;
@@ -736,7 +727,7 @@ export function buildPptx({draft,views,month,logoData,planMedia,clockData},PptxG
     if(v.kind==='goals'){goalPage(slide,d,v);return;}
     if(v.kind==='note'&&v.training){
       const {total:started,fields,retained}=v.training;
-      box(slide,'스타터 '+started+'명 중 '+fields.length+'명',.7,1.65,4.6,.36,20,{bold:true});
+      box(slide,'PR 스타터 '+started+'명 중 첫 필드 '+fields.length+'명',.7,1.65,4.6,.36,20,{bold:true});
       box(slide,pct(M.ratio(fields.length,started)),5.4,1.62,1.9,.4,22,{align:'right',bold:true,color:C.blue});
       const linked=v.training.hasUplines;
       table(slide,['신입','담당 리더',...(linked?['상위 리더']:[]),'첫 교육','첫 필드','소요'],fields.map(f=>[f.name+(retained.includes(f.name)?' (잔류)':''),f.leader,...(linked?[M.trainingUpline(f)]:[]),md(f.trainingDate),md(f.date),f.elapsed+'일']),.7,2.29,linked?[1.59,1.13,1.12,1,1,.76]:[1.9,1.4,1.15,1.15,1.0],{fontSize:linked?11.5:12,rowH:.47});
@@ -744,7 +735,7 @@ export function buildPptx({draft,views,month,logoData,planMedia,clockData},PptxG
       box(slide,v.items,7.73,2.27,4.9,4.53,14,{valign:'top'});return;
     }
     if(v.kind==='note'){box(slide,v.items||v.noteText||'기록된 내용이 없습니다.',.85,1.75,11.63,4.8,24,{valign:'top',breakLine:false});return;}
-    switch(v.id){case'cover':cover(slide,d);break;case'contents':contents(slide,annualFlow,pages.some(v=>v.january));break;case'sales':sales(slide,d,v,clockData,annualFlow);break;case'rejectionTrend':rejectionTrend(slide,d,pptx,v);break;case'weekly':weekly(slide,d,v,pptx);break;case'income':income(slide,d,v,clockData,annualFlow);break;case'recruit':recruit(slide,d,v,false,pptx);break;case'rank':recruit(slide,d,v,true,pptx);break;case'qc':qc(slide,d,v);break;case'wins':case'challenges':stories(slide,d,v);break;case'callback':callback(slide,d,v);break;case'learning':learning(slide,d,v);break;case'ic':ic(slide,d,v);break;case'tree':tree(slide,d,v,pptx,index);break;case'promotion':promotion(slide,d,v,pptx,index);break;case'upcomingSchedule':upcomingSchedule(slide,d);break;case'ownerFeedback':ownerFeedback(slide,d);break;case'overview':overview(slide,d,v);break;default:throw new Error(`지원하지 않는 리캡 페이지: ${v.id}`);}
+    switch(v.id){case'cover':cover(slide,d,annualFlow);break;case'contents':contents(slide,annualFlow,pages.some(v=>v.january));break;case'sales':sales(slide,d,v,clockData,annualFlow);break;case'rejectionTrend':rejectionTrend(slide,d,pptx,v);break;case'weekly':weekly(slide,d,v,pptx);break;case'income':income(slide,d,v,clockData,annualFlow);break;case'recruit':recruit(slide,d,v,false,pptx);break;case'rank':recruit(slide,d,v,true,pptx);break;case'qc':qc(slide,d,v);break;case'wins':case'challenges':stories(slide,d,v);break;case'callback':callback(slide,d,v);break;case'learning':learning(slide,d,v);break;case'ic':ic(slide,d,v);break;case'tree':tree(slide,d,v,pptx,index);break;case'promotion':promotion(slide,d,v,pptx,index);break;case'upcomingSchedule':upcomingSchedule(slide,d);break;case'ownerFeedback':ownerFeedback(slide,d);break;case'overview':overview(slide,d,v);break;default:throw new Error(`지원하지 않는 리캡 페이지: ${v.id}`);}
   });
   if(pptx._slides.length!==pages.length)throw new Error('PPTX 페이지 수를 확인해 주세요.');
   return pptx;

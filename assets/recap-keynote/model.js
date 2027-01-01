@@ -56,7 +56,8 @@ const rejectRow = row => {
   // A whole missing week or invalid nonblank input stays unknown.
   const allowBlank=rawTotal!=null&&rawTotal>=0&&(blank(row.resubmitCount)&&blank(row.resubTotal)||typedPresent);
   return {cl,sw,clResub:blank(rawCL)&&allowBlank?0:num(rawCL),swResub:blank(rawSW)&&allowBlank?0:num(rawSW),
-    ...(rawTotal!=null?{rawTotal}:{})};
+    // Preserve the original shape of split records. rejectTotals derives the total from cl and sw.
+    ...(num(row.rawTotal)!=null?{rawTotal}:{})};
 };
 const rejectTotals = source => {
   const row=rejectRow(source);
@@ -574,10 +575,20 @@ export function yearPresentation(draft,views){
   const hasLayout=v=>Object.keys(draft.layout?.[String(v.key||'').replace(/[.#$\/\[\]]/g,'_')]||{}).length>0;
   const review=salesComparison(draft);
   return views.flatMap(v=>{
-    if(hasLayout(v)&&!['wins','challenges'].includes(v.id))return [v];
+    if(hasLayout(v)&&!['wins','challenges','tree'].includes(v.id))return [v];
     if(v.id==='callback'&&!hasCallbacks)return [];
     if(v.id==='ic'&&!hasPlan&&!v.items?.length)return [];
     if(v.id==='sales'&&v.kind==='note'&&review&&v.parts===1)return [{...v,comparison:review,noteTitle:'11월과 12월, 현장에서 달라진 점'}];
+    if(v.id==='tree'&&v.kind==='current'&&v.parts===1&&Array.isArray(v.items)&&draft.currentTreeSource?.status==='reconciled'){
+      const members=arr(draft.roster).filter(p=>p.status==='active'&&!p.removed&&!p.test);
+      const count=v.items.length-1,ic=members.filter(p=>p.role==='IC').length;
+      const roots=v.items.filter(p=>!p.parent),direct=roots.length===1?v.items.filter(p=>p.parent===roots[0].id).length:0;
+      if(count>0&&direct>0&&members.length===v.items.length+ic&&members.length===trainingMovement(draft).end&&
+        count===draft.sourceNotes.annualPlan.actual?.count&&direct===draft.sourceNotes.annualPlan.actual?.first)
+        return [{...v,title:draft.layout?.[v.key]?.['1-0-1']?.t||Number(draft.month.slice(5))+'월 말 리더 '+count+'명 · 직속 '+direct+'명 포함',
+          leaderScope:'리더 '+count+'명 + '+draft.sourceNotes.annualPlan.owner+' 1명 + IC '+ic+'명 = 전체 '+members.length+'명',
+          items:v.items.map(p=>p.team==='부킹 기록 없음'?{...p,team:''}:p)}];
+    }
     if(v.id==='overview'&&!hasCallbacks&&!draft.learning?.length&&!hasGoals)return [{...v,yearClose:true}];
     if(v.id==='learning'&&v.kind==='goals'&&!hasGoals&&!draft.learning?.length&&
        [g.focus,g.actions].every(text=>typeof text==='string'&&text.split(/\n+/).filter(s=>s.trim()).length===2))

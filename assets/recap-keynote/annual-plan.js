@@ -3,19 +3,19 @@
 export const annualSections = [
   ['cover','마스터플랜'], ['start','브랜치아웃'], ['tree','월별 팀 트리'],
   ['road','연간 계획'], ['first','상반기'], ['second','하반기'], ['teams','팀별 성장'],
-  ['recruiting','리쿠르팅 역산'], ['cases','승급 사례'], ['goals','승급 기준'], ['finish','연말 목표']
+  ['recruiting','리쿠르팅 목표'], ['cases','리더 육성'], ['goals','승급 기준'], ['finish','연말 목표']
 ];
 
 export function readAnnualPlan(draft) {
-  const model=draft?.sourceNotes?.annualPlan, history=draft?.sourceNotes?.recruitingPlan;
-  if(!model || !history || draft.month!==history.year+'-12' || model.year!==history.year+1) return null;
+  const model=draft?.sourceNotes?.annualPlan;
+  if(!model || draft.month!==(model.year-1)+'-12') return null;
   const array=(x,n)=>Array.isArray(x)&&(!n||x.length===n);
   if(!array(model.plan)||!array(model.months,12)||!array(model.qs,4)||!array(model.labels,5)||
-    !array(history.cases)||!array(history.earlier,4)||!array(history.rates,12)||!model.actual||!model.thresholds) return null;
+    !model.actual||!model.thresholds) return null;
   const digits=n=>Number.isSafeInteger(n)&&n>=0, positive=n=>digits(n)&&n>0;
-  if(![model.year,history.year,history.bookings,history.shows,history.fields,history.leaders,history.goal,history.peak,...history.earlier].every(positive)||
-    history.leaders!==history.cases.length || !history.cases.every(c=>c&&[c.interview,c.first,c.hit].every(s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s))&&[c.days,c.booked,c.atInterview,c.shows,c.range].every(digits)))return null;
-  if(!history.rates.every(row=>array(row,3)&&row.every(digits)) ||
+  // Goals belong to the plan. A historical interview or questionnaire does
+  // not establish the person's first promotion date or a conversion rate.
+  if(!positive(model.year)||!positive(model.months[0]?.r)||
     !model.qs.every((q,i)=>q&&q.idx===i+1&&[q.b,q.s,q.t,q.r,q.count,q.from,q.to].every(positive))||
     !model.months.every((v,i)=>v&&v.m===i+1&&[v.q,v.count,v.first,v.b,v.s,v.t,v.add,v.r,v.move].every(digits)) ||
     ![model.actual.first,model.actual.count].every(digits)||
@@ -26,7 +26,7 @@ export function readAnnualPlan(draft) {
     Object.entries(p.changes||{}).every(([m,r])=>/^([1-9]|1[012])$/.test(m)&&['TL','AOP','OP','LR'].includes(r)))||
     new Set(rows.map(p=>p.id)).size!==25 || ![11,6,3,3,2].every((n,i)=>n===rows.filter(p=>Number(p.id[0])===i+1).length))return null;
   if(!model.months.every(v=>v.count===rows.filter(p=>p.start<=v.m).length&&v.first===rows.filter(p=>!p.parent&&p.start<=v.m).length))return null;
-  return {...model,history};
+  return {...model,history:{year:model.year-1,goal:model.months[0].r}};
 }
 
 
@@ -70,7 +70,15 @@ export function branchOptions(d) {
   });
   return {sizes,side,other,cases};
 }
-const annualStyles=`.calc{margin-top:1em;font-size:.85em;color:var(--muted)}.calc summary{cursor:pointer}.calc p{margin-top:.2em}:host{display:block;container-type:inline-size;width:100%;min-width:0;color-scheme:dark;--ink:#f6f5f0;--muted:#bdc9d7;--blue:#eac891;--rule:#3b4d61;--ground:#0e1b2e;--accent:#eac891}
+const annualStyles=`.mentor-check{margin-top:2.4cqw}.mentor-check b{font-size:1.8cqw;color:var(--blue)}.mentor-check p{font-size:1.56cqw;line-height:1.54;margin-top:1cqw;color:var(--muted)}
+@container(max-width:740px){.mentor-check b{font-size:18px}.mentor-check p{font-size:16px}}
+.coach-path{display:grid;grid-template-columns:repeat(3,1fr);gap:3cqw;margin-top:3.1cqw}
+.coach-path button{display:block;text-align:left;border-radius:0;padding:1.6cqw 0;background:transparent;border:0;border-top:1px solid var(--rule);color:var(--ink);cursor:pointer}
+.coach-path button>span{color:var(--blue);font-size:1.55cqw}.coach-path button b{font-size:2.05cqw}.coach-path button p{font-size:1.57cqw;line-height:1.5;color:var(--muted);margin-top:.9cqw}
+.mentor-people{display:flex;gap:1.4cqw;align-items:center;height:10.6cqw}.mentor-people>span{width:5.7cqw;display:grid;place-items:center;filter:grayscale(1)}
+.mentor-people>span.first,.mentor-people>span.first .pin img{filter:none}.mentor-people .pin{width:100%;height:auto;aspect-ratio:1}.mentor-people img,.mentor-people svg{display:block;width:100%;height:auto}
+@container(max-width:740px){.coach-path{grid-template-columns:1fr;gap:16px;margin-top:23px}.coach-path button{padding:15px 0}.coach-path button>span,.coach-path button p{font-size:16px}.coach-path button b{font-size:22px}.mentor-people{height:76px;gap:13px}.mentor-people>span{width:48px}}
+.calc{margin-top:1em;font-size:.85em;color:var(--muted)}.calc summary{cursor:pointer}.calc p{margin-top:.2em}:host{display:block;container-type:inline-size;width:100%;min-width:0;color-scheme:dark;--ink:#f6f5f0;--muted:#bdc9d7;--blue:#eac891;--rule:#3b4d61;--ground:#0e1b2e;--accent:#eac891}
 *{box-sizing:border-box}
 h1,h2,h3,figure,p,ul{margin:0}
 button{cursor:pointer;background:none;border:0;font:inherit;color:inherit;letter-spacing:inherit;padding:0;touch-action:manipulation;text-align:inherit}
@@ -491,15 +499,14 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
   const ix=annualSections.findIndex(p=>p[0]===kind);
   const upper=(topic)=>'<div class="cap"><span><b>'+d.year+' Master Plan</b><span class="navsep"> &nbsp; / &nbsp; </span>'+topic+'</span><span class="folio">'+String(ix+1).padStart(2,'0')+' &nbsp; / &nbsp; '+annualSections.length+'</span></div>';
   const head=(topic,name,sub='')=>upper(topic)+'<h1>'+name+'</h1>'+(sub?'<p class="deck">'+sub+'</p>':'');
-  const md=t=>t.slice(5).split('-').map(Number).join('/');
   const rows=d.plan, group=i=>rows.filter(p=>Number(p.id[0])===i);
   const rank=(p,m=12)=>{let r='LR',date=p.start;for(const [k,v] of Object.entries(p.changes||{}))if(+k<=m){r=v;date=+k}return [r,date]};
   const lead=(i)=>rows.find(p=>p.id===String(i));
   const span=(id,m)=>[rows.filter(p=>p.start<=m&&p.parent===id).length,rows.filter(p=>p.start<=m&&p.id!==id&&p.id.startsWith(id)).length];
   const roleCounts=(a,m)=>['OP','AOP','TL','LR'].map(k=>[k,a.filter(p=>rank(p,m)[0]===k).length]);
   const all=d.months.at(-1), me=e(d.owner),n=planNumbers(d);
-  let personal=opts.personal===true,quarter=1,losses=n.reserve,extra=false;
-  let month=Number.isInteger(opts.month)&&opts.month>=1&&opts.month<=12?opts.month:(kind==='tree'?1:12),focus=rows.some(p=>p.id===opts.focus)?opts.focus:'',timer=null,paused=false,goal=hist.goal,early=false,team=opts.team>=1&&opts.team<=5?Number(opts.team):1;
+  let quarter=1,losses=n.reserve;
+  let month=Number.isInteger(opts.month)&&opts.month>=1&&opts.month<=12?opts.month:(kind==='tree'?1:12),focus=rows.some(p=>p.id===opts.focus)?opts.focus:'',timer=null,paused=false,team=opts.team>=1&&opts.team<=5?Number(opts.team):1;
   const q=s=>root.querySelector(s);
   // Reuse the nodes, connectors and keyboard focus between months. Only
   // new relationships and rank changes move. The overview opens fully drawn.
@@ -566,7 +573,7 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
     const old=d.actual.count,first=d.actual.first,keep=d.months[0].first,before=first+1;
     const roster=(n,f,stage)=>'<div class="dots '+stage+'" aria-label="직속 '+f+'명, 하위 '+(n-f)+'명">'+Array.from({length:n},(_,i)=>'<i class="'+(i<f?'direct':'')+'">'+portrait()+'</i>').join('')+'</div>';
     const after=[[n.carry,keep,'내 팀'],[n.leave,before-keep,'상위 오너 팀으로 이동']];
-    return head('1월 브랜치아웃','리더 '+n.pre+'명 중 <em>'+n.carry+'명과 다시 출발</em>','직속 1명과 하위 리더 1명을 더 키웁니다. OP와 Five Guys 조건을 확인하고 분리합니다.')+
+    return head('1월 브랜치아웃','리더 '+n.pre+'명 중 <em>'+n.carry+'명과 다시 출발</em>','직속 한 명과 그 아래 한 명을 더 키운 뒤, 분리 조건을 확인합니다.')+
       '<div class="split"><div class="from"><h2>'+hist.year+'년 12월 말</h2><b>'+old+'명</b>'+roster(old,first,'old')+'<p>직속 '+first+'명 · 하위 '+(old-first)+'명</p></div>'+right+
       '<div class="from"><h2>1월 분리 전 목표</h2><b>'+n.pre+'명</b>'+roster(n.pre,before,'new')+'<p>직속 '+before+'명 · 하위 '+(n.pre-before)+'명</p></div>'+right+
       '<div class="after">'+after.map(([count,f,name])=>'<div><h2>'+name+' <strong>'+count+'명</strong></h2>'+roster(count,f,'out')+'<p>직속 '+f+'명 · 하위 '+(count-f)+'명</p></div>').join('')+'</div></div>'+
@@ -675,7 +682,7 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
   }
   function finish(){
     return '<img class="closingArt" src="'+e(opts.art||'assets/recap-keynote/annual-closing.jpg')+'" alt=""><div class="closingText">'+brand()+
-      '<div><div class="edition"><b>'+d.year+' Master Plan</b><span>12월 목표</span></div><h1>'+me+' <em>Owner</em><br>다섯 팀, 리더 '+all.count+'명</h1><p>다섯 리더가 각자 누군가의 첫날을<br>이끌 수 있는 팀을 만들고 싶어요.</p>'+ranks(rows,12)+'</div>'+
+      '<div><div class="edition"><b>'+d.year+' Master Plan</b><span>12월 목표</span></div><h1>'+me+' <em>Owner</em><br>다섯 팀, 리더 '+all.count+'명</h1><p>다음 신입이 오는 날,<br>첫 시범은 누구에게 맡기시겠어요?</p>'+ranks(rows,12)+'</div>'+
       '<div class="ctas">'+link('cover','연말 조직도')+tag('road','연간 계획','textlink')+'</div></div>';
   }
   function road(){
@@ -689,7 +696,7 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
       '<div class="qrow">'+d.qs.map((v,i)=>'<button data-to="'+(v.idx<=2?'first':'second')+'"><span>Q'+v.idx+'　'+v.from+'–'+v.to+'월</span><b>'+['직속 5명 확보','첫 AOP 도전','두 번째 AOP 도전','Owner와 첫 OP'][i]+right+'</b></button>').join('')+'</div>'+
       '<div class="stress"><div class="math"><b>1월 잔류 '+n.carry+'명</b> + 2~12월 첫 승급 '+n.promoted+'명 − 추가 이동·이탈 '+losses+'명 = <strong>연말 '+current+'명</strong></div>'+
       '<div class="picker"><span>이동·이탈 가정</span>'+[n.reserve,n.reserve+2,n.reserve+4].map(v=>'<button data-loss="'+v+'" aria-pressed="'+(losses===v)+'">'+v+'명</button>').join('')+'</div></div>'+
-      '<p class="foot" aria-live="polite">'+(losses===n.reserve?'기본 계획은 2월·7월·10월에 각 한 명의 변동을 반영했어요. 1월 승급 두 명은 분리 전 인원에 포함됩니다.':'같은 월별 승급 목표를 유지하면 연말에 '+current+'명이 남아요. 목표까지 '+(all.count-current)+'명을 더 키우거나 함께할 방법을 찾아야 해요.')+'</p>';
+      '<p class="foot" aria-live="polite">'+(losses===n.reserve?'분리 후 '+(all.count-n.carry)+'명이 더 필요합니다. 1월에 승급할 '+hist.goal+'명은 분리 전 '+n.pre+'명에 이미 포함됩니다.':'같은 월별 승급 목표를 유지하면 연말에 '+current+'명이 남아요. 목표까지 '+(all.count-current)+'명을 더 키우거나 함께할 방법을 찾아야 해요.')+'</p>';
   }
   function half(second=false){
     const part=second?d.months.slice(6):d.months.slice(0,6), qs=second?d.qs.slice(2):d.qs.slice(0,2),sum=n.halves[+second];
@@ -749,52 +756,39 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
       '<div class="bottom"><p aria-live="polite">'+coaching[team-1]+'</p>'+link('recruiting','리쿠르팅 목표')+'</div>';
   }
   function recruiting(){
-    const switcher='<div class="picker mode"><button data-mode="team" aria-pressed="'+(!personal)+'">팀 월 목표</button><button data-mode="mine" aria-pressed="'+personal+'">내 기록 역산</button></div>';
-    if(!personal){
-      const h=d.months[(quarter-1)*3],opts=firstFieldOptions(h.t,d.training),t=d.training;
-      const measures=[['면접 부킹',h.b,'건','주 평균 약 '+Math.ceil(h.b*3/13)+'건'],['쇼업',h.s,'건','주 평균 약 '+Math.ceil(h.s*3/13)+'건'],['첫 필드',h.t,'명','첫 출근일 기준'],['첫 LR 승급',h.r,'명','후보 '+(h.r*2)+'명 중 절반 가정']];
-      const caption=opts.length?'12월 스타터 '+t.total+'명 중 '+t.fields+'명이 현장에 나왔어요.':'교육일에 첫 필드 날짜와 동행 리더를 정해요.';
-      const scenarios=opts.map(({rate,starters},i)=>'<div><span>'+(i?'개선 가정':'12월 비율')+' '+Math.round(rate*1000)/10+'%</span><b>스타터 '+starters+'명</b>'+right+'<strong>첫 필드 '+h.t+'명</strong></div>').join('');
-      const ask=opts.length>1?'첫 교육 뒤 오후 6시 전까지 전화해요. 첫 필드 날짜를 잡고 함께 나갈 리더를 연결해요.':'첫 교육 뒤 오후 6시 전까지 전화하고, 동행할 리더를 연결해요.';
-      return upper('리쿠르팅　/　팀 운영 목표')+
-        '<div class="recruitHead"><h1>Q'+quarter+'에 매달 <em>첫 필드 '+h.t+'명</em>을 만들려면</h1>'+switcher+'</div>'+
-        '<p class="deck">첫 LR 승급은 이미 함께하고 있는 후보까지 포함해 매달 '+h.r+'명을 목표로 해요.</p>'+
-        '<div class="funnel team-target">'+measures.map(([label,v,unit,detail])=>'<div><h2>'+label+'</h2><strong>'+fmt(v)+'<small>'+unit+'</small></strong><span>'+detail+'</span></div>').join('')+'</div>'+
-        '<div class="turnout"><div><h3>'+caption+'</h3><p>'+ask+'</p></div><div class="scenarios">'+scenarios+'</div></div>'+
-        '<div class="bottom"><div class="picker period"><span>분기</span>'+d.qs.map(v=>'<button data-qt="'+v.idx+'" aria-pressed="'+(quarter===v.idx)+'">Q'+v.idx+'</button>').join('')+'</div>'+link('cases','승급까지 걸린 시간')+'</div>';
-    }
-    const raw=early?hist.earlier:[hist.bookings,hist.shows,hist.fields,hist.leaders],target=raw.map(x=>Math.ceil(x*goal/raw[3])),weekly=Math.ceil(raw[0]*goal*12/(52*raw[3])),pct=(raw[1]*100/raw[0]).toFixed(1);
-    const unit=['건','건','명','명'];
-    return upper('개인 리쿠르팅　/　'+me+' 직접 부킹')+
-    '<div class="recruitHead"><h1>내 기록으로 <em>리더 '+goal+'명</em>을 역산하면</h1>'+switcher+'</div>'+
-    '<p class="deck">'+hist.year+'년 '+(early?'상반기':'전체')+' 면접 기준　·　승급일을 확인한 '+raw[3]+'명으로 환산한 참고치</p>'+
-    '<div class="funnel">'+['직접 부킹','쇼업','확인된 첫 필드','첫 LR 승급'].map((label,i)=>'<div><h2>'+label+'</h2><strong>'+(i===2?'약 ':'')+fmt(target[i])+'<small>'+unit[i]+'</small></strong><span>'+(early?'상반기':'연간')+' '+fmt(raw[i])+unit[i]+(i===2?' 이상':'')+'</span></div>').join('')+'</div>'+
-    '<div class="interpret"><div><h3>주당 부킹 '+weekly+'건 · 쇼업 '+Math.ceil(raw[1]*goal*12/(52*raw[3]))+'건</h3><p>쇼업률 '+pct+'%　·　개인 월 최고 부킹 '+hist.peak+'건</p></div><div><h3>승급 한 명당 부킹 '+Math.round(raw[0]/raw[3])+'건</h3><p>각 실적에 '+goal+'명을 곱하고 승급 '+raw[3]+'명으로 나눈 뒤 올림했어요.</p></div></div>'+
-    '<div class="bottom"><div class="picker period"><span>면접 기간</span><button data-base="all" aria-pressed="'+(!early)+'">연간</button><button data-base="early" aria-pressed="'+early+'">상반기</button></div><div class="picker period"><span>목표</span>'+[1,2,3].map(v=>'<button data-target="'+v+'" aria-pressed="'+(goal===v)+'">'+v+'명</button>').join('')+'</div>'+link('cases','승급 사례')+'</div>';
+    const h=d.months[(quarter-1)*3],t=d.training;
+    const figures=[['면접 부킹',h.b,'건','주 평균 약 '+Math.round(h.b*3/13)+'건'],['쇼업',h.s,'건','면접 참석 목표 '+Math.round(h.s/h.b*100)+'%'],['첫 필드',h.t,'명','첫 현장 동행'],['첫 LR 승급',h.r,'명','기존 팀원 포함']];
+    const stats=t?.total&&t.fields>0&&t.fields<=t.total;
+    const turnout=stats?Math.ceil(h.t*t.total/t.fields):null;
+    const rows=stats?'<div class="scenarios"><div><span>12월 PR 실적</span><b>첫 교육 '+t.total+'명</b>'+right+'<strong>첫 필드 '+t.fields+'명</strong></div>'+
+          '<div><span>같은 비율 가정</span><b>첫 교육 '+turnout+'명</b>'+right+'<strong>첫 필드 '+h.t+'명</strong></div></div>':
+          '<div><h3>첫 필드가 끝난 날</h3><p>신입이 혼자 해낸 일과 다음에 함께 연습할 장면을 정합니다.</p></div>';
+    return head('리쿠르팅　/　팀 월간 목표','Q'+quarter+'　매달 <em>첫 필드 '+h.t+'명</em>을 목표로 합니다',
+      '면접이 끝나면 첫 교육까지 연락을 이어갈 담당 리더를 정합니다.')+
+      '<div class="funnel team-target">'+figures.map(([label,v,unit,detail])=>'<div><h2>'+label+'</h2><strong>'+fmt(v)+'<small>'+unit+'</small></strong><span>'+detail+'</span></div>').join('')+'</div>'+
+      '<div class="turnout"><div><h3>첫 교육을 마친 날, 오후 6시 전</h3><p>담당 리더가 직접 전화해 첫 피치를 같이 연습하고, 다음에 만날 시간과 장소를 정합니다.</p></div>'+rows+'</div>'+
+      '<div class="bottom"><div class="picker period"><span>분기</span>'+d.qs.map(v=>'<button data-qt="'+v.idx+'" aria-pressed="'+(quarter===v.idx)+'">Q'+v.idx+'</button>').join('')+'</div>'+link('cases','리더 육성')+'</div>';
   }
   function cases(){
-    const h=[...hist.cases].sort((a,b)=>a.days-b.days),lo=h[0].days,hi=h.at(-1).days;
-    const headings=['면접','첫 필드','첫 LR 승급','첫 필드부터 승급까지','승급일 누적 부킹','면접~승급 부킹'];
-    return head('개인 리쿠르팅　/　'+hist.year+'년 승급 기록','첫 필드부터 리더가 되기까지 <em>'+lo+'~'+hi+'일</em>',me+' 직접 부킹　·　승급일이 확인된 '+h.length+'명　·　누적은 1월 1일부터, 기간은 각 면접일부터')+
-      '<div class="casesheet"><table><thead><tr>'+headings.map(s=>'<th scope="col">'+s+'</th>').join('')+'</tr></thead><tbody>'+h.map(c=>'<tr>'+[md(c.interview),md(c.first),md(c.hit),'<i style="--ratio:'+(hi?c.days/hi:0)+'"></i>'+c.days+'일','<b>'+c.booked+'건</b>',c.range+'건'].map((x,i)=>'<td data-label="'+headings[i]+'">'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+
-      '<div class="coach">'+[['첫날','같이 한 번 보여주기'],['7일째','막혔던 한마디 연습'],['14일째','혼자 상담 끝까지 진행'],['30일째','계속할 마음과 다음 목표 듣기']].map(([when,action])=>'<div><b>'+when+'</b><span>'+action+'</span></div>').join('')+'</div>'+
-      '<div class="bottom"><p>매주 후보별로 혼자 해낸 일 하나와 다음 동행 날짜를 확인해요.</p>'+link('goals','Owner 승급 기준')+'</div>';
+    const milestones=[[1,'첫 동행','제가 첫 상담을 보여 주고 다음 상담은 리더에게 맡깁니다.'],[4,'첫 직속 육성','이제 그 리더가 새로 온 동료의 피치를 보고 피드백합니다.'],[5,'TL 도전','직속 두 명과 함께 목표를 정하고 팀 실적을 점검합니다.']];
+    return head('리더 육성　/　5월 TL 도전 팀','혼자 출발한 리더가 <em>세 명의 팀</em>을 이끌기까지',
+      '월 '+hist.goal+'명은 팀 전체의 첫 LR 승급 목표입니다. 이번 달에 처음 나온 분과 지금 함께 뛰는 분을 모두 봅니다.')+
+      '<div class="coach-path">'+milestones.map(([m,title,text],i)=>{
+        const count=group(3).filter(p=>p.start<=m).length;
+        return '<button data-month="'+m+'"><span>'+m+'월 목표</span><div class="mentor-people" aria-hidden="true">'+Array.from({length:count},(_,j)=>'<span class="'+(j?'':'first')+'">'+portrait()+'</span>').join('')+'</div><b>'+title+'　팀 '+count+'명</b><p>'+text+'</p></button>';
+      }).join('')+'</div>'+
+      '<div class="bottom"><p>이번 주, 혼자 해낸 일은 무엇이었나요? 다음에는 누구와 같이 해 볼까요?</p>'+link('goals','Owner 승급 기준')+'</div>';
   }
   function goals(){
     const [direct,minimum]=d.thresholds.Owner;
     const table='<div class="goal-table"><h2>승급에 필요한 리더 수</h2><table><thead><tr><th>직급</th><th>직속</th><th>직속 포함 전체</th><th>연말 목표</th></tr></thead><tbody>'+['TL','AOP','OP','Owner'].map((r,i)=>'<tr><td><b>'+r+'</b></td><td>'+d.thresholds[r][0]+'명</td><td>'+d.thresholds[r][1]+'명</td><td>'+(i===3?me:rows.filter(p=>rank(p)[0]===r).length+'명')+'</td></tr>').join('')+'</tbody></table><p class="foot">승급 당사자는 제외해요. Owner의 생산성과 개인 요건은 상위 오너와 확인해요.</p></div>';
-    const b=branchOptions(d);
-    const headcount=head('승급 기준　/　첫 OP의 독립','6월에 인원 기준을 채우고 <em>12월에 Owner 도전</em>',
-      '직속 '+direct+'명을 포함해 리더 '+minimum+'명이 인원 기준입니다. 12월 목표 '+all.count+'명은 첫 OP가 독립하기 전 인원입니다.');
-    if(!b)return headcount+'<div class="goalsgrid">'+table+'<div><h2>연말 이후 독립 가정</h2><p>OP와 하위 '+(n.branch-1)+'명이 독립하면 '+n.after+'명이 남아요. 후임을 정하고 직속 '+direct+'명 유지 여부를 확인해요.</p></div></div>';
-    const [now,later]=b.cases,active=b.cases[extra?1:0];
-    const axis='<div class="branch-axis" aria-label="첫 OP 아래 팀별 리더 수">'+b.sizes.map((size,i)=>'<span style="flex:'+size+'">'+(i?'':'AOP 팀 ')+size+'명</span>').join('')+'</div>';
-    const options=b.cases.map((opt,i)=>'<button data-extra="'+i+'" aria-pressed="'+(+extra===i)+'"><span>'+(i?'리더 '+opt.added+'명 더 육성':'12월 목표 인원')+' <b>'+opt.before+'명</b></span><span>하위 '+opt.half+'명씩</span><span>독립 '+opt.depart+'명</span><strong>잔류 '+opt.after+'명</strong></button>').join('');
-    const checks=extra?'나머지 세 팀에서 LR '+later.added+'명을 더 키우면 AOP 팀 '+b.side+'명이 함께 남아요.':'5명씩 나누려면 AOP 팀에서 한 명이 이동해 하위 리더가 '+now.under+'명으로 줄어요.';
-    return headcount+'<div class="goalsgrid">'+table+'<div class="independence"><h2>연말 이후, 첫 OP 아래 '+(n.teams[0]-1)+'명</h2>'+axis+
-      '<div class="branch-grid">'+options+'</div><p class="branch-take" aria-live="polite">'+checks+'</p></div></div>'+
-      '<div class="succession"><b>후임 AOP가 한 팀을 이어받으면</b><strong>기존 네 팀 '+n.otherTeams+'명 + 후임 팀 '+active.half+'명 = <em>'+active.after+'명</em></strong></div>'+
-      '<p class="foot">내 직속 '+direct+'명, 후임 AOP의 직속 '+d.thresholds.AOP[0]+'명 포함 총 '+d.thresholds.AOP[1]+'명, 독립한 OP 팀의 직급·생산성 인정 조건을 미리 확인해요.</p>';
+    const ops=group(1),first=ops.filter(p=>p.parent==='1').length;
+    return head('승급 기준　/　12월 도전','<em>6월</em>에 인원을 채우고 <em>12월</em>에 오너에 도전합니다',
+      '6월 목표는 직속 '+direct+'명을 포함해 총 '+minimum+'명입니다. 연말에는 다섯 팀에서 '+all.count+'명의 리더를 키웁니다.')+
+      '<div class="goalsgrid">'+table+'<div class="independence"><h2>첫 OP를 키울 팀</h2>'+
+      '<div class="branch-axis" aria-label="OP 후보를 포함한 팀 구성"><span style="flex:2">후보 1명</span><span style="flex:3">직속 '+first+'명</span><span style="flex:4">그 아래 '+(ops.length-first-1)+'명</span></div>'+
+      '<div class="mentor-check"><b>누가 교육을 맡고, 누가 현장에 같이 나갈까요?</b><p>OP 후보가 자리를 비워도 AOP와 TL이 직접 첫 교육과 현장 동행을 이어갑니다.</p></div></div></div>'+
+      '<div class="bottom"><p>후보 본인을 뺀 팀 생산성과 후보의 개인 승급 요건을 확인합니다.</p>'+toMonth(12,'연말 조직도 보기','textlink')+'</div>';
   }
   const routes={cover:tree,start,tree,road,first:()=>half(false),second:()=>half(true),teams,recruiting,cases,goals,finish};
   function stop(){if(timer!==null)clearInterval(timer);timer=null}
@@ -815,12 +809,8 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
       if(o.month){month=+o.month;focus='';restore='.monthline [data-month="'+o.month+'"]'}
       if('node' in o){focus=focus===o.node?'':o.node;restore='[data-node="'+o.node+'"]'}
       if(o.team){team=+o.team;restore='[data-team="'+o.team+'"]'}
-      if(o.extra!=null){extra=o.extra==='1';restore='[data-extra="'+o.extra+'"]'}
       if(o.qt){quarter=+o.qt;restore='[data-qt="'+quarter+'"]'}
-      if(o.mode){personal=o.mode==='mine';restore='[data-mode="'+o.mode+'"]'}
       if(o.loss){losses=+o.loss;restore='[data-loss="'+losses+'"]'}
-      if(o.target){goal=+o.target;restore='[data-target="'+goal+'"]'}
-      if(o.base){early=o.base==='early';restore='[data-base="'+o.base+'"]'}
       draw();
     }
     if(keyboard&&restore)q(restore)?.focus({preventScroll:true});
