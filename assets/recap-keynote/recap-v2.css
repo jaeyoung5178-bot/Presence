@@ -980,3 +980,73 @@ body.recap-personal #chapters [aria-current="page"]{scroll-margin-inline:12px}
   #canvas .pr-field-story td .pr-retained{padding:1px 3px;margin-left:2px;font-size:11px}
   #canvas .pr-field-story p{font-size:16px;line-height:1.6}
 }
+/* Keep the direct recruiter and their supervisor distinct in the owner register. */
+#canvas .pr-upper{color:#465e7f;font-weight:500;white-space:nowrap}
+#canvas .pr-upper>span{display:none}
+#canvas .pr-upper.pr-top{font-size:.79em;color:#576c87}
+#canvas .pr-arrivals li:has(b small){grid-template-columns:5.1em 1fr;padding-block:5px}
+#canvas .pr-arrivals li b:has(small){line-height:1.18}
+#canvas .pr-arrivals li b small{display:block;font-size:.74em;margin-top:3px;line-height:1.18;white-space:nowrap;letter-spacing:-.04em}
+@media(min-width:761px){
+  #canvas .pr-register .pr-linked :is(th,td){padding-inline:6px}
+  #canvas .pr-register .pr-linked th:first-child{width:13%;padding-left:10px}
+  #canvas .pr-register .pr-linked th:nth-child(2){width:13%}
+  #canvas .pr-register .pr-linked th:nth-child(3){width:8%}
+  #canvas .pr-register .pr-linked .pr-people span{margin-right:.54em;font-size:.94em}
+  #canvas .pr-register .pr-linked .pr-people span:last-child{margin-right:0}
+  #canvas .pr-field-side:has(.pr-upper) td{padding-inline:5px}
+}
+@media(max-width:760px){
+  #canvas .pr-register .pr-linked tr{grid-template-columns:auto 1fr auto;align-items:center}
+  #canvas .pr-register .pr-linked .pr-upper{font-size:14px;color:#476184;font-weight:500}
+  #canvas .pr-register .pr-linked .pr-upper:not(.pr-top)>span{display:inline;font-size:12px;color:#637592}
+  #canvas .pr-register .pr-linked .pr-upper.pr-top{font-size:12px}
+  #canvas .pr-field-story table:has(.pr-upper) :is(td,th){padding-inline:2px;font-size:clamp(11px,3.35vw,15px)}
+  #canvas .pr-field-story table:has(.pr-upper) td.pr-top{font-size:clamp(10px,2.9vw,13px)}
+  #canvas .data-table:has(.pr-upper) :is(td,th){font-size:clamp(11px,3.13vw,15px);padding-inline:2px;white-space:nowrap}
+  #canvas .data-table:has(.pr-upper) .role{font-size:10px;display:inline;padding:0;background:none}
+  #canvas .data-table:has(.pr-upper) td.pr-top{font-size:11px}
+  #canvas .pr-arrivals li:has(b small){min-height:51px}
+}
+/* PR rankings use direct counts. The two winners are independent. */
+#canvas .pr-ranking{display:grid;gap:22px;align-content:start;letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:#172e4a}
+#canvas .pr-winners{display:flex;gap:24px}
+#canvas .pr-winner{flex:1;min-width:0;background:#f1f5fc}
+#canvas .pr-winner header{display:flex;align-items:baseline;gap:20px;background:#172e4a;color:#fff;padding:16px 22px;line-height:1.18}
+#canvas .pr-winner header strong{font-size:21px;font-weight:600;white-space:nowrap}
+#canvas .pr-win-starter header{background:#1b4aca}
+#canvas .pr-winner header b{font-size:28px;word-break:keep-all}
+#canvas .pr-winner header span{margin-left:auto;font-weight:750;font-size:30px;white-space:nowrap}
+#canvas .pr-winner p{font-size:19px;font-weight:500;line-height:1.48;margin:0;padding:14px 22px;word-break:keep-all}
+#canvas .pr-ranking :is(.rank-table,.table-wrap){min-width:0;width:100%;overflow:visible;border:0;border-radius:0}
+#canvas .pr-ranking .data-table{border-collapse:collapse;width:100%;table-layout:fixed;min-width:0}
+#canvas .pr-ranking .data-table :is(td,th){font-size:21px;line-height:1.2;padding:11px 9px;border:none;border-bottom:1px solid #dae4f2;text-align:center;height:auto;vertical-align:middle}
+#canvas .pr-ranking .data-table thead th{font-size:19px;background:#edf2fa;color:#405b7e;font-weight:650}
+#canvas .pr-ranking .data-table :is(th,td):first-child{width:18%;text-align:left;padding-left:17px;white-space:nowrap}
+#canvas .pr-ranking .data-table tbody th{background:white}
+#canvas .pr-ranking .data-table thead th:nth-last-child(5){width:20%}
+#canvas .pr-ranking .data-table tbody small{display:inline-block;width:5.1em;color:#4b6485;font-size:.84em;font-weight:550}
+#canvas .pr-ranking .data-table tbody :is(tr:first-child small,tr:first-child b,.pr-barnum){color:#1a4bc4}
+#canvas .pr-ranking .data-table tbody .pr-top{font-size:17px}
+#canvas .pr-ranking .data-table .pr-barnum{white-space:nowrap}
+#canvas .pr-ranking .pr-barnum i{display:inline-block;vertical-align:middle;background:linear-gradient(90deg,#245aff calc(100% * var(--share)),#e7efff 0);width:70%;height:.56em;margin-right:.65em}
+#canvas .pr-ranking .pr-barnum b{display:inline-block;min-width:1.15em;text-align:right}
+#canvas .pr-ranking tfoot td{background:#e9f0fe;color:#1c438f;font-weight:750}
+#canvas .pr-ranking.pr-dense .data-table :is(td,th){padding-block:7px}
+@media(max-width:760px){
+ #canvas .pr-ranking{gap:18px}
+ #canvas .pr-winners{display:grid;gap:10px}
+ #canvas .pr-winner header{padding:10px 14px;gap:14px}
+ #canvas .pr-winner header strong{font-size:15px}
+ #canvas .pr-winner header b,#canvas .pr-winner header span{font-size:20px}
+ #canvas .pr-winner p{padding:10px 14px;font-size:14px}
+ #canvas .pr-ranking .data-table :is(td,th),#canvas .pr-ranking .data-table thead th{font-size:clamp(11px,3.3vw,15px);padding:10px 1px;letter-spacing:-.055em}
+ #canvas .pr-ranking .data-table :is(th,td):first-child{width:18%;padding-left:4px}
+ #canvas .pr-ranking .data-table thead th:nth-child(2){width:16%}
+ #canvas .pr-ranking .data-table thead th:nth-last-child(5){width:13%}
+ #canvas .pr-ranking .data-table thead th:nth-last-child(2){width:15%}
+ #canvas .pr-ranking .data-table tbody .pr-top{font-size:clamp(10px,2.8vw,13px)}
+ #canvas .pr-ranking .data-table tbody small{display:block;font-size:10px;line-height:1.4;width:auto}
+ #canvas .pr-ranking .pr-barnum i{display:none}
+ #canvas .pr-ranking .pr-barnum b{text-align:center}
+}

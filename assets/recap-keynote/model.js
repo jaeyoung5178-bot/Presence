@@ -519,10 +519,36 @@ export function trainingMovement(draft) {
   return {start,ins,outs,end:start==null?null:start+ins.length-outs.length};
 }
 
+// The month roster is the source of named reporting lines. The separate
+// presentation tree may be anonymised or describe next year's target.
+function trainingLeaders(draft) {
+  const source=arr(draft.roster).length ? draft.roster : draft.members;
+  const people=arr(source).filter(p=>p?.name && p.role && p.role!=='IC' && !p.planned);
+  const unique=list=>list.length===1 ? list[0] : null;
+  const byName=name=>unique(people.filter(p=>p.name===name));
+  const byId=id=>unique(people.filter(p=>p.id===id || p.uid===id));
+  const links=new Map();
+  for (const person of people) {
+    if (byName(person.name)!==person) continue;
+    const ref=String(person.parent||'').trim(),label=String(person.upline||'').trim();
+    const parent=ref && byId(ref), named=label && (byName(label)||byId(label));
+    if ((ref && !parent) || (label && !named) || (parent && named && parent!==named)) continue;
+    const upper=parent||named;
+    if (upper && upper!==person && byName(upper.name)===upper) links.set(person.name,{upline:upper.name});
+    else if (!upper && (person.id==='admin'||person.uid==='admin')) links.set(person.name,{direct:true});
+  }
+  return links;
+}
+
+export function trainingUpline(leader) {
+  return leader?.upline || (leader?.direct ? '팀 최상위' : '');
+}
+
 export function trainingReport(draft) {
   const source=draft?.sourceNotes?.trainingStarters;
   if (!source || source.month!==draft.month) return null;
   const people=new Set(), groups=new Map(), days=new Map(), retained=[], fields=[];
+  const links=trainingLeaders(draft);
   for (const row of arr(source.rows)) {
     if (row?.kind!=='PR' || !validTrainingDay(draft.month,row.date) ||
         typeof row.name!=='string' || typeof row.leader!=='string' ||
@@ -531,8 +557,8 @@ export function trainingReport(draft) {
     people.add(name);
     if (row.retained===true) retained.push(name);
     if (row.firstField && validTrainingDay(draft.month,row.firstField) && row.firstField>=date)
-      fields.push({name,leader,trainingDate:date,date:row.firstField,elapsed:(Date.parse(row.firstField)-Date.parse(date))/86400000});
-    if (!groups.has(leader)) groups.set(leader,{leader,count:0,byDay:{}});
+      fields.push({name,leader,...links.get(leader),trainingDate:date,date:row.firstField,elapsed:(Date.parse(row.firstField)-Date.parse(date))/86400000});
+    if (!groups.has(leader)) groups.set(leader,{leader,...links.get(leader),count:0,byDay:{}});
     const group=groups.get(leader);
     group.count++;
     (group.byDay[date]??=[]).push(name);
@@ -543,7 +569,34 @@ export function trainingReport(draft) {
   const dates=[...days.keys()].sort().map(date=>({
     date,label:Number(date.slice(5,7))+'월 '+Number(date.slice(8))+'일',count:days.get(date)
   }));
-  return {total:people.size,leaders,dates,retained,fields:fields.sort((a,b)=>a.date.localeCompare(b.date))};
+  return {total:people.size,leaders,dates,retained,hasUplines:leaders.some(g=>g.upline),fields:fields.sort((a,b)=>a.date.localeCompare(b.date))};
+}
+
+// Rank each recruiter's own PRs only. Reporting lines are labels, not roll-ups.
+export function trainingRanking(recruiting,report) {
+  const byLeader=new Map(report.leaders.map(group=>[group.leader,group]));
+  const source=new Map(arr(recruiting?.rows).map(row=>[row.name,row]));
+  for (const name of byLeader.keys()) if (!source.has(name)) source.set(name,{name});
+  const rows=[...source.values()].map(row=>{
+    const group=byLeader.get(row.name);
+    const starter=group?.count??0;
+    return {...row,starter,starters:starter,upper:trainingUpline(group),
+      fieldCount:report.fields.filter(f=>f.leader===row.name).length};
+  }).sort((a,b)=>b.starter-a.starter || (b.showup??-1)-(a.showup??-1) || a.name.localeCompare(b.name,'ko'));
+  for (const [i,row] of rows.entries()){
+    const prev=rows[i-1];
+    row.rank=prev?.starter===row.starter ? prev.rank : i+1;
+    row.tied=row.rank!==i+1 || rows[i+1]?.starter===row.starter;
+  }
+  const awards=[];
+  for (const [metric,title,key] of [['starter','스타터','recruitStarterTop'],['showup','쇼업','recruitTop']]){
+    const value=Math.max(0,...rows.map(row=>row[metric]??0));
+    if (!value) continue;
+    const winners=rows.filter(row=>row[metric]===value);
+    const badge=title+(winners.length>1?' 공동 1위':' 1위');
+    awards.push({key,metric,badge,value,names:winners.map(row=>row.name)});
+  }
+  return {rows,awards};
 }
 
 export function recruitingSummary(input, month = '') {

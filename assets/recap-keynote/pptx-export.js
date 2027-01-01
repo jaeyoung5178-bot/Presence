@@ -1,4 +1,4 @@
-import * as M from './model.js?v=20270101-start1';
+import * as M from './model.js?v=20270101-line1';
 
 // All content is drawn as editable PowerPoint text, tables, shapes and charts.
 // The only runtime dependency is the same-origin, locally vendored bundle.
@@ -218,16 +218,29 @@ function income(slide,d,v,clockData) {
 function starterRegister(slide,r,v,rank,pptx){
   const {total:count,leaders,dates,retained,fields}=v.training, cohort=fields.length?{count:fields.length}:null;
   if(rank){
-    const byLeader=new Map(leaders.map(g=>[g.leader,g.count]));
-    const body=(v.items||r.rows).map(row=>[row.name,fmt(row.booking),fmt(row.showup),pct(M.ratio(row.showup,row.booking)),fmt(byLeader.get(row.name)||0),...(cohort?[fmt(fields.filter(f=>f.leader===row.name).length)]:[])]);
-    table(slide,['리더','부킹','쇼업','쇼업률','스타터',...(cohort?['첫 필드']:[])],body,.7,1.55,cohort?[2.32,1.86,1.86,2.16,1.9,1.83]:[2.8,2.2,2.2,2.53,2.2],
-      {rowH:.46,footer:['팀 합계',fmt(r.booking),fmt(r.showup),pct(M.ratio(r.showup,r.booking)),fmt(count),...(cohort?[fmt(cohort.count)]:[])]});
+    const board=M.trainingRanking(r,v.training),linked=v.training.hasUplines;
+    const rows=v.items||board.rows;
+    const winners=v.part?[]:board.awards;
+    winners.forEach((winner,i)=>{
+      const width=winners.length===2?5.85:11.93,x=.7+i*6.08;
+      rect(slide,x,1.52,width,.87,winner.metric==='starter'?C.blue:C.ink);
+      box(slide,winner.badge,x+.18,1.78,1.65,.3,14,{color:C.paper,bold:true});
+      box(slide,winner.names.join(' · '),x+1.88,1.67,width-3.18,.51,winner.names.length>1?14:20,{color:C.paper,bold:true});
+      box(slide,fmt(winner.value)+'명',x+width-1.28,1.65,1.07,.52,22,{align:'right',color:C.paper,bold:true});
+    });
+    const columns=[linked?2.12:3.93,...(linked?[1.81]:[]),1.6,1.5,1.55,cohort?1.7:3.35,...(cohort?[1.65]:[])];
+    const body=rows.map(row=>[(row.tied?'공동 ':'')+row.rank+'위   '+row.name,...(linked?[row.upper]:[]),
+      {text:fmt(row.starter),options:{bold:true,color:C.blue}},fmt(row.booking),fmt(row.showup),pct(M.ratio(row.showup,row.booking)),...(cohort?[fmt(row.fieldCount)]:[])]);
+    table(slide,['스타터 순위',...(linked?['상위 리더']:[]),'스타터','부킹','쇼업','쇼업률',...(cohort?['첫 필드']:[])],
+      body,.7,winners.length?2.68:1.55,columns,{rowH:Math.min(.48,4.05/(body.length+2)),fontSize:13,
+        footer:['팀 합계',...(linked?['']:[]),fmt(count),fmt(r.booking),fmt(r.showup),pct(M.ratio(r.showup,r.booking)),...(cohort?[fmt(cohort.count)]:[])]});
     return;
   }
   kpis(slide,[['신입 스타터',fmt(count)+'명','1일차 교육'],...(cohort?[['첫 필드',fmt(cohort.count)+'명']]:[]),...(retained.length?[['현재 잔류',retained.length+'명']]:[]),['부킹',fmt(r.booking)+'건'],['쇼업',fmt(r.showup)+'건'],['쇼업률',pct(M.ratio(r.showup,r.booking))]]);
   box(slide,'담당 리더 '+leaders.length+'명',.7,2.82,6,.3,16,{bold:true});
   const names=g=>dates.flatMap(d=>(g.byDay[d.date]||[]).map(person=>person+' '+md(d.date).replace('.','/')+(retained.includes(person)?' (잔류)':''))).join('    ');
-  table(slide,['담당 리더','인원','신입 이름 · 1일차 교육일'],leaders.map(g=>[g.leader,g.count+'명',{text:names(g),options:{align:'left',fontSize:11.5}}]),.7,3.27,[1.21,.81,6.42],{rowH:Math.min(.47,3.42/(leaders.length+1)),fontSize:12});
+  const linked=v.training.hasUplines;
+  table(slide,['담당 리더',...(linked?['상위 리더']:[]),'인원','신입 이름 · 1일차 교육일'],leaders.map(g=>[g.leader,...(linked?[M.trainingUpline(g)]:[]),g.count+'명',{text:names(g),options:{align:'left',fontSize:11.5}}]),.7,3.27,linked?[1.04,1.1,.68,5.62]:[1.21,.81,6.42],{rowH:Math.min(.47,3.42/(leaders.length+1)),fontSize:12});
   box(slide,'교육일별 스타터',9.54,2.82,3.1,.3,16,{bold:true});
   if(slide.addChart && pptx?.ChartType?.bar){
     slide.addChart(pptx.ChartType.bar,[{name:'스타터',labels:dates.map(day=>day.label),values:dates.map(day=>day.count)}],
@@ -241,7 +254,8 @@ function starterMovement(slide,report,flow){
   const {start,ins,outs,end}=flow;
   kpis(slide,[['월초',fmt(start)+'명'],['입사',ins.length+'명'],['퇴사',outs.length+'명'],['월말',fmt(end)+'명']]);
   box(slide,'신입 스타터 '+report.total+'명'+(report.fields.length?'  ·  첫 필드 '+report.fields.length+'명':'')+(report.retained.length?'  ·  현재 잔류 '+report.retained.length+'명':'  ·  1일차 교육'),.7,2.82,6.1,.3,16,{bold:true});
-  table(slide,['리더','신입 이름 · 첫 필드일'],report.leaders.map(g=>[g.leader,{text:report.dates.flatMap(day=>g.byDay[day.date]||[]).map(name=>{const field=report.fields.find(f=>f.name===name);return name+(field?' '+md(field.date):'')+(report.retained.includes(name)?' (잔류)':'')}).join(' · '),options:{align:'left'}}]),.7,3.26,[1.18,4.80],{rowH:.46,fontSize:12});
+  const linked=report.hasUplines;
+  table(slide,['담당',...(linked?['상위']:[]),'신입 이름 · 첫 필드일'],report.leaders.map(g=>[g.leader,...(linked?[M.trainingUpline(g)]:[]),{text:report.dates.flatMap(day=>g.byDay[day.date]||[]).map(name=>{const field=report.fields.find(f=>f.name===name);return name+(field?' '+md(field.date):'')+(report.retained.includes(name)?' (잔류)':'')}).join(' · '),options:{align:'left'}}]),.7,3.26,linked?[.83,1,4.15]:[1.18,4.80],{rowH:.46,fontSize:linked?11:12});
   for(const [x,title,list] of [[6.94,'IN · 입사',ins],[9.92,'OUT · 퇴사',outs]]){
     box(slide,title+' '+list.length+'명',x,2.82,2.69,.3,16,{bold:true});
     table(slide,['일자','이름'],list.map(row=>[md(row.date),[row.name,row.detail].filter(Boolean).join(' ')]),x,3.26,[1.05,1.65],{rowH:.46,fontSize:12});
@@ -572,7 +586,8 @@ export function buildPptx({draft,views,month,logoData,planMedia,clockData},PptxG
       const {total:started,fields,retained}=v.training;
       box(slide,'스타터 '+started+'명 중 '+fields.length+'명',.7,1.65,4.6,.36,20,{bold:true});
       box(slide,pct(M.ratio(fields.length,started)),5.4,1.62,1.9,.4,22,{align:'right',bold:true,color:C.blue});
-      table(slide,['신입','담당 리더','첫 교육','첫 필드','소요'],fields.map(f=>[f.name+(retained.includes(f.name)?' (잔류)':''),f.leader,md(f.trainingDate),md(f.date),f.elapsed+'일']),.7,2.29,[1.9,1.4,1.15,1.15,1.0],{fontSize:12,rowH:.47});
+      const linked=v.training.hasUplines;
+      table(slide,['신입','담당 리더',...(linked?['상위 리더']:[]),'첫 교육','첫 필드','소요'],fields.map(f=>[f.name+(retained.includes(f.name)?' (잔류)':''),f.leader,...(linked?[M.trainingUpline(f)]:[]),md(f.trainingDate),md(f.date),f.elapsed+'일']),.7,2.29,linked?[1.59,1.13,1.12,1,1,.76]:[1.9,1.4,1.15,1.15,1.0],{fontSize:linked?11.5:12,rowH:.47});
       box(slide,'리쿠르팅 회고',7.73,1.65,4.9,.36,19,{bold:true});
       box(slide,v.items,7.73,2.27,4.9,4.53,14,{valign:'top'});return;
     }

@@ -30,3 +30,34 @@ assert(!omit(monthDraft).sourceNotes.trainingStarters);
 assert(!omit({draft:monthDraft}).draft.sourceNotes.trainingStarters);
 assert.equal(M.trainingReport(monthDraft).total,3);
 console.log('PASS monthly PR training, retention, deduplication, date and leader checks, independent field records and private register');
+
+// Compute ranks from the verified trainer, irrespective of booking volume.
+const named={...monthDraft,roster:[
+  {id:'admin',name:'Owner',role:'AOP'},
+  {id:'tl',name:'Manager',role:'TL',parent:'admin',upline:'Owner'},
+  {id:'lr',name:'Lead',role:'LR',parent:'tl',upline:'Manager'}
+]};
+const linked=M.trainingReport(named);
+assert.equal(linked.hasUplines,true);
+assert.deepEqual(linked.leaders.map(g=>g.upline),['Manager','Owner']);
+assert.equal(linked.fields[0].upline,'Owner');
+const conflict=structuredClone(named);
+conflict.roster[2].upline='Owner';
+assert.equal(M.trainingReport(conflict).leaders[0].upline,undefined);
+assert.equal(report.hasUplines,false);
+const interviews={rows:[{name:'Manager',showup:22,booking:30,starter:88},{name:'Lead',showup:12,booking:14,starter:0}]};
+const board=M.trainingRanking(interviews,linked);
+assert.deepEqual(board.rows.map(r=>[r.name,r.rank,r.starter,r.fieldCount]),[['Lead',1,2,0],['Manager',2,1,1]]);
+assert.deepEqual(board.awards.map(a=>[a.badge,a.names,a.value]),[['스타터 1위',['Lead'],2],['쇼업 1위',['Manager'],22]]);
+assert.equal(interviews.rows[0].starter,88);
+const joint=structuredClone(linked);
+joint.leaders.push({leader:'Owner',count:2,direct:true});
+interviews.rows.push({name:'Owner',showup:22,booking:35});
+const shared=M.trainingRanking(interviews,joint);
+assert.deepEqual(shared.rows.map(r=>[r.rank,r.tied]),[[1,true],[1,true],[3,false]]);
+assert.deepEqual(shared.awards.map(a=>[a.badge,a.names.length]),[['스타터 공동 1위',2],['쇼업 공동 1위',2]]);
+assert.equal(shared.rows[0].upper,'팀 최상위');
+assert.equal(shared.rows.reduce((a,v)=>a+v.starter,0),5);
+assert.equal(M.trainingRanking({rows:[]},linked).awards.length,1);
+assert.equal(M.trainingRanking({rows:[{name:'Lead',showup:42}]},linked).awards.every(a=>a.names[0]==='Lead'),true);
+console.log('PASS monthly upline cross-check, direct PR ranking, separate starter and show-up awards, ties, and no double counting');
