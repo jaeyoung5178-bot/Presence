@@ -212,17 +212,33 @@ export function icEvidenceFrom(state = {}, people = []) {
   }));
 }
 
-export function memberMetric(member = {}) {
-  const scores = arr(member.scores), incomes = arr(member.incomeWeeks), rejects = arr(member.rejectWeeks);
-  const sales = totalKnown(scores), days = num(member.days), income = incomes.length === scores.length ? totalKnown(incomes) : null;
+// The editor records a pay basis for this recap only. Zero cancellations never imply hourly pay.
+export function isHourly(draft, member) {
+  const id = member?.uid || member?.id;
+  const basis = id && draft?.payBasisById?.[id];
+  if (basis === 'hourly' || basis === 'performance') return basis === 'hourly';
+  // Older October recaps predate the per-month setting.
+  return draft?.month === '2026-10' && member?.name === '박성은';
+}
+
+export function memberMetric(member = {}, draft = {}) {
+  const hourly = isHourly(draft,member);
+  const scores = arr(member.scores), incomes = arr(member.incomeWeeks), rejects = hourly ? [] : arr(member.rejectWeeks);
+  const join = hourly && dateOnly(member.join);
+  // Ignore a blank slot only if the entire field week was before the start date.
+  const due = join ? incomes.filter((value,i) => {
+    const week = draft.weeks?.[i], end = dateOnly(week?.end || week?.we);
+    return num(value) != null || num(scores[i]) > 0 || !end || end >= join;
+  }) : incomes;
+  const sales = totalKnown(scores), days = num(member.days), income = incomes.length === scores.length ? totalKnown(due) : null;
   const counted = rejects.map(rejectTotals);
   const rejectComplete = counted.length > 0 && counted.length === scores.length && counted.every(r => r.raw != null && r.resub != null);
   const rawReject = rejectComplete ? sum(counted, r => r.raw) : null;
   const resub = rejectComplete ? sum(counted, r => r.resub) : null;
   const reject = rejectComplete ? Math.max(0, rawReject - resub) : null, rejectRate = ratio(reject, sales);
   const bond = num(member.bond), bep = num(member.bep);
-  return {sales, total:sales, days, avg:avg(sales,days), income, knownIncome:sum(incomes),
-    incomeComplete:incomes.length > 0 && incomes.length === scores.length && incomes.every(v => num(v) != null),
+  return {sales, total:sales, days, avg:avg(sales,days), income, knownIncome:sum(incomes), hourly,
+    incomeComplete:income != null,
     knownIncomeWeeks:incomes.filter(v => num(v) != null).length, rejectComplete, rawReject, resub,
     reject, rejectRate, rate:rejectRate, raw:rawReject, alert:rejectRate != null && rejectRate > 35,
     bond, bep, bepGap:income != null && bep != null ? income - bep : null,
@@ -304,15 +320,17 @@ export function reportRecruiting(draft = {}) {
 }
 
 export function totals(draft = {}) {
-  const members = performanceMembers(draft), metrics = members.map(memberMetric);
-  const all = key => totalKnown(metrics.map(m => m[key]));
-  const sales = all('sales'), days = all('days'), rawReject = all('rawReject'), resub = all('resub');
+  const members = performanceMembers(draft), metrics = members.map(m => memberMetric(m,draft));
+  const eligible = metrics.filter(row => !row.hourly);
+  const all = (key,rows = metrics) => totalKnown(rows.map(m => m[key]));
+  const sales = all('sales'), days = all('days'), rawReject = all('rawReject',eligible), resub = all('resub',eligible);
+  const rejectSales = all('sales',eligible);
   const reject = rawReject == null || resub == null ? null : Math.max(0, rawReject - resub);
-  const rejectRate = ratio(reject, sales), income = all('income'), bep = all('bep');
-  return {count:members.length, sales, total:sales, days, avg:avg(sales, days), income,
+  const rejectRate = ratio(reject, rejectSales), income = all('income'), bep = all('bep');
+  return {count:members.length, sales, total:sales, days, avg:avg(sales, days), income, rejectSales, hourlyCount:metrics.length-eligible.length,
     knownIncome:sum(metrics,m => m.knownIncome), incomeComplete:metrics.length > 0 && metrics.every(m => m.incomeComplete),
     rawReject, raw:rawReject, resub, reject, rejectRate, rate:rejectRate, alert:rejectRate != null && rejectRate > 35,
-    rejectComplete:metrics.length > 0 && metrics.every(m => m.rejectComplete), bond:all('bond'), bep,
+    rejectComplete:eligible.length > 0 && eligible.every(m => m.rejectComplete), bond:all('bond'), bep,
     bepGap:income != null && bep != null ? income - bep : null, bepRate:ratio(income,bep),
     weekly:arr(draft.weeks).map((_,i) => totalKnown(members.map(m => m.scores?.[i]))),
     weeks:arr(draft.weeks).map((_,i) => totalKnown(members.map(m => m.scores?.[i]))),
@@ -323,7 +341,8 @@ export function totals(draft = {}) {
 // Optional history is supplied by the private monthly snapshot. Current values
 // always come from the same member totals used elsewhere in this recap.
 export function financialMemberMetric(draft,member) {
-  const strict = memberMetric(member);
+  const strict = memberMetric(member,draft);
+  if (strict.hourly) return {...strict, rejectComplete:null, rejectSales:null, partialReject:false, rejectCoverage:{entered:0,expected:0}};
   if (draft?.sourceNotes?.financialScope?.showKnown !== true) return strict;
   const entered = arr(member.rejectWeeks).map((row,i)=>({...rejectTotals(row),sales:num(member.scores?.[i])})).filter(row => row.raw != null && row.resub != null);
   const rejectSales = entered.length ? sum(entered,row=>row.sales) : null;
@@ -356,9 +375,9 @@ export function financialTotals(draft = {}) {
   const rawReject = known('rawReject'),resub = known('resub'),rejectSales=known('rejectSales');
   const reject = rawReject == null || resub == null ? null : Math.max(0,rawReject-resub);
   const knownIds=new Set(draft.liveSource?[]:arr(draft.sourceNotes?.financialScope?.knownMemberUids));
-  const coverageMetrics=metrics.filter((row,i)=>knownIds.size?knownIds.has(members[i].uid||members[i].id):row.rejectCoverage.entered>0);
+  const coverageMetrics=metrics.filter((row,i)=>!row.hourly && (knownIds.size?knownIds.has(members[i].uid||members[i].id):row.rejectCoverage.entered>0));
   return {...strict,income:known('income'),rawReject,raw:rawReject,resub,reject,rejectSales,rejectRate:ratio(reject,rejectSales),rate:ratio(reject,rejectSales),
-    partialReject:!strict.rejectComplete,rejectCoverage:{entered:sum(coverageMetrics,row => row.rejectCoverage.entered),expected:sum(coverageMetrics,row => row.rejectCoverage.expected)}};
+    partialReject:strict.hourlyCount < members.length && !strict.rejectComplete,rejectCoverage:{entered:sum(coverageMetrics,row => row.rejectCoverage.entered),expected:sum(coverageMetrics,row => row.rejectCoverage.expected)}};
 }
 
 // Tenure is measured at the selected recap's final field day, using calendar months.
@@ -431,7 +450,7 @@ export function rejectionTrend(draft = {}) {
     return !values.every(value => value == null) && values.some(value => value == null || !Number.isInteger(value) || value < 0);
   }))) return null;
   const current = financialTotals(draft);
-  rows.push({month:draft.month,sales:current.rejectSales ?? current.sales,rawReject:current.rawReject,resub:current.resub,
+  rows.push({month:draft.month,sales:current.rejectSales,rawReject:current.rawReject,resub:current.resub,
     netReject:current.reject,rate:current.rejectRate,partial:current.partialReject === true});
   const combined = Object.fromEntries(['sales','rawReject','resub','netReject'].map(key => [key,totalKnown(rows.map(row => row[key]))]));
   combined.rate = ratio(combined.netReject,combined.sales);
@@ -450,7 +469,7 @@ export function rejectionTrend(draft = {}) {
     });
     const currentMember = arr(draft.members).find(row => row.id === member.id);
     const current = currentMember ? financialMemberMetric(draft,currentMember) : null;
-    months.push({month:draft.month,sales:current?.rejectSales ?? current?.sales ?? null,netReject:current?.reject ?? null,rate:current?.rejectRate ?? null,partial:current?.partialReject === true});
+    months.push({month:draft.month,sales:current?.hourly ? null : current?.rejectSales ?? current?.sales ?? null,netReject:current?.reject ?? null,rate:current?.rejectRate ?? null,partial:current?.partialReject === true});
     const known = months.filter(row => row.sales != null && row.netReject != null);
     const sales = known.length ? sum(known,row => row.sales) : null,netReject = known.length ? sum(known,row => row.netReject) : null;
     return {id:member.id,name:member.name,join:calendarDate(member.join)||calendarDate(arr(draft.roster).find(row=>(row.id||row.uid)===member.id)?.join)||null,color:colorById.get(member.id),months,combined:{sales,netReject,rate:ratio(netReject,sales),knownMonths:known.length,partial:months.some(row => row.partial || row.sales != null && row.netReject == null)}};
@@ -643,7 +662,7 @@ export function hydrateLiveDraft(state,month,saved = null) {
 export function rejectionCoverageNote(draft) {
   const t=financialTotals(draft);
   if(!t.partialReject)return '';
-  return `정산 확인 세일즈 ${fmt(t.rejectSales)}건 기준 · 일부 정산 확인 중`;
+  return t.rejectSales == null ? '' : `집계 대상 ${fmt(t.rejectSales)}건`;
 }
 
 export function makeDraft(state = {}, month, legacy = null) {
@@ -755,6 +774,9 @@ export function validate(draft) {
   if (!draft || !monthValid(draft.month)) return ['올바른 월을 선택해 주세요.'];
   const weeks = schedule(draft.month), members = arr(draft.members), ids = new Set();
   if (draft.version !== 1) errors.push('지원하지 않는 리캡 형식입니다.');
+  const basis = draft.payBasisById;
+  if (basis != null && (typeof basis !== 'object' || Array.isArray(basis) ||
+    Object.values(basis).some(value => !['hourly','performance'].includes(value)))) errors.push('월별 급여 방식을 확인해 주세요.');
   if (draft.rejectionTrend != null && !rejectionTrend(draft)) errors.push('리젝 추이는 직전 두 달의 세일즈·입력 리젝·리섭 건수를 확인해 주세요.');
   if (arr(draft.weeks).length !== weeks.length || weeks.some((w,i) => ['pay','we','start','end'].some(k => draft.weeks?.[i]?.[k] !== w[k]))) errors.push('월별 지급일과 필드 기간을 확인해 주세요.');
   for (const m of members) {
@@ -765,7 +787,8 @@ export function validate(draft) {
     const submitted = num(draft.callbacks?.[m.id]);
     if (draft.callbacks?.[m.id] != null && draft.callbacks[m.id] !== '' && submitted == null) errors.push(`${m.name}: 콜백 제출일은 숫자여야 합니다.`);
     if (submitted != null && (!Number.isInteger(submitted) || submitted < 0 || (callbackDays(draft,m)!=null && submitted > callbackDays(draft,m)))) errors.push(`${m.name}: 콜백 제출횟수는 0–${callbackDays(draft,m)} 사이의 정수여야 합니다.`);
-    for (const field of ['scores','incomeWeeks','rejectWeeks']) if (arr(m[field]).length !== weeks.length) errors.push(`${m.name}: ${field} 주차 수가 맞지 않습니다.`);
+    const fields = isHourly(draft,m) && !arr(m.rejectWeeks).length ? ['scores','incomeWeeks'] : ['scores','incomeWeeks','rejectWeeks'];
+    for (const field of fields) if (arr(m[field]).length !== weeks.length) errors.push(`${m.name}: ${field} 주차 수가 맞지 않습니다.`);
     for (const value of [...arr(m.scores),...arr(m.incomeWeeks),m.bep]) if (value != null && (num(value) == null || num(value) < 0)) errors.push(`${m.name}: 음수 또는 유효하지 않은 숫자가 있습니다.`);
     if (m.bond != null && num(m.bond) == null) errors.push(`${m.name}: 본드 잔액을 확인해 주세요.`);
     for (const row of arr(m.rejectWeeks)) if (row) for (const k of [...rejectKeys,'rawTotal','resubTotal']) if (row[k] != null && (!Number.isInteger(num(row[k])) || num(row[k]) < 0)) errors.push(`${m.name}: Reject 건수는 0 이상의 정수여야 합니다.`);
