@@ -116,15 +116,19 @@ function sales(slide,d,v,clockData,annual=false) {
   const all=performanceRows(d).sort((a,b)=>(M.financialMemberMetric(d,b).sales??0)-(M.financialMemberMetric(d,a).sales??0)),rows=v.items?performanceRows(d,v.items):all,t=M.financialTotals(d);
   box(slide,`${d.sourceNotes?.financialScope?.label?d.sourceNotes.financialScope.label+' · ':''}필드 ${md(d.weeks?.[0]?.start)}–${md(d.weeks?.at(-1)?.end)}`,.7,1.325,11.9,.18,10.5,{color:C.muted});
   if(!rows.length)return empty(slide,'이달의 워크북 기록이 없습니다.');
-  const widths=[1.35,.65,2.72,2.03,2.69,.85,1.64],x=.7,y=1.58,rh=rows.length>10?.36:rows.length>9?.40:.44;
-  const data=rows.map(m=>{const a=M.financialMemberMetric(d,m);return [m.name+' '+m.role,fmt(a.days),'','',money(a.income),annual&&a.hourly?'':fmt(a.reject),{text:annual&&a.hourly?'':pct(a.rate),options:{color:!annual&&a.alert?C.red:C.ink,bold:!annual&&a.alert}}];});
-  table(slide,['팀원','필드일','세일즈 (건)','AVG (건/일)','실인컴',annual?'손실':'리젝',annual?'리젝 손실률':'리젝률'],data,x,y,widths,{fontSize:12.5,rowH:rh,footer:['팀 합계',fmt(t.days),fmt(t.sales),avg(t.avg),money(t.income),fmt(t.reject),pct(t.rate)]});
-  const max=Math.max(1,...all.map(m=>M.financialMemberMetric(d,m).sales||0)),maxAvg=Math.max(1,...all.map(m=>M.financialMemberMetric(d,m).avg||0));
-  rows.forEach((m,i)=>{const a=M.financialMemberMetric(d,m),rowY=y+(i+1.5)*rh-.065;
-    if(a.hourly)clockMark(slide,clockData,x+total(widths.slice(0,4))+.49,y+(i+1.5)*rh-.09);
-    bar(slide,a.sales,max,2.82,rowY,1.8,.13);box(slide,fmt(a.sales),4.68,rowY-.06,.61,.24,12,{bold:true});
-    bar(slide,a.avg,maxAvg,5.54,rowY,1.14,.13,'7C9CF6');box(slide,avg(a.avg),6.73,rowY-.06,.61,.24,12,{bold:true});
+  // Keep all values in the native table. Office can grow a row after font substitution.
+  const widths=[1.65,1.12,1.84,1.92,2.55,1.12,1.73],rh=Math.min(.47,4.78/(rows.length+2));
+  const metrics=rows.map(m=>M.financialMemberMetric(d,m));
+  const peak=k=>Math.max(.01,...all.map(m=>M.financialMemberMetric(d,m)[k]||0));
+  const high=peak('sales'),pace=peak('avg');
+  const heat=(value,max,display)=>({text:display,options:{bold:true,
+    fill:value==null?C.paper:value/max>=.85?'BCD2FF':value/max>=.5?'DAE7FF':'F1F6FF',color:'153B86'}});
+  const data=rows.map((m,i)=>{
+    const a=metrics[i];
+    return [m.name+' '+m.role,fmt(a.days),heat(a.sales,high,fmt(a.sales)),heat(a.avg,pace,avg(a.avg)),
+      (a.hourly?'◷ 시급  ':'')+money(a.income),a.hourly?'해당 없음':fmt(a.reject),a.hourly?'해당 없음':pct(a.rate)];
   });
+  table(slide,['팀원','필드일','세일즈 (건)','일평균 (건)','실인컴',annual?'손실':'리젝',annual?'리젝 손실률':'리젝률'],data,.7,1.58,widths,{fontSize:Math.min(12,rh*33),rowH:rh,footer:['팀 합계',fmt(t.days),fmt(t.sales),avg(t.avg),money(t.income),fmt(t.reject),pct(t.rate)]});
   box(slide,annual?'리젝 손실률     리젝에서 리섭을 뺀 '+fmt(t.reject)+'건 ÷ '+(t.hourlyCount?'성과제 ':'')+'세일즈 '+fmt(t.rejectSales)+'건':'관리 필요: 리젝률 35% 초과 · 리젝은 리섭 차감 후 기준',.7,6.49,11.9,.38,10,{color:C.muted});
 }
 function weekly(slide,d,v,pptx) {
