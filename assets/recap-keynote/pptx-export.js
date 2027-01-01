@@ -529,7 +529,7 @@ function yearJanuary(slide,d){
 // Extend the existing Hub download from the same private annual views as the player.
 // The owner presentation is private. Keep its slide text, org charts, notes
 // and tables editable, with the same month-by-month data as the web viewer.
-function ownerPage(slide,d,v,pptx,index,count,media={}) {
+function ownerPage(slide,d,v,pptx,index,count,media={},sheet=null) {
   const a=d.sourceNotes.annualPlan,p=a.ownerPath,c=p.current,m=a.months,dec=m[11],jan=m[0],q=a.qs;
   const white='F7F5EE',gold='EDCA8B',dim='BFCBDC',rule='394C63',wire='71869D',night='0C192B';
   const number=n=>Number(n).toLocaleString('ko-KR'), pre=a.actual.count+jan.r, me=a.owner;
@@ -543,7 +543,8 @@ function ownerPage(slide,d,v,pptx,index,count,media={}) {
     else slide.addShape('ellipse',{x:x-s*.4,y:y-s*.4,w:s*.8,h:s*.8,line:{transparency:100},fill:{color:isGold?gold:dim}});
   };
   const head=(label,title,sub='')=>{
-    t(a.year+' Master Plan',.60,.28,1.94,.30,14.3,{fontFace:'Georgia',color:gold});
+    const business=sheet && v.kind!=='current' && v.kind!=='rewards';
+    t(business?'01  Business Goals':a.year+' Master Plan',.60,.28,1.94,.30,business?13.1:14.3,{fontFace:'Georgia',color:gold});
     vert(2.62,.32,.218,'957F5F',.7);
     t(label,2.79,.28,8.69,.30,12.2,{color:gold});
     t(String(index+1).padStart(2,'0')+'   /   '+String(count).padStart(2,'0'),11.5,.28,1.22,.30,11.4,{align:'right',color:dim});
@@ -569,6 +570,33 @@ function ownerPage(slide,d,v,pptx,index,count,media={}) {
     }
   }
   slide.background={color:night};
+  if(v.kind==='axes'){
+    if(!media.axes)throw new Error('두 목표의 그림을 불러오지 못했습니다. 연결을 확인하고 다시 저장해 주세요.');
+    slide.addImage({data:media.axes,x:0,y:0,w:W,h:H,altText:'왼쪽은 팀원과의 코칭, 오른쪽은 집에서 보내는 창작 시간'});
+    const panel=(x,num,title,subtitle)=>{
+      t(num,x,5.70,.48,.35,20.2,{fontFace:'Georgia',italic:true,bold:false,color:gold});
+      t(title,x+.56,5.57,4.98,.69,38.6,{fontFace:'Georgia',color:'FFFAF0'});
+      t(subtitle,x+.01,6.49,5.43,.40,16.8,{color:'E5EAF1'});
+    };
+    panel(.55,'01','Business Goals','다섯 팀, 리더 '+dec.count+'명과 함께 Owner 도전');
+    panel(6.83,'02','Personal Goals',sheet?.summary?.join(' · ')||'건강 · 자기계발 · 가족');
+    return;
+  }
+  if(v.kind==='personal'){
+    if(!media.strip || !sheet?.areas)throw new Error('개인 목표와 그림을 불러온 뒤 다시 저장해 주세요.');
+    slide.addImage({data:media.strip,x:0,y:0,w:5,h:H,altText:'건강 관리와 자기계발, 가족과 함께하는 시간'});
+    t('02',5.59,.55,.54,.35,20,{fontFace:'Georgia',italic:true,bold:false,color:gold});
+    t('Personal Goals',6.14,.38,5.4,.66,37.2,{fontFace:'Georgia'});
+    t(String(index+1).padStart(2,'0')+'   /   '+String(count).padStart(2,'0'),11.5,.55,1.22,.30,11.4,{align:'right',color:dim});
+    sheet.areas.forEach(({name,title,detail},i)=>{
+      const y=1.36+i*1.876;
+      h(5.60,y,7.13);
+      t(name,5.61,y+.25,7.12,.37,19.3,{fontFace:'Georgia',bold:false,italic:true,color:gold});
+      t(title,5.60,y+.79,7.14,.39,19.4);
+      t(detail,5.61,y+1.25,7.12,.35,14.8,{color:'CBD6E4',bold:false});
+    });
+    return;
+  }
   if(v.kind==='cover'||v.kind==='finish'){
     const cover=v.kind==='cover',art=cover?media.opening:media.closing;
     if(art)slide.addImage({data:art,x:0,y:0,w:W,h:H,altText:'Presence'});
@@ -576,7 +604,7 @@ function ownerPage(slide,d,v,pptx,index,count,media={}) {
     if(cover){
       t(a.year,.84,2.02,5.74,.85,56,{color:gold});
       t('Master Plan',.81,2.92,7.25,1.01,60,{color:gold});
-      t('다섯 팀에서 리더 '+dec.count+'명을 키웁니다',.89,4.47,6.77,.53,22);
+      t(sheet?'Business Goals   /   Personal Goals':'다섯 팀에서 리더 '+dec.count+'명을 키웁니다',.89,4.47,6.77,.53,22);
       t(me+'     /     12월 Owner 도전',.90,5.10,6.33,.40,15.3,{color:dim});
     }else{
       t(a.year+' Master Plan     /     12월 목표',.81,2.20,5.91,.37,15.2,{color:gold});
@@ -619,7 +647,7 @@ function ownerPage(slide,d,v,pptx,index,count,media={}) {
       const role=i?(Object.entries(o.changes||{}).filter(([month])=>Number(month)<=12).at(-1)?.[1]||'LR'):'Owner';
       return {x,y,s,role,lv,top:y-s/2-.053,bot:y+s/2+(lv>=2?.259:.048),parent:i?ids.indexOf(o.parent):null,team:ids.filter(id=>id.startsWith(o.id)).length};
     });
-    t(a.year+' Master Plan     /     12월 목표',.49,.22,7,.28,13.4,{color:gold});
+    t((sheet?'01  Business Goals':a.year+' Master Plan')+'     /     12월 목표',.49,.22,7,.28,13.4,{color:gold});
     t('내 직속 '+dec.first+'명  +  그 아래 '+(dec.count-dec.first)+'명  =  '+dec.count+'명',.47,.51,7.78,.50,24.8);
     t('팀별 인원은 직속 리더 포함 · '+me+' 제외',.50,1.10,5.42,.27,10.8,{color:dim});
     ['OP','AOP','TL','LR'].forEach((k,i)=>{
@@ -730,9 +758,10 @@ function ownerPage(slide,d,v,pptx,index,count,media={}) {
     bottom(z[0].note);return;
   }
   if(v.kind==='rewards'){
-    head('퍼스널 골     /     나에게 주는 보상안','분기마다 나와의 약속도 지킵니다','팀 목표와 개인 목표를 함께 달성한 분기에 하나씩 선물합니다.');
+    if(sheet)head('분기별 보상','목표를 이룬 나에게 어떤 선물을 할까?','분기마다 팀의 성장과 내가 해낸 일을 함께 확인합니다.');
+    else head('퍼스널 골     /     나에게 주는 보상안','분기마다 나와의 약속도 지킵니다','팀 목표와 개인 목표를 함께 달성한 분기에 하나씩 선물합니다.');
     grid(['분기','팀 목표','내가 이룰 목표','나에게 줄 선물'],p.perks.map(([name,gift],i)=>['Q'+(i+1),'리더 '+q[i].count+'명',name,gift]),[1.11,2.06,5.63,3.33],2.28,.748,null,15.6);
-    bottom('분기 마지막 날, 내가 직접 해낸 일과 동료에게 맡길 수 있게 된 일을 돌아봅니다.');return;
+    bottom(sheet?'분기 말에는 내 건강과 배움, 가족과 보낸 시간도 돌아봅니다.':'분기 마지막 날, 내가 직접 해낸 일과 동료에게 맡길 수 있게 된 일을 돌아봅니다.');return;
   }
   throw new Error('연간 계획의 페이지를 확인해 주세요.');
 }
@@ -876,7 +905,7 @@ function annualPage(slide, d, v, pptx, index, count, media={}) {
   }
 }
 
-export function buildPptx({draft,views,month,logoData,planMedia,clockData},PptxGenJS) {
+export function buildPptx({draft,views,month,logoData,planMedia,clockData,goalSheet},PptxGenJS) {
   if(typeof PptxGenJS!=='function')throw new Error('PPTX 생성기를 불러오지 못했습니다.');
   const errors=M.validate(draft);if(errors.length)throw new Error(errors.join('\n'));
   if(month&&month!==draft.month)throw new Error('선택 월과 리캡 월이 다릅니다.');
@@ -913,12 +942,18 @@ export function buildPptx({draft,views,month,logoData,planMedia,clockData},PptxG
   }
   pptx._recapConnections=[];
   const annualFlow=pages.some(v=>v.id==='annual');
+  const sheet=pages.some(v=>v.id==='annual' && v.kind==='personal') && goalSheet?.year===d.sourceNotes?.annualPlan?.year?goalSheet:null;
+  if(sheet && pages.every(v=>v.id==='annual')){
+    pptx.subject='Business Goals / Personal Goals';
+    // In the full recap the current team introduces the plan. A standalone deck opens on the cover.
+    if(pages[0]?.kind==='current' && pages[1]?.kind==='cover' && pages[2]?.kind==='axes')pages.splice(2,0,pages.shift());
+  }
   pages.forEach((v,index)=>{const slide=pptx.addSlide();
     if(v.id==='annual'){
       const journey=d.sourceNotes?.annualPlan?.ownerPath;
       if(journey?.edition===2){
-        ownerPage(slide,d,v,pptx,index,pages.length,planMedia);
-        slide.addNotes(journey.notes?.[v.kind]||v.title);
+        ownerPage(slide,d,v,pptx,index,pages.length,planMedia,sheet);
+        slide.addNotes(sheet?.notes?.[v.kind]||journey.notes?.[v.kind]||v.title);
         return;
       }
       annualPage(slide,d,v,pptx,index,pages.length,planMedia);
@@ -1020,7 +1055,8 @@ async function annualMedia(views){
       });
     }catch{return null}
   }
-  const [logo,closing,opening,pin]=await Promise.all([read('presence-brand-original.png'),read('annual-closing.jpg'),read('annual-opening.jpg'),read('annual-person.png')]);
+  const dual=views.some(v=>v.id==='annual'&&v.kind==='axes');
+  const [logo,closing,opening,pin,axes,strip]=await Promise.all([read('presence-brand-original.png'),read('annual-closing.jpg'),read('annual-opening.jpg'),read('annual-person.png'),dual?read('annual-axes.jpg'):null,dual?read('annual-life.jpg'):null]);
   let silver;
   if(pin&&typeof document!=='undefined'){
     try{
@@ -1031,7 +1067,7 @@ async function annualMedia(views){
       ctx.drawImage(pix,0,0);silver=canvas.toDataURL('image/png');
     }catch{silver=pin}
   }
-  return {logo,closing,opening,pin,silver};
+  return {logo,closing,opening,pin,silver,axes,strip};
 }
 export async function exportPptx(payload) {
   const needsClock=performanceRows(payload.draft).some(member=>M.isHourly(payload.draft,member));

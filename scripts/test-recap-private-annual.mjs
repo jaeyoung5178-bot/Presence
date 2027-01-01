@@ -4,7 +4,13 @@ import vm from 'node:vm';
 
 const read=name=>fs.readFileSync(new URL('../assets/recap-keynote/'+name,import.meta.url),'utf8');
 const load=name=>import('data:text/javascript;base64,'+Buffer.from(read(name)).toString('base64'));
-const M=await load('model.js'), {annualSections,legacySections,readAnnualPlan}=await load('annual-plan.js');
+const M=await load('model.js'), {annualSections,goalSections,standaloneSections,goalSheetFor,legacySections,readAnnualPlan}=await load('annual-plan.js');
+const plan={year:2032,ownerPath:{edition:2}},personalSheet={year:2032,areas:Array.from({length:3},()=>({name:'Area',title:'Aim',detail:'Action'}))};
+assert.equal(goalSheetFor(plan,personalSheet),personalSheet);
+assert.equal(goalSheetFor(plan,{...personalSheet,year:2031}),null);
+assert.equal(goalSheetFor(plan,{...personalSheet,areas:personalSheet.areas.slice(1)}),null);
+assert.deepEqual(goalSections.map(([k])=>k),['current','cover','axes','tree','start','results','recruiting','icplan','school','goals','road','personal','rewards','finish']);
+assert.deepEqual(standaloneSections.slice(0,4).map(([k])=>k),['cover','axes','current','tree']);
 const app=read('app.js'), block=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)));
 const ctx=vm.createContext({M,annualSections,readAnnualPlan,liveSource:null,isShare:false,isPublishedReader:false,user:{uid:'admin',status:'active'}});
 vm.runInContext(block('function privateRecap()', 'function ownerNote(')+block('function comparisonRows(','function compareDeductions('),ctx);
@@ -87,6 +93,14 @@ for (const [i,[kind]] of annualSections.entries()){
 for(const [alias,target] of Object.entries({current:'current',cases:'icplan',first:'goals',second:'goals',teams:'tree'})){
   run.location.hash='#master-plan/'+alias;run.openRecapSection();
   assert.equal(run.views[run.page].kind,target,alias);
+}
+run.location.hash='#summary';run.openRecapSection();assert.equal(run.page,0);
+Object.assign(run,{goalSections,annualModel:()=>({...plan,goalSheet:personalSheet})});
+run.rebuildViews();
+assert.deepEqual(Array.from(run.views.slice(1),v=>v.kind),goalSections.map(([k])=>k));
+for(const k of ['axes','personal']){
+  run.location.hash='#master-plan/'+k;run.openRecapSection();
+  assert.equal(run.views[run.page].kind,k);
 }
 run.location.hash='#summary';run.openRecapSection();assert.equal(run.page,0);
 assert(run.ownerTabs(run.views[0]).includes('data-index="1"'));

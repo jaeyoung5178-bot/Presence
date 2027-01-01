@@ -231,10 +231,17 @@ export function gateway(options = {}) {
         } else if (sourceKeys.has(path)) state[sourceKeys.get(path)] = sourceValue(sourceKeys.get(path),result.value);
         else documents[path] = result.value;
       }
-      let canonicalTeams = null, scopedTeam = '';
+      let canonicalTeams = null, scopedTeam = '', goalSheet = null;
       if (actor.uid === 'admin') {
         try {canonicalTeams = await rawGet('recapStudioTeams');}
         catch {throw error('recap/load','canonical 리캡 원본을 불러오지 못했습니다. 기존 기록을 보호하기 위해 새로 불러오기를 중단했습니다.');}
+        // Keep the owner's second chapter outside recaps, workbook state and shared snapshots.
+        const saved = documents[`recaps/keynote/${month}`];
+        const annual = (saved?.draft || saved)?.sourceNotes?.annualPlan;
+        if (annual?.ownerPath?.edition === 2 && month === (annual.year - 1) + '-12' && Number.isSafeInteger(annual.year)) {
+          try {goalSheet = await rawGet(`userPreferences/admin/keynoteGoals/${annual.year}`);}
+          catch {warnings.push('개인 목표를 불러오지 못했습니다. 연결을 확인하고 다시 열어 주세요.');}
+        }
       } else {
         let access;
         try {access = await rawGet(`recapStudioAccess/viewers/${actor.uid}`);}
@@ -259,7 +266,7 @@ export function gateway(options = {}) {
       state.sourceComplete = sourceComplete;
       state.current = clone(current);
       const saved=documents[`recaps/keynote/${month}`] || null,legacy=documents[`recaps/monthly/${month}`] || null;
-      return {state,saved:actor.uid==='admin'?saved:withoutTraining(saved),
+      return {state,goalSheet,saved:actor.uid==='admin'?saved:withoutTraining(saved),
         legacy:actor.uid==='admin'?legacy:withoutTraining(legacy),
         published:withoutTraining(documents[`recaps/published/${month}`]) || null,warnings:state.sourceWarnings,sourceComplete};
     },

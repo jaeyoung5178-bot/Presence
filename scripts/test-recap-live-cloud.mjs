@@ -10,6 +10,8 @@ const values = {
   users:{example:{uid:'example',name:'합성 예시',role:'TL',status:'active'}}, sales:{},
   'privateConfig/allowedMembers':['합성 예시'], 'privateConfig/founder/name':'합성 관리자',
   recapStudioTeams:{}, 'recapStudioTeams/fuse':{},
+  'recaps/keynote/2031-12':{month:'2031-12',sourceNotes:{annualPlan:{year:2032,ownerPath:{edition:2}}}},
+  'userPreferences/admin/keynoteGoals/2032':{year:2032,marker:'PRIVATE_SECOND_AXIS'},
   'recaps/keynote/2031-04':{month:'2031-04',revision:3,sourceNotes:{
     annualPlan:{ownerPath:{bonus:'PRIVATE_REWARD'}},recruitingPlan:{cases:['PRIVATE_HISTORY']},
     label:'fixture',trainingStarters:{month:'2031-04',rows:[{kind:'PR',name:'Sample',date:'2031-04-01',leader:'Lead'}],note:'private note'},
@@ -55,6 +57,15 @@ const flush = () => new Promise(resolve=>setTimeout(resolve,0));
 let api = C.gateway();
 await api.restore(); reads = [];
 const live = await api.read('2031-04');
+assert.equal(live.goalSheet,null);
+assert(!reads.some(path=>path.startsWith('userPreferences/')));
+const ownerDec = await api.read('2031-12');
+assert.equal(ownerDec.goalSheet.marker,'PRIVATE_SECOND_AXIS');
+assert(!JSON.stringify([ownerDec.state,ownerDec.saved,ownerDec.published]).includes('PRIVATE_SECOND_AXIS'));
+reads = [];
+await api.read('2031-12',true);
+assert(!reads.some(path=>path.startsWith('userPreferences/')));
+await api.read('2031-04');
 assert(reads.includes('sales') && reads.includes('recapStudioTeams'));
 assert.equal(live.saved.revision,3);
 assert.equal(live.saved.sourceNotes.trainingStarters.rows.length,1);
@@ -135,6 +146,10 @@ profile = {uid:'lead',status:'active',role:'TL'};
 access = {scope:'team',teamKey:'fuse',active:true};
 api = C.gateway(); await api.restore(); reads = [];
 const leaderResult=await api.read('2031-04');
+const leadDec = await api.read('2031-12');
+assert.equal(leadDec.goalSheet,null);
+assert(!reads.some(path=>path.startsWith('userPreferences/')));
+assert(!JSON.stringify(leadDec).includes('PRIVATE_SECOND_AXIS'));
 assert.equal(leaderResult.sourceComplete,true);
 assert.deepEqual(leaderResult.saved.sourceNotes,{label:'fixture'});
 assert.deepEqual(leaderResult.legacy.draft.sourceNotes,{label:'historical'});
