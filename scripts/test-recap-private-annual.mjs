@@ -4,7 +4,7 @@ import vm from 'node:vm';
 
 const read=name=>fs.readFileSync(new URL('../assets/recap-keynote/'+name,import.meta.url),'utf8');
 const load=name=>import('data:text/javascript;base64,'+Buffer.from(read(name)).toString('base64'));
-const M=await load('model.js'), {annualSections,readAnnualPlan}=await load('annual-plan.js');
+const M=await load('model.js'), {annualSections,legacySections,readAnnualPlan}=await load('annual-plan.js');
 const app=read('app.js'), block=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)));
 const ctx=vm.createContext({M,annualSections,readAnnualPlan,liveSource:null,isShare:false,isPublishedReader:false,user:{uid:'admin',status:'active'}});
 vm.runInContext(block('function privateRecap()', 'function ownerNote(')+block('function comparisonRows(','function compareDeductions('),ctx);
@@ -65,13 +65,40 @@ assert.equal(ctx.historyCell(history,staff[1]).includes('9월 0건'),true);
 const thirty=x=>M.financialMemberMetric({}, {scores:[x],rejectWeeks:[{cl:30,sw:0,clResub:0,swResub:0}]}).rejectRate;
 assert.equal(thirty(100),30);assert.equal(thirty(30),100);assert.equal(thirty(15),200);assert.equal(thirty(0),null);
 
-const run=vm.createContext({M,baseViews:[{id:'promotion',c:7},{id:'overview',c:8}],INTRO:[],draft:{month:'2030-12',sourceNotes:{annualPlan:{}}},views:[],page:0,annualModel:()=>({}),annualSections});
+const run=vm.createContext({M,baseViews:[{id:'promotion',c:7},{id:'overview',c:8}],INTRO:[],draft:{month:'2030-12',sourceNotes:{annualPlan:{}}},views:[],page:0,annualModel:()=>({ownerPath:{edition:2}}),annualSections,legacySections});
 vm.runInContext(block('function rebuildViews(){','function renderCover(){'),run);
 run.rebuildViews();
 const sequence=Array.from(run.views,v=>v.key);
 assert.deepEqual(sequence,['overview:main:0',...annualSections.map(([kind])=>'annual:'+kind)]);
-assert.equal(sequence[1],'annual:cover');
+assert.deepEqual(annualSections.map(([kind])=>kind),["current","cover","tree","start","results","recruiting","icplan","school","goals","road","rewards","finish"]);
+assert.equal(sequence[1],'annual:current');
+assert.equal(sequence[2],'annual:cover');
 assert.equal(sequence.at(-1),'annual:finish');
+Object.assign(run,{month:'2030-12',location:{hash:''},planState:{},privateRecap:()=>true,hasYearPlan:()=>true,esc:String});
+vm.runInContext(block('function ownerNavigation(','function syncOwnerCanvas(')+block('function ownerTabs(','function weekLabels('),run);
+for (const [i,[kind]] of annualSections.entries()){
+  const hash=kind==='current'?'#master-plan':'#master-plan/'+kind;
+  assert.equal(run.annualHash(run.views[i+1]),hash);
+  run.location.hash=hash;run.openRecapSection();assert.equal(run.page,i+1,hash);
+  const tabs=run.ownerNavigation(run.views[i+1],[]);
+  assert.equal((tabs.match(/data-action="page"/g)||[]).length,12);
+  assert.equal((tabs.match(/aria-current="page"/g)||[]).length,1);
+}
+for(const [alias,target] of Object.entries({current:'current',cases:'icplan',first:'goals',second:'goals',teams:'tree'})){
+  run.location.hash='#master-plan/'+alias;run.openRecapSection();
+  assert.equal(run.views[run.page].kind,target,alias);
+}
+run.location.hash='#summary';run.openRecapSection();assert.equal(run.page,0);
+assert(run.ownerTabs(run.views[0]).includes('data-index="1"'));
+assert(run.ownerTabs({c:1,id:'recruit'}).includes('data-index="'+run.views.findIndex(v=>v.kind==='recruiting')+'"'));
+run.privateRecap=()=>false;run.location.hash='#master-plan/rewards';run.openRecapSection();
+assert.equal(run.page,0);assert.equal(run.ownerTabs(run.views[0]),'');
+run.privateRecap=()=>true;run.annualModel=()=>({});run.rebuildViews();
+assert.deepEqual(Array.from(run.views.slice(1),v=>v.kind),legacySections.map(([kind])=>kind));
+assert.equal(run.annualHash(run.views[1]),'#master-plan');
+for(const [hash,kind] of [['#master-plan','cover'],['#master-plan/cover','cover'],['#master-plan/cases','cases'],['#master-plan/teams','teams']]){
+  run.location.hash=hash;run.openRecapSection();assert.equal(run.views[run.page].kind,kind);
+}
 const planState={},planData={year:2031},overview={id:'annual',kind:'cover'};
 let destroyed=0;
 const player=vm.createContext({planState,annualModel:()=>planData,activePlan:{
@@ -89,4 +116,4 @@ player.activePlan=current;player.planState=planState;planData.year++;
 assert.equal(player.keepAnnualView(overview),false);
 assert.equal(destroyed,2);
 assert.equal(player.activePlan,null);
-console.log('PASS rolling sales, missing months, verified zero, loss denominator, private comparison, actual-field eligibility, year boundary and summary → annual cover → closing order');
+console.log('PASS rolling sales, missing months, verified zero, loss denominator, private comparison, actual-field eligibility, year boundary and summary → current team → cover, private jumps and backward-compatible plan links');

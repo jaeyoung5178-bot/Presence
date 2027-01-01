@@ -1,4 +1,4 @@
-import {clone, validate, recruitingSummary, workbookTreeAudit, mergeRecapFinancialSource} from './model.js?v=20270101-plan6';
+import {clone, validate, recruitingSummary, workbookTreeAudit, mergeRecapFinancialSource} from './model.js?v=20270101-owner2';
 
 const CFG = {
   apiKey:'AIzaSyCYKKnK8myrSM-eip9HEJxYRq_hzpfPUY0',
@@ -49,13 +49,21 @@ function readWithin(promise, label, ms = 18000) {
 }
 
 // Only this gateway touches Firebase. Workbook source paths are read-only here.
-// The named PR register belongs to the owner copy only.
+// Keep the named PR register, recruiting evidence and personal plan in the
+// owner's draft only. Older shares may wrap the same draft under different keys.
 function withoutTraining(record) {
-  if (!record) return record;
-  if (record.draft) return {...record,draft:withoutTraining(record.draft)};
-  if (!record.sourceNotes?.trainingStarters) return record;
-  const {trainingStarters,...sourceNotes}=record.sourceNotes;
-  return {...record,sourceNotes};
+  if (!record || typeof record!=='object' || Array.isArray(record)) return record;
+  let result=record;
+  const notes=record.sourceNotes;
+  if (notes && ['trainingStarters','annualPlan','recruitingPlan'].some(key=>Object.hasOwn(notes,key))) {
+    const {trainingStarters,annualPlan,recruitingPlan,...sourceNotes}=notes;
+    result={...record,sourceNotes};
+  }
+  for (const key of ['draft','keynote','snapshot']) {
+    const nested=withoutTraining(record[key]);
+    if (nested!==record[key]) result={...result,[key]:nested};
+  }
+  return result;
 }
 
 export function gateway(options = {}) {
@@ -162,7 +170,7 @@ export function gateway(options = {}) {
       const snapshot = await rawGet(path);
       if (token !== generation || !(readerOnly ? allowedReader(current) : allowed(current))) throw error('recap/superseded','세션이 변경되어 열람을 취소했습니다.');
       // A saved reader never fetches the workbook or reconciles live source values.
-      return {state:{},saved:published ? null : snapshot,published:published ? snapshot : null,legacy:null,warnings:[]};
+      return {state:{},saved:null,published:withoutTraining(snapshot),legacy:null,warnings:[]};
     },
     async list() {
       await requireAllowed();
@@ -176,10 +184,8 @@ export function gateway(options = {}) {
         else {values[i] = null;warnings.push(`${paths[i]} 목록을 불러오지 못했습니다. 다시 시도해 주세요.`);}
       });
       if (values.every(v => v === null)) throw error('recap/load',warnings.join('\n'));
-      if (current.uid!=='admin' && values[0]) {
-        for (const key of Object.keys(values[0])) values[0][key]=withoutTraining(values[0][key]);
-      }
-      return {saved:values[0],published:values[1],warnings};
+      const clean=rows=>rows && Object.fromEntries(Object.entries(rows).map(([key,row])=>[key,withoutTraining(row)]));
+      return {saved:current.uid==='admin'?values[0]:clean(values[0]),published:clean(values[1]),warnings};
     },
     async auditTree() {
       await requireAllowed();
@@ -252,10 +258,10 @@ export function gateway(options = {}) {
       state.sourceWarnings = [...new Set(warnings)];
       state.sourceComplete = sourceComplete;
       state.current = clone(current);
-      const saved=documents[`recaps/keynote/${month}`] || null;
+      const saved=documents[`recaps/keynote/${month}`] || null,legacy=documents[`recaps/monthly/${month}`] || null;
       return {state,saved:actor.uid==='admin'?saved:withoutTraining(saved),
-        legacy:documents[`recaps/monthly/${month}`] || null,
-        published:documents[`recaps/published/${month}`] || null,warnings:state.sourceWarnings,sourceComplete};
+        legacy:actor.uid==='admin'?legacy:withoutTraining(legacy),
+        published:withoutTraining(documents[`recaps/published/${month}`]) || null,warnings:state.sourceWarnings,sourceComplete};
     },
     watchSources(callback,onError = () => {}) {
       let stopped = false;
@@ -330,7 +336,7 @@ export function gateway(options = {}) {
         const result = await f.db.runTransaction(reference,previous => {
           if (generation !== token || !allowed(current)) return undefined;
           // Preserve old monthly archive fields while attaching the new frozen keynote snapshot.
-          return {...(previous || {}),month:draft.month,teamName:draft.teamName || 'Presence',leader:draft.leader || '',
+          return {...(withoutTraining(previous) || {}),month:draft.month,teamName:draft.teamName || 'Presence',leader:draft.leader || '',
             headline:draft.headline || '',weeks:draft.weeks,members:draft.members,
             interviews:recruiting.booking,showups:recruiting.showup,starters:recruiting.starter,
             updatedAt:publishedAt,publishedAt,publishedBy:user.uid,keynote:snapshot};
@@ -377,7 +383,7 @@ export function shareReader() {
           const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
           const keynote = JSON.parse(await new Response(stream).text());
           if (!keynote || !validMonth(keynote.month)) throw new Error('invalid');
-          return {month:keynote.month,teamName:keynote.teamName || 'Presence',keynote};
+          return {month:keynote.month,teamName:keynote.teamName || 'Presence',keynote:withoutTraining(keynote)};
         } catch (cause) { throw error('recap/share','공유 링크가 잘렸거나 올바르지 않습니다. 받은 링크 전체를 다시 열어 주세요.'); }
       }
       if (!/^[A-Za-z0-9_-]{10,64}$/.test(String(token || ''))) throw error('recap/share','공유 링크가 올바르지 않습니다. 링크 전체를 다시 확인해 주세요.');
@@ -388,7 +394,7 @@ export function shareReader() {
       try { value = await readWithin(f.db.get(f.db.ref(f.database,`recapShares/${token}`)).then(s => s.val()),'공유 리캡'); }
       catch (cause) { throw error('recap/share','공유 리캡을 열 수 없습니다. 링크가 해제되었거나 아직 공유 설정이 되지 않았습니다.'); }
       if (!value?.keynote || !validMonth(value.month)) throw error('recap/share','공유가 해제되었거나 없는 링크입니다.');
-      return value;
+      return withoutTraining(value);
     },
   };
 }

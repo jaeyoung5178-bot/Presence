@@ -652,8 +652,12 @@ body:not(.presenting) #canvas .callback-days-cell{padding-top:8px;padding-bottom
 body.recap-personal #canvas .slide.annual-surface{padding:0!important;margin:0;display:block;border:0;width:100%;box-sizing:border-box;overflow:visible;box-shadow:none;isolation:isolate}
 body.recap-personal #canvas .annual-surface::before,body.recap-personal #canvas .annual-surface::after{display:none}
 body.recap-personal #subnav .compare-help+.basis-help{margin-left:0}
+body.annual-active .stage-toolbar>div{min-width:0}
 body.annual-active #subnav{max-width:100%;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;scrollbar-width:thin}
 body.annual-active #subnav button{white-space:nowrap;flex:none;padding-inline:12px}
+@media(min-width:1201px) and (max-width:1499px){
+  body.annual-active #subnav:has(>button:nth-child(12)) button{padding-inline:7px}
+}
 #dialog:has(.pair-review){width:min(976px,calc(100% - 32px))}
 #dialog .pair-review p{font-size:17px}
 #dialog .pair-graphic{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:28px;align-items:center;margin:14px 0}

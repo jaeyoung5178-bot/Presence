@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import {deflateRawSync} from 'node:zlib';
 
 const modelSource = fs.readFileSync(new URL('../assets/recap-keynote/model.js',import.meta.url),'utf8');
 const modelURL = 'data:text/javascript;base64,' + Buffer.from(modelSource).toString('base64');
@@ -10,10 +11,19 @@ const values = {
   'privateConfig/allowedMembers':['합성 예시'], 'privateConfig/founder/name':'합성 관리자',
   recapStudioTeams:{}, 'recapStudioTeams/fuse':{},
   'recaps/keynote/2031-04':{month:'2031-04',revision:3,sourceNotes:{
+    annualPlan:{ownerPath:{bonus:'PRIVATE_REWARD'}},recruitingPlan:{cases:['PRIVATE_HISTORY']},
     label:'fixture',trainingStarters:{month:'2031-04',rows:[{kind:'PR',name:'Sample',date:'2031-04-01',leader:'Lead'}],note:'private note'},
   }},
   'recaps/published/2031-04':{month:'2031-04',keynote:{month:'2031-04',revision:2}},
 };
+const standalonePlan={annualPlan:{ownerPath:{bonus:'PRIVATE_REWARD'}},recruitingPlan:{cases:['PRIVATE_HISTORY']},label:'historical'};
+const legacyShared={month:'2031-04',sourceNotes:standalonePlan};
+values['recaps/monthly/2031-04']={draft:legacyShared};
+values['recaps/published/2031-04'].keynote.sourceNotes=standalonePlan;
+values['recapShares/legacy-token-2031']={month:'2031-04',keynote:legacyShared};
+values['recaps/keynote']={'2031-04':values['recaps/keynote/2031-04']};
+values['recaps/published']={'2031-04':values['recaps/published/2031-04']};
+const originalFixtures=JSON.stringify(values);
 globalThis.__recapLiveCloudFixture = {
   session:{currentUser:{uid:'anon'},authStateReady:async()=>{}}, database:{}, auth:{},
   db:{
@@ -48,6 +58,15 @@ const live = await api.read('2031-04');
 assert(reads.includes('sales') && reads.includes('recapStudioTeams'));
 assert.equal(live.saved.revision,3);
 assert.equal(live.saved.sourceNotes.trainingStarters.rows.length,1);
+assert.equal(live.saved.sourceNotes.annualPlan.ownerPath.bonus,'PRIVATE_REWARD');
+assert.equal(live.legacy.draft.sourceNotes.annualPlan.ownerPath.bonus,'PRIVATE_REWARD');
+assert.deepEqual(live.published.keynote.sourceNotes,{label:'historical'});
+const oldLink='z.'+deflateRawSync(JSON.stringify(legacyShared)).toString('base64url');
+for(const token of ['legacy-token-2031',oldLink]){
+  const data=await C.shareReader().read(token);
+  assert.deepEqual(data.keynote.sourceNotes,{label:'historical'});
+  assert(!JSON.stringify(data).includes('PRIVATE_'));
+}
 const ownerDraft = M.makeDraft({users:values.users,sales:{}},'2031-04');
 ownerDraft.sourceNotes = structuredClone(live.saved.sourceNotes);
 const db = globalThis.__recapLiveCloudFixture.db, savedSet = db.set;
@@ -60,11 +79,36 @@ try {
 }
 assert.deepEqual(share.keynote.sourceNotes,{label:'fixture'});
 assert.equal(ownerDraft.sourceNotes.trainingStarters.note,'private note');
+assert.equal(ownerDraft.sourceNotes.annualPlan.ownerPath.bonus,'PRIVATE_REWARD');
+assert(!JSON.stringify(share).includes('PRIVATE_'));
+// An existing publication can contain a legacy snapshot as well as keynote.
+// Re-publication must retain historical archive fields but drop private plan data.
+{
+  const originalTransaction=db.runTransaction,before=JSON.stringify(ownerDraft);
+  try {
+    db.runTransaction=async (path,transaction)=>{
+      assert.equal(path,'recaps/published/2031-04');
+      const record=transaction({...values[path],snapshot:{draft:legacyShared},archiveId:'legacy'});
+      return {committed:true,snapshot:{val:()=>record}};
+    };
+    const clean=await api.publish({...ownerDraft,revision:live.saved.revision});
+    assert.equal(clean.archiveId,'legacy');
+    assert.deepEqual(clean.keynote.sourceNotes,{label:'fixture'});
+    assert.deepEqual(clean.snapshot.draft.sourceNotes,{label:'historical'});
+    assert(!JSON.stringify(clean).includes('PRIVATE_'));
+    assert.equal(JSON.stringify(ownerDraft),before);
+    assert.equal(JSON.stringify(values),originalFixtures);
+  } finally {
+    db.runTransaction=originalTransaction;
+    assert(watches.every(w=>!w.active));watches=[];
+  }
+}
 assert.equal(live.sourceComplete,true);
 assert.equal(live.state.sourceComplete,true);
 reads = [];
 const published = await api.read('2031-04',true);
 assert.equal(published.published.keynote.revision,2);
+assert.deepEqual(published.published.keynote.sourceNotes,{label:'historical'});
 assert(!reads.includes('sales') && !reads.includes('recapStudioTeams'));
 deny = 'weeklyProfitRecaps';
 assert.equal((await api.load('2031-04')).sourceComplete,false);
@@ -93,6 +137,13 @@ api = C.gateway(); await api.restore(); reads = [];
 const leaderResult=await api.read('2031-04');
 assert.equal(leaderResult.sourceComplete,true);
 assert.deepEqual(leaderResult.saved.sourceNotes,{label:'fixture'});
+assert.deepEqual(leaderResult.legacy.draft.sourceNotes,{label:'historical'});
+assert.deepEqual(leaderResult.published.keynote.sourceNotes,{label:'historical'});
+assert(!JSON.stringify(leaderResult).includes('PRIVATE_'));
+const archives=await api.list();
+assert.deepEqual(archives.saved['2031-04'].sourceNotes,{label:'fixture'});
+assert.deepEqual(archives.published['2031-04'].keynote.sourceNotes,{label:'historical'});
+assert.equal(JSON.stringify(values),originalFixtures);
 assert(reads.includes('recapStudioTeams/fuse'));
 assert(!reads.includes('recapStudioTeams'));
 const sharedDraft=M.makeDraft({users:values.users,sales:{}},'2031-04');

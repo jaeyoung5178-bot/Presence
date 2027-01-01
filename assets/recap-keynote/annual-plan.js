@@ -1,7 +1,8 @@
 // An annual plan is an optional, private continuation of a December recap.
 // This module contains no saved team data. The viewer supplies the selected draft.
-export const annualSections = [
-  ['cover','마스터플랜'], ['start','브랜치아웃'], ['tree','월별 팀 트리'],
+export const annualSections = [["current","현재 조직도"],["cover","마스터플랜"],["tree","1년 팀 트리"],["start","6명과 출발"],["results","스타터의 성장"],["recruiting","리더 20명 역산"],["icplan","IC 성장 플랜"],["school","섹터리더 스쿨"],["goals","분기별 목표"],["road","내 실행 계획"],["rewards","나에게 주는 보상"],["finish","Owner 도전"]];
+export const legacySections = [
+  ['cover','마스터플랜'], ['start','새 출발'], ['tree','월별 팀 트리'],
   ['road','연간 계획'], ['first','상반기'], ['second','하반기'], ['teams','팀별 성장'],
   ['recruiting','리쿠르팅 목표'], ['cases','리더 육성'], ['goals','승급 기준'], ['finish','연말 목표']
 ];
@@ -26,6 +27,17 @@ export function readAnnualPlan(draft) {
     Object.entries(p.changes||{}).every(([m,r])=>/^([1-9]|1[012])$/.test(m)&&['TL','AOP','OP','LR'].includes(r)))||
     new Set(rows.map(p=>p.id)).size!==25 || ![11,6,3,3,2].every((n,i)=>n===rows.filter(p=>Number(p.id[0])===i+1).length))return null;
   if(!model.months.every(v=>v.count===rows.filter(p=>p.start<=v.m).length&&v.first===rows.filter(p=>!p.parent&&p.start<=v.m).length))return null;
+  if(model.ownerPath?.edition===2){
+    const p=model.ownerPath;
+    const eq=(v,n)=>array(v,n);
+    if(!eq(p.current?.nodes,1+model.actual.count)||!eq(p.office,3)||!eq(p.school,3)||!eq(p.perks,4)||!eq(p.todo,4)||
+       !eq(p.monthNumbers,12)||p.monthNumbers.some(r=>!eq(r,5)||!r.every(digits))||
+       !eq(p.facts?.columns,4)||!eq(p.facts?.pairs,2)||!eq(p.math?.byQuarter,4)||!eq(p.math?.totals,5)||!eq(p.quarters,4)||
+       p.current.nodes.some((r,i)=>!r||!digits(r.x)||r.x>1000||!digits(r.y)||r.y>370||!digits(r.total)||(i===0?r.parent!=null:!digits(r.parent)||r.parent>=i))||
+       p.math.byQuarter.some(row=>!eq(row,5)||!row.every(digits))||
+       p.math.byQuarter.some((row,q)=>row.some((v,j)=>v!==p.monthNumbers.slice(q*3,q*3+3).reduce((s,r)=>s+r[j],0)))||
+       p.math.totals.some((v,i)=>!digits(v)||v!==p.math.byQuarter.reduce((n,r)=>n+r[i],0)))return null;
+  }
   return {...model,history:{year:model.year-1,goal:model.months[0].r}};
 }
 
@@ -264,7 +276,7 @@ td b{font-weight:700;color:var(--blue)}
 .paper{--ground:#0c192b;--rule:#35475b;--blue:#e9c78f;--muted:#bfcbda}
 .cover,.tree{background:var(--ground)}
 .cap{color:#c6d0dd;border-color:var(--rule)}.cap b{color:var(--blue)}
-.cover .call:has(.route-line){border:0;padding-left:0;bottom:.8cqw;width:40.8cqw}
+:is(.cover,.tree) .call:has(.route-line){border:0;padding-left:0;bottom:.8cqw;width:40.8cqw}
 .route-line{display:flex;align-items:center;justify-content:space-between;padding:.75cqw .1cqw .68cqw;border-top:1px solid #668099;border-bottom:1px solid var(--rule)}
 .route-line>span{display:block;font-weight:500;font-size:1.08cqw;color:var(--muted)}
 .route-line b{display:block;font-size:2.67cqw;letter-spacing:-.04em;line-height:1.14;margin-top:.2cqw;color:var(--ink)}
@@ -421,7 +433,7 @@ h1,.tree h1{font-size:clamp(25px,6.7cqw,36px);line-height:1.24}h2,h3,.interpret 
 }
 
 @container(max-width:779px){
-  .cover .call:has(.route-line){width:100%;padding:0;bottom:auto}
+  :is(.cover,.tree) .call:has(.route-line){width:100%;padding:0;bottom:auto}
   .route-line{padding:12px 0 10px}.route-line>span{font-size:clamp(11px,3.48cqw,15px)}.route-line b{font-size:25px;margin-top:4px}.route-line .arr{width:16px;height:18px;margin-bottom:6px}
   .call .route-note{font-size:15px;margin-top:9px}
   .after>div{padding:10px 14px}.key button{min-height:42px;margin-left:auto}
@@ -489,6 +501,234 @@ h1,.tree h1{font-size:clamp(25px,6.7cqw,36px);line-height:1.24}h2,h3,.interpret 
 }
 @container(max-width:335px){.paper{padding:19px 12px}.casesheet td:before{font-size:12px}.funnel strong{font-size:39px}.teamsList button{font-size:14px}.treehead h1{font-size:19px}.picker button{padding-inline:9px}}
 `;
+const journeyStyles=`.paper.journey:not(.tree){--amber:#e9c78f;--cool:#adbed1;--white:#f8f6ef;background:#0c192b;isolation:isolate;padding:2.84cqw 4.38cqw 2.56cqw;contain:layout}
+.journey:not(.tree) .cap {font-size:1.36cqw;letter-spacing:-.014em;border-bottom:1px solid var(--rule);margin:0 0 1.66cqw;padding-bottom:1.05cqw}
+.journey:not(.tree) .cap b{font-size:1.5cqw}
+.journey:not(.tree) .cap .folio{font:500 1.27cqw/1.1 Pretendard,sans-serif;letter-spacing:.01em}
+.journey:not(.tree) h1{font-size:3.41cqw;letter-spacing:-.048em;line-height:1.18}
+.journey:not(.tree) .deck{font-size:1.47cqw;margin-top:.86cqw}
+.journey .bottom{border-top:1px solid var(--rule);padding-top:1.05cqw;min-height:3.8cqw;justify-content:space-between;gap:1.8cqw}
+.journey .bottom p{font-size:1.4cqw;line-height:1.42}
+.journey .bottom strong,.journey .deck strong{color:var(--ink)}
+.journey .forward{font-size:1.37cqw;line-height:1.14;padding:.52cqw 0 .46cqw;gap:1cqw;flex:0 0 auto;border:0}
+.journey .forward .arr{width:1.6cqw}
+.journey .wm{color:var(--muted)}
+.journey :where(.jmon,.jtabs) button{min-height:42px}
+.journey .jorg{width:100%;position:relative;flex:1;margin-top:1.26cqw;margin-bottom:1.2cqw}
+.journey .jorg svg{position:absolute;inset:0;width:100%;height:100%;stroke:#8295ad;stroke-width:1.42;fill:none}
+.journey .jorg .place{position:absolute;display:flex;align-items:center;gap:.92cqw;transform:translate(-50%,-50%);white-space:nowrap}
+.journey .jorg .place .pin{height:5.22cqw;width:5.22cqw;display:grid;place-items:center}
+.journey .jorg .place .pin img,.journey .jrack .pin img{display:block;width:100%;height:auto}
+.journey .jorg .place strong{font-size:1.94cqw;line-height:1.19}
+.journey .jorg .place small{font-size:1.37cqw;display:block;color:var(--muted);font-weight:500;margin-top:.24cqw}
+.journey .jorg .place.jfounder .pin{width:6.15cqw;height:6.15cqw}
+.journey .jfounder b{color:var(--blue);font:500 2.24cqw Georgia,serif}
+.journey .jorg .stepdown{align-items:center;flex-direction:column;gap:0;min-width:3.6cqw}
+.journey .jorg .stepdown strong{font-size:1.46cqw;color:#c7d4e2}
+.journey .jorg .stepdown .pin{width:4.02cqw;height:4.02cqw;filter:grayscale(1) sepia(.22) hue-rotate(176deg)}
+.journey .jorg .firstsub .pin{filter:saturate(.42)}
+.journey .jcall{position:absolute;width:41%;left:58%;top:79%;border-top:1px solid #597088;display:flex;justify-content:space-between;padding:.78cqw .52cqw 0 0;color:var(--muted);font-size:1.24cqw}
+.journey .jcall b{font-size:2cqw;display:block;color:var(--ink);letter-spacing:-.035em}
+.journey .jcall span:last-child b{color:var(--blue)}
+.journey .smalltree{display:none}
+.paper.journey.cover,.paper.journey.finish{padding:4.1cqw 5.72cqw;background:#020d23}
+.journey.cover .plogo,.journey.finish .plogo{width:7.7cqw}
+.journey .jhero{position:absolute;left:5.75cqw;top:15.05cqw;width:49%;color:#ffe3ab}
+.journey.cover .jhero h1{font-size:6.16cqw;line-height:1.14;margin:0;letter-spacing:-.049em}
+.journey .jhero p{font-size:2.09cqw;line-height:1.42;color:var(--ink);margin-top:4.4cqw;letter-spacing:-.037em;font-weight:650}
+.journey .jhero small{display:block;color:#c1d1e1;font-size:1.56cqw;margin-top:.98cqw}
+.journey .jhero .forward{margin-top:2cqw}
+.journey.finish .closingText{height:100%}
+.journey.finish .closingText h1{font-size:4.42cqw}
+.journey.finish .closingText p{font-size:1.94cqw}
+.journey .jramp{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:1.4cqw;margin:3cqw 0 0}
+.journey .jramp>div{padding-right:1cqw}
+.journey .jramp>.arr{width:3.3cqw;height:3.3cqw;stroke:#758ba3}
+.journey .jramp small{display:block;font-size:1.55cqw;font-weight:600;color:var(--muted)}
+.journey .jramp b{font-size:5.35cqw;letter-spacing:-.048em;line-height:1.28}
+.journey .jramp b i{font-size:2.1cqw;font-style:normal;letter-spacing:0;margin-left:.16em}
+.journey .jramp>div:last-child b{color:var(--blue)}
+.journey .jrack{display:grid;grid-template-columns:repeat(6,1fr);gap:.4cqw;margin:1cqw 0 1.12cqw;height:8.75cqw;align-content:start}
+.journey .jrack .pin{width:3.8cqw;height:3.8cqw;display:block;margin:auto}
+.journey .jrack i:not(.direct){filter:grayscale(1) sepia(.2) hue-rotate(176deg)}
+.journey .jramp p{font-size:1.5cqw;border-top:1px solid var(--rule);padding-top:.88cqw}
+.journey .jramp>div:last-child p{color:var(--blue)}
+.journey .jflat{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding:1.1cqw 0 0;border-top:1px solid var(--rule)}
+.journey .jflat p{font-size:1.46cqw}
+.journey .jflat button{color:var(--blue);font-size:1.35cqw}
+.journey .jmatrix{display:grid;margin:2.5cqw 0 .98cqw}
+.journey .jrow{display:grid;grid-template-columns:13.1cqw 29cqw 1fr;align-items:center;gap:2cqw;min-height:8.7cqw;border-top:1px solid var(--rule);padding:.8cqw 0}
+.journey .jrow:first-child{border-color:#627487}
+.journey .jrow em{font-size:1.48cqw;line-height:1.38;font-weight:650;letter-spacing:-.016em}
+.journey .jrow b{font-size:1.88cqw;line-height:1.3;letter-spacing:-.031em}
+.journey .jrow p{font-size:1.51cqw;line-height:1.46;letter-spacing:-.017em}
+.journey .jrow p small{display:block;color:#f4f2ee;font-size:1.54cqw;font-weight:620;margin-bottom:.35cqw}
+.journey.icplan .jrow{grid-template-columns:14.15cqw 22cqw 1fr}
+.journey.school .jrow{grid-template-columns:12.36cqw 27cqw 1fr;min-height:8.24cqw}
+.journey.school .jrow p{font-size:1.45cqw}
+.journey .jrow .num{font:400 2.2cqw Georgia,serif;margin-right:.5cqw}
+.journey .jcols{display:grid;grid-template-columns:repeat(4,1fr);gap:2.28cqw;margin-top:2.3cqw}
+.journey .jcols>div{border-top:1px solid #576d82;padding:.92cqw 0}
+.journey .jcols>div h2{font-size:1.65cqw;color:var(--muted)}
+.journey .jcols>div strong{font-size:4.33cqw;line-height:1.31;letter-spacing:-.04em}
+.journey .jcols>div small{font-size:1.7cqw;font-weight:650;margin-left:.38cqw}
+.journey .jcols>div:last-child strong,.journey .jcols>div:last-child small{color:var(--blue)}
+.journey .jcols>div p{font-size:1.31cqw;margin-top:.4cqw}
+.journey .jpair{display:grid;grid-template-columns:1fr 1fr;gap:4.3cqw;margin-top:2.45cqw}
+.journey .jpair article{border-top:1px solid var(--rule);padding:1.28cqw 0 0}
+.journey .jpair h2{font-size:1.56cqw;color:var(--blue);margin-bottom:.63cqw}
+.journey .jpair h3{font-size:2.14cqw;line-height:1.35}
+.journey .jpair p{font-size:1.4cqw;line-height:1.53;margin-top:.64cqw;color:var(--muted)}
+.journey .jtab{margin:1.75cqw 0 .96cqw;width:100%;border-collapse:collapse;table-layout:fixed;font-size:1.55cqw;letter-spacing:-.02em;font-variant-numeric:tabular-nums;text-align:right}
+.journey .jtab :is(th,td){padding:.72cqw 1.2cqw;border:0;border-bottom:1px solid var(--rule);font-size:inherit;text-align:inherit;line-height:1.46}
+.journey .jtab th{font-size:1.27cqw;color:#bdcad9;font-weight:550}
+.journey .jtab td{color:var(--ink);font-weight:570}
+.journey .jtab td:last-child,.journey .jtab th:last-child{color:var(--blue);font-weight:700}
+.journey .jtab thead tr{background:#15283d}
+.journey .jtab tfoot tr{background:#182c43}
+.journey .jtab tfoot td{font-weight:750;padding-block:.95cqw}
+.journey .jtab :is(th,td):first-child{text-align:left;white-space:nowrap}
+.journey .jtab tbody tr>*:first-child{color:var(--blue);font-weight:600}
+.journey .jtab tbody tr:hover{background:#14283f}
+.journey .jtab tbody button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:1cqw}
+.journey .jbreak{font-size:1.39cqw;color:var(--muted);margin-top:.6cqw}
+.journey .jbreak b{color:var(--ink)}
+.journey.goals .jtab,.journey.rewards .jtab{text-align:left;margin-top:2.33cqw;font-size:1.56cqw}
+.journey.goals .jtab td,.journey.rewards .jtab td{height:5.95cqw;line-height:1.34}
+.journey.goals .jtab td:nth-child(2),.journey.rewards .jtab td:nth-child(2){font-weight:650;color:#ead2a7}
+.journey .jtab td small{font-size:1.22cqw;color:var(--muted);margin-top:.35cqw;display:block}
+.journey .jtab .jbig{font-size:1.76cqw;color:var(--blue);font-weight:700}
+.journey .jtab.jnum td:last-child{color:var(--blue)}
+.journey .qwork{display:grid;grid-template-columns:repeat(4,1fr);gap:1.82cqw;margin-top:1.34cqw}
+.journey .qwork b{font-size:2.13cqw;color:var(--ink)}
+.journey .qwork p{font-size:1.42cqw;line-height:1.48;margin-top:.44cqw}
+.journey .qwork h2{font-size:1.56cqw;color:var(--blue);margin-bottom:.25cqw}
+.journey .qwork>div{border-top:1px solid var(--rule);padding-top:1.45cqw}
+.journey .jactions{margin-top:1.45cqw}
+.journey .jactions .jrow{min-height:6cqw;grid-template-columns:13.5cqw 28cqw 1fr;gap:1.4cqw}
+.journey .jactions .jrow:last-child{border-top:1px solid #d4b279}
+.journey .jactions b{font-size:1.77cqw}
+.journey .jactions em{font-size:1.62cqw}
+.journey .jactions p{font-size:1.46cqw}
+.journey .jtabs{display:flex;align-items:center;gap:1.72cqw;margin:1.76cqw 0 .2cqw}
+.journey .jtabs button{font-size:1.42cqw;color:#a5b9d0;font-weight:560;border-bottom:2px solid transparent;text-align:center;min-width:4.36cqw}
+.journey .jtabs .selected{color:var(--blue);border-color:var(--blue)}
+.journey .jtabs small{color:var(--muted);margin-left:auto;font-size:1.32cqw}
+.journey .jquote{color:var(--ink);font-size:1.6cqw}
+.journey button:hover{color:#fff4d9}
+@media(prefers-reduced-motion:no-preference){
+ .journey .jorg .place,.journey .jramp>div,.journey .jrow,.journey .jcols>div,.journey .jtab tbody tr,.journey .jhero,.journey .closingText>div{animation:surface .48s cubic-bezier(.21,.67,.28,1) both;animation-delay:var(--delay,0ms)}
+ @keyframes surface{from{opacity:0;translate:0 5px}to{opacity:1;translate:0 0}}
+}
+@container(max-width:1079px) and (min-width:780px){
+ .journey .forward,.journey .jflat button,.journey .jtabs button{min-height:44px}
+ .journey .jtabs{margin-top:.48cqw}.journey .jactions{margin-top:.9cqw}
+ .journey .jtabs button{min-width:48px}
+ .journey .jtab.jnum :is(td,th){padding-block:.49cqw}
+ .journey .jtab.jnum td button {min-height:35px}
+}
+@container(max-width:779px){
+ .paper.journey:not(.tree){padding:24px 20px 25px;min-height:550px}
+ .journey:not(.tree) .cap{font-size:14px;margin:0 0 19px;padding-bottom:13px}
+ .journey:not(.tree) .cap b{font-size:14px;letter-spacing:0}
+ .journey:not(.tree) .cap .folio{font-size:12px}
+ .journey:not(.tree) h1{font-size:clamp(25px,6.42cqw,38px);line-height:1.27;letter-spacing:-.04em}
+ .journey:not(.tree) .deck{font-size:16px;margin-top:11px}
+ .journey .bottom{flex-wrap:wrap;padding-top:14px;gap:10px;margin-top:22px;min-height:44px}
+ .journey .bottom p,.journey .jflat p,.journey .jflat button,.journey .jquote,.journey .jbreak,.journey .jbreak b{font-size:15px}
+ .journey .forward,.journey .jflat button{min-height:44px;font-size:16px;gap:12px}
+ .journey .forward .arr{width:19px;height:19px}
+ .journey .jflat{flex-wrap:wrap;margin-top:18px;padding-top:15px;gap:12px}
+ .journey .jorg{display:none}
+ .journey .smalltree{display:flex;flex-direction:column;align-items:flex-start;margin-top:22px}
+ .journey .smalltree .pin{display:inline-block;width:33px;height:33px;flex:none}
+ .journey .smalltree .pin img{width:100%;height:100%;object-fit:contain}
+ .journey .smalltree b{font-size:17px}
+ .journey .smalltree .parent{display:flex;align-items:center;gap:10px;color:var(--blue)}
+ .journey .smalltree .side{position:relative;width:calc(100% - 18px);margin-left:16px;padding:15px 0 4px 21px;border-left:1px solid #69819b}
+ .journey .smalltree .side:before{position:absolute;top:32px;left:0;content:"";width:19px;border-bottom:1px solid #69819b}
+ .journey .smalltree .side:last-child{border-color:transparent}
+ .journey .smalltree .side:last-child:before{height:32px;top:0;left:-1px;border-left:1px solid #69819b}
+ .journey .smalltree .line{display:flex;align-items:center;gap:9px}
+ .journey .smalltree .line strong{font-size:18px}
+ .journey .smalltree .line small{margin-left:auto;color:var(--muted);font-size:14px}
+ .journey .smalltree .kids{margin:9px 0 0 13px;padding:7px 0 0 10px;border-left:1px solid #465d77;display:flex;align-items:start;gap:10px}
+ .journey .smalltree .kids span{display:flex;align-items:center;flex-direction:column;font-size:13px;color:var(--muted)}
+ .journey .smalltree .kids .pin{filter:grayscale(1);width:30px;height:30px}
+ .journey .smalltree .kids i{display:block;border-left:1px solid #7c96b3;height:12px;margin:3px 0}
+ .paper.journey.cover,.paper.journey.finish{padding:31px 24px;min-height:max(590px,120cqw);background:#030f25}
+ .journey .closingArt{top:auto;bottom:0;height:56%;object-fit:cover;object-position:88% center;mask-image:linear-gradient(transparent,#000 20%)}
+ .journey.cover .plogo,.journey.finish .plogo{width:80px}
+ .journey .jhero{position:relative;left:auto;top:auto;width:100%;margin:28px 0 58cqw}
+ .journey.cover .jhero h1{font-size:clamp(43px,11.5cqw,70px);line-height:1.1}
+ .journey .jhero p{font-size:19px;margin-top:25px}.journey .jhero small{font-size:15px;margin-top:7px}
+ .journey .jhero .forward{margin-top:7px}.journey.finish .closingText{height:auto;gap:25px;justify-content:flex-start}
+ .journey.finish .closingText h1{font-size:clamp(30px,8.6cqw,47px);margin:15px 0}.journey.finish .closingText p{font-size:17px}
+ .journey.finish .ctas{margin-top:auto;gap:12px}.journey.finish .closingArt{height:48%}
+ .journey .jramp{display:flex;flex-direction:column;gap:19px;margin:22px 0 0;align-items:stretch}
+ .journey .jramp>.arr{display:none}.journey .jramp>div{display:grid;grid-template-columns:95px 1fr;gap:5px 12px;padding:12px 0 0;border-top:1px solid #485c73}
+ .journey .jramp small{font-size:15px}.journey .jramp b{font-size:34px;grid-column:1}.journey .jramp b i{font-size:17px}
+ .journey .jrack{grid-column:2;grid-row:1/3;gap:2px;align-content:center;margin:0;height:auto}
+ .journey .jrack .pin{width:min(8cqw,43px);height:min(8cqw,43px)}.journey .jramp p{grid-column:1/-1;border:0;font-size:15px}
+ .journey .jmatrix,.journey .jactions{margin:23px 0 0}
+ .journey .jmatrix .jrow,.journey .jactions .jrow{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:17px 0}
+ .journey .jrow em,.journey .jactions em{font-size:15px}
+ .journey .jmatrix .jrow b,.journey .jactions b{font-size:21px}
+ .journey .jmatrix .jrow p,.journey .jactions p{font-size:16px}
+ .journey .jrow p small{font-size:16px;margin:1px 0 5px}
+ .journey .jcols{grid-template-columns:1fr 1fr;gap:16px;margin-top:24px}
+ .journey .jcols>div{padding:12px 0}.journey .jcols>div h2,.journey .jcols>div small{font-size:16px}
+ .journey .jcols>div strong{font-size:33px}.journey .jcols>div p{font-size:14px}
+ .journey .jpair{display:block;margin-top:19px}.journey .jpair article{padding:18px 0 9px}
+ .journey .jpair p,.journey .jpair h2{font-size:16px}.journey .jpair h3{font-size:20px}.journey .jpair h2{margin-bottom:7px}
+ .journey table.jtab,.journey.goals table.jtab,.journey.rewards table.jtab{display:block;font-size:16px;margin:20px 0 12px;width:100%}
+ .journey .jtab :is(tbody,tfoot){display:block}.journey .jtab thead,.journey .jtab colgroup{display:none}
+ .journey .jtab tr{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px;padding:15px 0 18px;border-top:1px solid var(--rule)}
+ .journey.goals .jtab tr,.journey.rewards .jtab tr{display:flex;flex-direction:column;gap:10px}
+ .journey .jtab tr td,.journey.goals .jtab tr td,.journey.rewards .jtab tr td,.journey .jtab.jnum tr td{display:flex;align-items:first baseline;justify-content:space-between;gap:6px;border:0;height:auto;padding:0;font-size:16px;line-height:1.4;color:#fff}
+ .journey .jtab td:first-child{grid-column:1/-1;text-align:left!important;color:var(--blue)!important;font-size:19px!important}
+ .journey .jtab td:not(:first-child):before{content:attr(data-label);font-size:13px;flex:none;color:var(--muted);font-weight:500}
+ .journey .jtab td button{min-height:44px}.journey .jtab tbody button .arr{width:20px;height:20px}
+ .journey .jtab tfoot tr{padding-inline:9px}.journey .jtab td strong{font-size:18px}.journey .jtab td small{font-size:14px}
+ .journey .jtab.jnum td:last-child{color:var(--blue)}
+ .journey .jtab tr td:not(:first-child){white-space:normal;text-align:right}
+ .journey .jtab:not(.jnum) tr td{display:grid;grid-template-columns:67px 1fr;text-align:left;gap:12px}.journey .jtab:not(.jnum) tr td:first-child{display:flex}
+ .journey .jtab .jbig{font-size:18px}
+ .journey .jtab span{min-width:0;overflow-wrap:anywhere}
+ .journey .jtabs{gap:8px;flex-wrap:wrap;margin-top:18px}.journey .jtabs button{min-width:49px;min-height:44px;font-size:17px}
+ .journey .jtabs small{width:100%;font-size:15px;padding-top:9px}
+}
+@container(max-width:374px){
+ .paper.journey:not(.tree){padding-inline:14px}.journey .jtab.jnum tr td{font-size:14px;letter-spacing:-.045em}
+ .journey .jtab td:not(:first-child):before{font-size:12px}
+ .journey .jorg+.smalltree .side{padding-left:15px}
+ .journey .jorg+.smalltree .line{gap:5px}
+ .journey .jorg+.smalltree .line small{font-size:13px}
+ .journey:not(.tree) .cap .navsep{display:none}.journey:not(.tree) .cap b{display:none}
+}
+
+.journey:not(.tree) .jtab :is(td,th){white-space:normal;overflow-wrap:anywhere;word-break:keep-all}
+.journey.goals .jtab tbody td:last-child{font-size:1.47cqw;color:#e0e8f2;font-weight:500}
+.journey .jorg .place .pin img,.journey .smalltree .pin img,.journey .jrack .pin img{filter:none}
+.journey .jorg .stepdown .pin img{filter:brightness(1.15)}
+.journey .jrack i:not(.direct) img{filter:brightness(1.14)}
+@container(max-width:779px){.journey.goals .jtab tbody td:last-child{font-size:16px}}
+
+.journey .jtab tbody .jdetail,.journey .jminibar button{font:inherit;color:var(--blue);padding:0;min-width:48px;min-height:42px;border:none;background:none;cursor:pointer;}
+.journey .jtab tbody .jdetail:hover,.journey .jminibar button:hover{color:var(--ink)}
+.journey .jnum tbody tr td:first-child:has(.jdetail){padding-block:.08cqw}
+.journey .jminibar{display:flex;align-items:center;gap:2cqw;color:var(--muted);font-size:1.31cqw}
+.journey .jminibar p{margin:0}
+@container(min-width:780px) and (max-width:1190px){.journey .jtab tbody .jdetail{min-height:2.8cqw}}
+@container(max-width:779px){
+.journey .jtab.jnum tbody .jdetail{width:100%;min-height:44px;text-align:left}
+.journey .jminibar{font-size:15px;gap:10px;flex-wrap:wrap}
+.journey .jminibar button{min-height:44px}
+}
+
+@container(max-width:779px){.journey .jtab.jnum tr{padding-inline:9px}.journey .jtab.jnum thead tr{padding:0}.journey .jtab.jnum tfoot tr{padding-inline:9px}.journey .jtab.jnum tr td:last-child{grid-column:1/-1}}
+`;
+
 export function mountAnnual(host, model, kind, onNavigate, opts={}) {
   const root=host.attachShadow({mode:'open'}), d=model, hist=d.history;
   const fmt=n=>n.toLocaleString('ko-KR');
@@ -496,8 +736,9 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
   const tag=(key,label,cls='')=>'<button class="'+cls+'" data-to="'+key+'">'+label+'</button>';
   const right='<svg viewBox="0 0 24 24" aria-hidden="true" class="arr"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>';
   const title=i=>e(d.labels[i-1]);
-  const ix=annualSections.findIndex(p=>p[0]===kind);
-  const upper=(topic)=>'<div class="cap"><span><b>'+d.year+' Master Plan</b><span class="navsep"> &nbsp; / &nbsp; </span>'+topic+'</span><span class="folio">'+String(ix+1).padStart(2,'0')+' &nbsp; / &nbsp; '+annualSections.length+'</span></div>';
+  const revised=d.ownerPath?.edition===2, order=revised?annualSections:legacySections;
+  const ix=order.findIndex(p=>p[0]===kind);
+  const upper=(topic)=>'<div class="cap"><span><b>'+d.year+' Master Plan</b><span class="navsep"> &nbsp; / &nbsp; </span>'+topic+'</span><span class="folio">'+String(ix+1).padStart(2,'0')+' &nbsp; / &nbsp; '+order.length+'</span></div>';
   const head=(topic,name,sub='')=>upper(topic)+'<h1>'+name+'</h1>'+(sub?'<p class="deck">'+sub+'</p>':'');
   const rows=d.plan, group=i=>rows.filter(p=>Number(p.id[0])===i);
   const rank=(p,m=12)=>{let r='LR',date=p.start;for(const [k,v] of Object.entries(p.changes||{}))if(+k<=m){r=v;date=+k}return [r,date]};
@@ -506,13 +747,13 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
   const roleCounts=(a,m)=>['OP','AOP','TL','LR'].map(k=>[k,a.filter(p=>rank(p,m)[0]===k).length]);
   const all=d.months.at(-1), me=e(d.owner),n=planNumbers(d);
   let quarter=1,losses=n.reserve;
-  let month=Number.isInteger(opts.month)&&opts.month>=1&&opts.month<=12?opts.month:(kind==='tree'?1:12),focus=rows.some(p=>p.id===opts.focus)?opts.focus:'',timer=null,paused=false,team=opts.team>=1&&opts.team<=5?Number(opts.team):1;
+  let month=Number.isInteger(opts.month)&&opts.month>=1&&opts.month<=12?opts.month:(kind==='tree'&&!revised?1:12),focus=rows.some(p=>p.id===opts.focus)?opts.focus:'',timer=null,paused=false,team=opts.team>=1&&opts.team<=5?Number(opts.team):1;
   const q=s=>root.querySelector(s);
   // Reuse the nodes, connectors and keyboard focus between months. Only
   // new relationships and rank changes move. The overview opens fully drawn.
   let lastMonth=null;
   const style=document.createElement('style'),paper=document.createElement('div');
-  style.textContent=annualStyles;paper.className='paper '+kind;root.append(style,paper);
+  style.textContent=annualStyles+(revised?journeyStyles:'');paper.className='paper '+kind+(revised?' journey':'');root.append(style,paper);
   const copyAttrs=(cur,next)=>{
     for(const attr of cur.getAttributeNames())if(!next.hasAttribute(attr))cur.removeAttribute(attr);
     for(const attr of next.attributes)if(cur.getAttribute(attr.name)!==attr.value)cur.setAttribute(attr.name,attr.value);
@@ -534,7 +775,7 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
     while(cursor){const n=cursor.nextSibling;cursor.remove();cursor=n}
   }
   const draw=()=>{
-    const isTree=kind==='cover'||kind==='tree', markup=routes[kind]();
+    const isTree=(!revised&&kind==='cover')||kind==='tree', markup=routes[kind]();
     if(!isTree||lastMonth===null)paper.innerHTML=markup;
     else{
       const next=document.createElement('div');next.className=paper.className;next.innerHTML=markup;
@@ -568,23 +809,23 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
   };
   const link=(key,t)=>tag(key,t+' '+right,'forward');
   const toMonth=(m,label,cls='')=>'<button class="'+cls+'" data-month="'+m+'">'+label+'</button>';
-  const trail=p=>[(p.start===1?'1월 잔류':p.start+'월 합류')+' · '+rank(p,p.start)[0],...Object.entries(p.changes||{}).filter(([k])=>+k>p.start).map(([k,v])=>k+'월 '+v+' 도전')].join(' → ');
+  const trail=p=>[(p.start===1?'1월 출발':p.start+'월 합류')+' · '+rank(p,p.start)[0],...Object.entries(p.changes||{}).filter(([k])=>+k>p.start).map(([k,v])=>k+'월 '+v+' 도전')].join(' → ');
   function start(){
     const old=d.actual.count,first=d.actual.first,keep=d.months[0].first,before=first+1;
     const roster=(n,f,stage)=>'<div class="dots '+stage+'" aria-label="직속 '+f+'명, 하위 '+(n-f)+'명">'+Array.from({length:n},(_,i)=>'<i class="'+(i<f?'direct':'')+'">'+portrait()+'</i>').join('')+'</div>';
-    const after=[[n.carry,keep,'내 팀'],[n.leave,before-keep,'상위 오너 팀으로 이동']];
-    return head('1월 브랜치아웃','리더 '+n.pre+'명 중 <em>'+n.carry+'명과 다시 출발</em>','직속 한 명과 그 아래 한 명을 더 키운 뒤, 분리 조건을 확인합니다.')+
+    const after=[[n.carry,keep,'내 팀'],[n.leave,before-keep,'또 한 팀의 출발']];
+    return head('1월 새 출발','리더 '+n.pre+'명 중 <em>'+n.carry+'명과 다시 출발</em>','직속 한 명과 그 아래 한 명을 더 키운 뒤, 분리 조건을 확인합니다.')+
       '<div class="split"><div class="from"><h2>'+hist.year+'년 12월 말</h2><b>'+old+'명</b>'+roster(old,first,'old')+'<p>직속 '+first+'명 · 하위 '+(old-first)+'명</p></div>'+right+
       '<div class="from"><h2>1월 분리 전 목표</h2><b>'+n.pre+'명</b>'+roster(n.pre,before,'new')+'<p>직속 '+before+'명 · 하위 '+(n.pre-before)+'명</p></div>'+right+
       '<div class="after">'+after.map(([count,f,name])=>'<div><h2>'+name+' <strong>'+count+'명</strong></h2>'+roster(count,f,'out')+'<p>직속 '+f+'명 · 하위 '+(count-f)+'명</p></div>').join('')+'</div></div>'+
       '<div class="key"><span class="direct"></span>내 직속<span></span>하위 리더 <button data-replay>분리 다시 보기</button></div>'+
-      '<div class="steps">'+[['OP 기준 확인','상위 오너와 직속 '+d.thresholds.OP[0]+'명, 전체 '+d.thresholds.OP[1]+'명 및 개인 요건을 확인해요.'],['새 리더 두 명','직속 후보와 하위 후보에게 각각 첫 교육을 맡겨 봐요.'],['이동 인원 협의','팀원들의 의사를 듣고 이동할 팀과 남을 팀의 담당을 정해요.'],['분리 시점 결정','본인 실적을 뺀 2주 연속 생산성이 부족하면 분리를 미뤄요.']].map(([h,t],i)=>'<section><h3><em>'+(i+1)+'주</em> '+h+'</h3><p>'+t+'</p></section>').join('')+'</div>'+
+      '<div class="steps">'+[['OP 기준 확인','직속 '+d.thresholds.OP[0]+'명, 전체 '+d.thresholds.OP[1]+'명 및 개인 요건을 확인해요.'],['새 리더 두 명','직속 후보와 하위 후보에게 각각 첫 교육을 맡겨 봐요.'],['이동 인원 협의','팀원들의 의사를 듣고 이동할 팀과 남을 팀의 담당을 정해요.'],['분리 시점 결정','본인 실적을 뺀 2주 연속 생산성이 부족하면 분리를 미뤄요.']].map(([h,t],i)=>'<section><h3><em>'+(i+1)+'주</em> '+h+'</h3><p>'+t+'</p></section>').join('')+'</div>'+
       '<div class="bottom"><p>분리 후 직속 '+keep+'명에서 2월과 3월에 한 명씩 더 키웁니다.</p>'+toMonth(1,'1월 조직도 '+right,'forward')+'</div>';
   }
   function splitMotion(){
     if(matchMedia('(prefers-reduced-motion:reduce)').matches||typeof paper.animate!=='function')return;
     const source=Array.from(root.querySelectorAll('.new i')),end=Array.from(root.querySelectorAll('.out i'));
-    if(!source.length||source.length!==end.length)return;
+    if(!source.length||!end.length||source.length<end.length)return;
     for(const el of end)el.getAnimations().forEach(a=>a.cancel());
     const ratio=paper.getBoundingClientRect().width/paper.offsetWidth||1;
     const positions=source.map(el=>({direct:el.classList.contains('direct'),r:el.getBoundingClientRect()}));
@@ -613,12 +854,12 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
   const ranks=(list,m)=>'<div class="ranks">'+roleCounts(list,m).map(([r,n])=>'<div><span>'+r+'</span><b>'+n+'</b><small>명</small></div>').join('')+'</div>';
   function describe(id,m){
     const now=d.months[m-1];
-    if(!id&&kind==='cover'&&m===12)return '<div class="route-line">'+[
-      [hist.year+'년 말',d.actual.count],['1월 분리 전',n.pre],['분리 후',n.carry],['12월 목표',all.count]
+    if(!id&&(kind==='cover'||revised)&&m===12)return '<div class="route-line">'+[
+      ['오늘',d.actual.count],['1월 첫 목표',n.pre],['함께 출발',n.carry],['12월 목표',all.count]
     ].map(([label,count])=>'<span>'+label+'<b>'+count+'<small>명</small></b></span>').join(right)+'</div>'+
-      '<p class="route-note">다섯 팀이 각자 다음 리더를 키우고, 첫 OP가 독립을 준비합니다.</p>';
+      '<p class="route-note">직속 다섯 명이 각자 다음 리더를 키우는 한 해입니다.</p>';
     if(!id)return '<h3><span>'+m+'월</span>'+e(now.title)+'</h3><p>'+e(now.action)+'</p>'+
-      '<div class="quota"><span>팀 부킹 <b>'+now.b+'건</b></span><span>쇼업 <b>'+now.s+'건</b></span><span>첫 필드 <b>'+now.t+'명</b></span></div>';
+      '<div class="quota"><span>팀 부킹 <b>'+now.b+'건</b></span><span>쇼업 <b>'+now.s+'건</b></span>'+(revised?'<span>스타터 <b>'+now.starters+'명</b></span>':'')+'<span>첫 필드 <b>'+now.t+'명</b></span></div>';
     const p=rows.find(x=>x.id===id),[f,size]=span(id,m),r=rank(p,m)[0];
     const who=p.parent?title(+id[0])+' 팀의 '+r:'내 직속 '+r+' · 팀 '+(size+1)+'명';
     return '<button data-node="" class="close" aria-label="선택 해제">×</button><h3><span>'+m+'월</span>'+who+'</h3><p>'+trail(p)+'</p><div class="quota"><span>직속 <b>'+f+'명</b></span><span>그 아래 <b>'+(size-f)+'명</b></span><span>본인 포함 <b>'+(size+1)+'명</b></span></div>';
@@ -654,7 +895,7 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
     for(const p of list){
       const {id,parent}=p,lead=!parent,z=id.length,x=coords[id],y=depthY[z];
       const [role,date]=rank(p,m), count=span(id,m)[1]+1, [u,v]=mob.points[id], selected=id===sel;
-      const info=date>p.start?date+'월 승급 목표':p.start===1?'1월 잔류':p.start+'월 합류';
+      const info=date>p.start?date+'월 승급 목표':p.start===1?'1월 출발':p.start+'월 합류';
       const newly=m>1&&p.start===m,up=m>1&&date===m&&date>p.start;
       line+=path(id,elbow(coords[parent],depthY[z-1]+[38,31,40,40][z-1],x,y-(lead?32:23)));
       if(lead)small+=path(id,'M8 0V'+(v-7)+'Q8 '+v+' 15 '+v+'H23');
@@ -694,7 +935,7 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
       '<div class="roadkey"><span>내 직속</span><span>하위 리더</span></div>'+
       '<div class="growth" role="group" aria-label="월말 목표 인원">'+cols+'</div>'+
       '<div class="qrow">'+d.qs.map((v,i)=>'<button data-to="'+(v.idx<=2?'first':'second')+'"><span>Q'+v.idx+'　'+v.from+'–'+v.to+'월</span><b>'+['직속 5명 확보','첫 AOP 도전','두 번째 AOP 도전','Owner와 첫 OP'][i]+right+'</b></button>').join('')+'</div>'+
-      '<div class="stress"><div class="math"><b>1월 잔류 '+n.carry+'명</b> + 2~12월 첫 승급 '+n.promoted+'명 − 추가 이동·이탈 '+losses+'명 = <strong>연말 '+current+'명</strong></div>'+
+      '<div class="stress"><div class="math"><b>1월 출발 '+n.carry+'명</b> + 2~12월 첫 승급 '+n.promoted+'명 − 추가 이동·이탈 '+losses+'명 = <strong>연말 '+current+'명</strong></div>'+
       '<div class="picker"><span>이동·이탈 가정</span>'+[n.reserve,n.reserve+2,n.reserve+4].map(v=>'<button data-loss="'+v+'" aria-pressed="'+(losses===v)+'">'+v+'명</button>').join('')+'</div></div>'+
       '<p class="foot" aria-live="polite">'+(losses===n.reserve?'분리 후 '+(all.count-n.carry)+'명이 더 필요합니다. 1월에 승급할 '+hist.goal+'명은 분리 전 '+n.pre+'명에 이미 포함됩니다.':'같은 월별 승급 목표를 유지하면 연말에 '+current+'명이 남아요. 목표까지 '+(all.count-current)+'명을 더 키우거나 함께할 방법을 찾아야 해요.')+'</p>';
   }
@@ -781,7 +1022,7 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
   }
   function goals(){
     const [direct,minimum]=d.thresholds.Owner;
-    const table='<div class="goal-table"><h2>승급에 필요한 리더 수</h2><table><thead><tr><th>직급</th><th>직속</th><th>직속 포함 전체</th><th>연말 목표</th></tr></thead><tbody>'+['TL','AOP','OP','Owner'].map((r,i)=>'<tr><td><b>'+r+'</b></td><td>'+d.thresholds[r][0]+'명</td><td>'+d.thresholds[r][1]+'명</td><td>'+(i===3?me:rows.filter(p=>rank(p)[0]===r).length+'명')+'</td></tr>').join('')+'</tbody></table><p class="foot">승급 당사자는 제외해요. Owner의 생산성과 개인 요건은 상위 오너와 확인해요.</p></div>';
+    const table='<div class="goal-table"><h2>승급에 필요한 리더 수</h2><table><thead><tr><th>직급</th><th>직속</th><th>직속 포함 전체</th><th>연말 목표</th></tr></thead><tbody>'+['TL','AOP','OP','Owner'].map((r,i)=>'<tr><td><b>'+r+'</b></td><td>'+d.thresholds[r][0]+'명</td><td>'+d.thresholds[r][1]+'명</td><td>'+(i===3?me:rows.filter(p=>rank(p)[0]===r).length+'명')+'</td></tr>').join('')+'</tbody></table><p class="foot">승급 당사자는 제외해요. Owner의 생산성과 개인 요건은 확인해요.</p></div>';
     const ops=group(1),first=ops.filter(p=>p.parent==='1').length;
     return head('승급 기준　/　12월 도전','<em>6월</em>에 인원을 채우고 <em>12월</em>에 오너에 도전합니다',
       '6월 목표는 직속 '+direct+'명을 포함해 총 '+minimum+'명입니다. 연말에는 다섯 팀에서 '+all.count+'명의 리더를 키웁니다.')+
@@ -790,7 +1031,100 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
       '<div class="mentor-check"><b>누가 교육을 맡고, 누가 현장에 같이 나갈까요?</b><p>OP 후보가 자리를 비워도 AOP와 TL이 직접 첫 교육과 현장 동행을 이어갑니다.</p></div></div></div>'+
       '<div class="bottom"><p>후보 본인을 뺀 팀 생산성과 후보의 개인 승급 요건을 확인합니다.</p>'+toMonth(12,'연말 조직도 보기','textlink')+'</div>';
   }
-  const routes={cover:tree,start,tree,road,first:()=>half(false),second:()=>half(true),teams,recruiting,cases,goals,finish};
+  const pathData=d.ownerPath;
+  const rowTime=i=>' style="--delay:'+(95*i)+'ms"';
+  const unit=(n,u='명')=>fmt(n)+u;
+  const endbar=(phrase,key,label)=>'<div class="bottom"><p>'+phrase+'</p>'+link(key,label)+'</div>';
+  const jtab=(titles,body,cols,foot=[],cls='')=>{
+    const tr=(r,i)=>'<tr'+rowTime(i)+'>'+r.map((v,j)=>'<td data-label="'+e(titles[j])+'">'+v+'</td>').join('')+'</tr>';
+    return '<table class="jtab '+cls+'"><colgroup>'+cols.map(w=>'<col style="width:'+w+'%">').join('')+'</colgroup><thead><tr>'+titles.map(t=>'<th scope="col">'+e(t)+'</th>').join('')+'</tr></thead><tbody>'+body.map(tr).join('')+'</tbody>'+(foot.length?'<tfoot>'+tr(foot,0)+'</tfoot>':'')+'</table>';
+  };
+  function current(){
+    const a=pathData.current;
+    const loc=a.nodes.map(({x,y,parent,role,total},i)=>{
+      const p=a.nodes[parent],lead=parent===0,first=i===0;
+      const up=p?p.y+(p.parent==null?38:p.parent===0?33:36):0,down=y-(lead?36:34);
+      const edge=p?'M'+p.x+' '+up+' V'+((up+down)/2)+' H'+x+' V'+down:'';
+      const label=first?me+' <b>'+e(role)+'</b>':lead?e(role)+'<small>팀 '+total+'명</small>':e(role);
+      const pos='<div data-slot="'+i+'" class="place '+(first?'jfounder':lead?'jdirect':'stepdown')+(total>1&&!lead&&!first?' firstsub':'')+'" style="left:'+x/10+'%;top:'+y/3.7+'%;--delay:'+(i===0?0:lead?160:parent===1||parent===2?340:530)+'ms">'+portrait()+'<strong>'+label+'</strong></div>';
+      return {edge,pos}
+    });
+    const childList=id=>a.nodes.map((r,j)=>({...r,j})).filter(r=>r.parent===id);
+    const mini='<div class="smalltree"><div class="parent">'+portrait()+'<b>'+me+' '+e(a.nodes[0].role)+'</b></div>'+childList(0).map(r=>'<div class="side"><div class="line">'+portrait()+'<strong>'+e(r.role)+' · 팀 '+r.total+'명</strong><small>직속 리더 포함</small></div>'+(r.total>1?'<div class="kids">'+childList(r.j).map(k=>'<span>'+portrait()+e(k.role)+childList(k.j).map(s=>'<i></i>'+portrait()+e(s.role)).join('')+'</span>').join('')+'</div>':'')+'</div>').join('')+'</div>';
+    return head('현재 조직도　'+e(pathData.asOf),'지금 우리 팀에는 <em>리더 '+d.actual.count+'명</em>이 있습니다')+
+      '<div class="jorg"><svg viewBox="0 0 1000 370" preserveAspectRatio="none" aria-hidden="true">'+loc.filter(x=>x.edge).map(x=>'<path d="'+x.edge+'"/>').join('')+'</svg>'+loc.map(x=>x.pos).join('')+
+      '<div class="jcall">'+[['내 직속',d.actual.first],['그 아래',d.actual.count-d.actual.first],['리더 합계',d.actual.count]].map(([k,x])=>'<span>'+k+'<b>'+x+'명</b></span>').join('')+'</div></div>'+mini+
+      endbar('<strong>TL '+a.tl+'명 · LR '+a.lr+'명</strong>　각 팀의 직속 리더 포함 · '+me+' 제외','cover','마스터플랜');
+  }
+  function jcover(){
+    return '<img class="closingArt" src="'+e(opts.opening||'assets/recap-keynote/annual-opening.jpg')+'" alt="">'+brand()+
+      '<div class="jhero"><h1>'+d.year+'<br>Master Plan</h1><p>다섯 팀에서 리더 '+all.count+'명을 키웁니다</p><small>'+me+'　/　12월 Owner 도전</small></div>';
+  }
+  function fresh(){
+    const roster=(n,f,stage)=>'<div class="jrack '+stage+'" aria-label="직속 '+f+'명, 그 아래 '+(n-f)+'명">'+Array.from({length:n},(_,i)=>'<i class="'+(i<f?'direct':'')+'">'+portrait()+'</i>').join('')+'</div>';
+    const a=[['오늘',d.actual.count,d.actual.first,'old'],['1월 첫 목표',n.pre,d.actual.first+1,'new'],['다시 함께할 리더',n.carry,d.months[0].first,'out']];
+    return head('1월의 출발','열두 명 중 <em>여섯 명과 다시 시작합니다</em>','이 중 절반과 함께 팀을 다시 키우며, 제가 오너가 될 자질을 증명하겠습니다.')+
+      '<div class="jramp">'+a.map(([k,total,f,key],i)=>'<div'+rowTime(i)+'><small>'+k+'</small><b>'+total+'<i>명</i></b>'+roster(total,f,key)+'<p>직속 '+f+'명　·　그 아래 '+(total-f)+'명</p></div>').join(right)+'</div>'+
+      '<div class="jflat"><p><strong>3명 팀 · 2명 팀 · 1명 팀</strong>　혼자 출발한 리더와 제가 먼저 면접에 들어갑니다.</p><button data-replay>다시 보기　↻</button></div>';
+  }
+  function evidence(){
+    const m=pathData.facts;
+    return head('리쿠르팅 실적',e(m.title),e(m.subtitle))+
+     '<div class="jcols">'+m.columns.map(([k,v,u,w],i)=>'<div'+rowTime(i)+'><h2>'+e(k)+'</h2><strong>'+fmt(v)+'</strong><small>'+e(u)+'</small><p>'+e(w)+'</p></div>').join('')+'</div>'+
+     '<div class="jpair">'+m.pairs.map(([k,h,s])=>'<article><h2>'+e(k)+'</h2><h3>'+e(h)+'</h3><p>'+e(s)+'</p></article>').join('')+'</div>'+
+     endbar(e(m.note),'recruiting','리더 20명 역산');
+  }
+  let drill=0;
+  function reqPlan(){
+    const x=pathData.math,f=drill-1,monthly=drill>0;
+    const units=row=>row.map((v,j)=>unit(v,j<2?'건':'명'));
+    const control=(val,label,act,extra='')=>'<button class="jdetail" data-drill="'+val+'" aria-label="'+act+'"><span>'+label+'</span><span aria-hidden="true">'+extra+'</span></button>';
+    const body=monthly?pathData.monthNumbers.slice(f*3,f*3+3).map((r,i)=>{const row=units(r);if(!f&&!i&&!r[4])row[4]='2월부터';return [(f*3+i+1)+'월',...row]}):
+       x.byQuarter.map((r,i)=>[control(i+1,'Q'+(i+1),'Q'+(i+1)+' 월별 목표 보기','›'),...units(r)]);
+    const foot=monthly?['Q'+drill+' 합계',...units(x.byQuarter[f])]:['1년 합계',...units(x.totals)];
+    const aside=monthly?'<div class="jminibar">'+control(0,'‹　분기 전체','분기 전체 보기')+'<p>'+e(drill===1?'첫 승급 합계에는 새로 출발한 뒤의 목표만 담았습니다.':'월별 승급 목표에는 앞서 교육받은 IC도 포함합니다.')+'</p></div>':'<p class="jbreak">'+e(x.basis)+'</p>';
+    return head('리쿠르팅 계획',monthly?'Q'+drill+'　'+(f*3+1)+'월부터 '+(f*3+3)+'월까지':e(x.title),monthly?e(drill===1?'1월에 먼저 두 명을 키우고, 여섯 명과 다시 출발한 뒤 네 명을 더 키웁니다.':pathData.quarters[f][1]):e(x.line))+
+      jtab(['팀 목표','부킹','쇼업','스타터','첫 필드','첫 승급'],body,[15,17,17,17,17,17],foot,'jnum')+
+      aside+endbar(e(x.note),'icplan','IC 성장 플랜');
+  }
+  function icplan(){
+    return head('IC 성장 플랜','리더가 되기 전, <em>오피스에서 최소 세 번</em>', '담당 리더와 함께 식사하고, 그날 필요했던 한 가지를 연습합니다.')+
+      '<div class="jmatrix">'+pathData.office.map(([when,what,ask,step],i)=>'<section class="jrow"'+rowTime(i)+'><em>'+(i+1)+'회　'+e(when)+'</em><b>'+e(what)+'</b><p><small>“'+e(ask)+'”</small>'+e(step)+'</p></section>').join('')+'</div>'+
+      endbar('매번 헤어지기 전에 <strong>다음 만남과 동행자</strong>를 정합니다.','school','누가 곁에서 도울까');
+  }
+  function school(){
+    return head('섹터리더 스쿨　/　운영안','첫 삼각필드에선 관찰하고, <em>다음엔 직접 맡습니다</em>','1기 3–6월 · 2기 7–9월　/　LR 이상 지원자 두 명이 입학 평가를 통과하면 한 기수를 엽니다.')+
+      '<div class="jmatrix">'+pathData.school.map(([when,what,step],i)=>'<section class="jrow"'+rowTime(i)+'><em>'+e(when)+'</em><b>'+e(what)+'</b><p>'+e(step)+'</p></section>').join('')+'</div>'+
+      endbar('<strong>COD 강의 통과 → 교육자 실습</strong>　케어 3항목 통과 → 섹터리더 추천 · 다음 기수 동행','goals','분기 목표');
+  }
+  function milestones(){
+    const items=pathData.quarters.map(([label,task,school],i)=>{
+      const z=d.qs[i],r=d.months.slice(3*i,3*i+3);
+      return ['Q'+(i+1),'<span>'+r.map(m=>m.count).join(' → ')+'명</span>','<span>'+e(label)+'<small>'+e(school)+'</small></span>','<span>'+e(task)+'</span>'];
+    });
+    return head('승급과 교육','상반기 <em>'+d.qs[1].count+'명</em>, 하반기 <em>'+all.count+'명</em>','6월까지 직속 '+all.first+'명을 포함해 리더 '+d.qs[1].count+'명을 키우고, 12월에는 Owner에 도전합니다.')+
+      jtab(['분기','월말 리더 수','리더 육성','내가 확인할 일'],items,[10,20,25,45])+
+      endbar('<strong>내 실적을 뺀 팀 생산성</strong>을 2주 연속 점검하고, 개인 승급 요건도 확인합니다.','road','내 실행 계획');
+  }
+  function work(){
+    const w=pathData.todo[quarter-1];
+    return head('내 실행 계획','오늘 내가 할 일은 <em>세 가지입니다</em>')+
+      '<div class="jtabs">'+[1,2,3,4].map(i=>'<button data-qt="'+i+'" class="'+(i===quarter?'selected':'')+'" aria-pressed="'+(i===quarter)+'">Q'+i+'</button>').join('')+'<small>'+e(w.caption)+'</small></div>'+
+      '<div class="jactions">'+w.rows.map(([when,v,what],i)=>'<div class="jrow"'+rowTime(i)+'><em>'+e(when)+'</em><b>'+e(v)+'</b><p>'+e(what)+'</p></div>').join('')+'</div>'+
+      endbar(e(w.note),'rewards','나에게 주는 보상');
+  }
+  function rewards(){
+    return head('퍼스널 골　/　나에게 주는 보상안','분기마다 <em>나와의 약속</em>도 지킵니다','팀 목표와 개인 목표를 함께 달성한 분기에 하나씩 선물합니다.')+
+      jtab(['분기','팀 목표','내가 이룰 목표','나에게 줄 선물'],pathData.perks.map(([a,b],i)=>['Q'+(i+1),'<span>리더 '+d.qs[i].count+'명</span>','<span>'+e(a)+'</span>','<span>'+e(b)+'</span>']),[10,19,46,25])+
+      endbar('분기 마지막 날, <strong>내가 직접 해낸 일과 동료에게 맡길 수 있게 된 일</strong>을 돌아봅니다.','finish','12월의 약속');
+  }
+  function ending(){
+    return '<img class="closingArt" src="'+e(opts.art||'assets/recap-keynote/annual-closing.jpg')+'" alt=""><div class="closingText">'+brand()+
+      '<div><div class="edition"><b>'+d.year+' Master Plan</b><span>12월 목표</span></div><h1>'+me+' <em>Owner</em><br>다섯 팀, 리더 '+all.count+'명</h1><p>내일 신입 한 분이 오신다면,<br>누가 그분과 점심을 먹을까요?</p></div>'+
+      '<div class="ctas">'+link('tree','연말 조직도')+tag('road','내 실행 계획','textlink')+'</div></div>';
+  }
+  const chapterViews={current,cover:jcover,tree,start:fresh,results:evidence,recruiting:reqPlan,icplan,school,goals:milestones,road:work,rewards,finish:ending};
+  const routes=revised?chapterViews:{cover:tree,start,tree,road,first:()=>half(false),second:()=>half(true),teams,recruiting,cases,goals,finish};
   function stop(){if(timer!==null)clearInterval(timer);timer=null}
   function play(){
     if(timer!==null){stop();paused=true;draw();return}
@@ -805,10 +1139,11 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
       stop();paused=false;
       if(o.to){onNavigate(o.to,{});return}
       if(o.piece){onNavigate('tree',{month:12,focus:o.piece});return}
-      if(o.month&&kind!=='tree'&&kind!=='cover'){onNavigate('tree',{month:+o.month});return}
+      if(o.month&&kind!=='tree'&&(revised||kind!=='cover')){onNavigate('tree',{month:+o.month});return}
       if(o.month){month=+o.month;focus='';restore='.monthline [data-month="'+o.month+'"]'}
       if('node' in o){focus=focus===o.node?'':o.node;restore='[data-node="'+o.node+'"]'}
       if(o.team){team=+o.team;restore='[data-team="'+o.team+'"]'}
+      if('drill' in o){const oldDrill=drill;drill=+o.drill;restore='[data-drill="'+(drill?0:oldDrill)+'"]'}
       if(o.qt){quarter=+o.qt;restore='[data-qt="'+quarter+'"]'}
       if(o.loss){losses=+o.loss;restore='[data-loss="'+losses+'"]'}
       draw();
