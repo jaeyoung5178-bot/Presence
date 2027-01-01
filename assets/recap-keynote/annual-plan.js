@@ -5,6 +5,12 @@ export const goalSections = annualSections.flatMap(row => row[0] === 'cover'
   ? [row,['axes','올해의 두 목표']]
   : row[0] === 'road' ? [row,['personal','Personal Goals']] : [row]);
 export const standaloneSections = [goalSections[1],goalSections[2],goalSections[0],...goalSections.slice(3)];
+export function planChapters(sheet,standalone=false) {
+  const order=standalone?standaloneSections:goalSections;
+  const ok=Array.isArray(sheet?.power) && sheet.power.length===5 &&
+    sheet.power.every((row,i)=>row?.name?.[0]==='POWER'[i] && ['name','title','detail'].every(k=>typeof row?.[k]==='string' && row[k].trim()));
+  return ok?order.flatMap(row=>row[0]==='tree'?[['power','POWER · 오너의 행동 원칙'],row]:[row]):order;
+}
 export function goalSheetFor(plan,sheet) {
   if (plan?.ownerPath?.edition !== 2 || sheet?.year !== plan.year || !Array.isArray(sheet.areas) ||
       sheet.areas.length !== 3 || !sheet.areas.every(v => ['name','title','detail'].every(k => typeof v?.[k] === 'string' && v[k].trim()))) return null;
@@ -534,6 +540,11 @@ const journeyStyles=`.paper.journey:not(.tree){--amber:#e9c78f;--cool:#adbed1;--
 .journey .jfounder b{color:var(--blue);font:500 2.24cqw Georgia,serif}
 .journey .jorg .stepdown{align-items:center;flex-direction:column;gap:0;min-width:3.6cqw}
 .journey .jorg .stepdown strong{font-size:1.46cqw;color:#c7d4e2}
+.journey .jorg .place.jdirect strong{font-size:1.6cqw}
+.journey .jorg .stepdown strong b{font-size:1.06cqw;color:#aabbd0;font-weight:600}
+.journey .jorg .stepdown strong em{font-style:normal;color:#f5f5f3;font-weight:650}
+.journey .smalltree .kids span{white-space:nowrap}
+.journey .smalltree .kids{flex-wrap:wrap}
 .journey .jorg .stepdown .pin{width:4.02cqw;height:4.02cqw;filter:grayscale(1) sepia(.22) hue-rotate(176deg)}
 .journey .jorg .firstsub .pin{filter:saturate(.42)}
 .journey .jcall{position:absolute;width:41%;left:58%;top:79%;border-top:1px solid #597088;display:flex;justify-content:space-between;padding:.78cqw .52cqw 0 0;color:var(--muted);font-size:1.24cqw}
@@ -792,8 +803,8 @@ const journeyStyles=`.paper.journey:not(.tree){--amber:#e9c78f;--cool:#adbed1;--
  .journey.personal .personal-strip{display:none}
  .personal-list{margin-top:17px;display:block}
  .personal-list section{position:relative;display:block;padding:17px 0 19px 32%;min-height:32cqw}
- .personal-list section:before{content:'';position:absolute;inset:17px auto 17px 0;width:28%;background:var(--life) 95% top / auto 300% no-repeat}
- .personal-list section:nth-child(2):before{background-position:center center}
+ .personal-list section:before{content:'';position:absolute;inset:17px auto 17px 0;width:28%;background:var(--life) 32% top / auto 300% no-repeat}
+ .personal-list section:nth-child(2):before{background-position:3% center}
  .personal-list section:nth-child(3):before{background-position:26% bottom}
  .journey.personal .personal-list h2{font-size:clamp(18px,5cqw,26px);margin-bottom:7px}
  .personal-list b{font-size:clamp(17px,4.6cqw,24px);line-height:1.38;display:block}
@@ -802,6 +813,26 @@ const journeyStyles=`.paper.journey:not(.tree){--amber:#e9c78f;--cool:#adbed1;--
  .personal-links .textlink{font-size:15px}
 }
 @container(max-width:355px){.personal-heading .folio{display:none}.paper.journey.axes{aspect-ratio:1/1.11}.frame-caption>span{font-size:13px}}
+.journey .power-list{display:grid;grid-template-rows:repeat(5,1fr);flex:1;margin:1.55cqw 0 1.05cqw}
+.journey .power-list section{display:grid;grid-template-columns:6% 28% 1fr;align-items:center;gap:.55cqw;border-top:1px solid var(--rule)}
+.journey .power-list i{font:italic 3.6cqw/1 Georgia,'Times New Roman',serif;color:var(--gold,#edca8b)}
+.journey .power-list h2{font:normal 2.2cqw/1.15 Georgia,'Times New Roman',serif;color:#fffaf0;letter-spacing:-.04em}
+.journey .power-list p{font:580 1.72cqw/1.44 Pretendard,'Apple SD Gothic Neo',sans-serif;letter-spacing:-.025em;word-break:keep-all;color:#dce6f1}
+.journey .power-list h2 small{display:block;font:580 1.22cqw/1.25 Pretendard,'Apple SD Gothic Neo',sans-serif;color:var(--muted);margin-top:.34cqw;letter-spacing:-.024em}
+.goal-frame .frame-caption .goal-code{font:600 1.87cqw/1.1 Georgia,'Times New Roman',serif;color:#f4cd87;letter-spacing:.1em;margin-right:.85cqw}
+.journey.personal .personal-heading em.abbr{font-style:normal;letter-spacing:.12em;vertical-align:.32em}
+@media(prefers-reduced-motion:no-preference){.journey .power-list section{animation:caption-enter .45s var(--delay,0ms) both}}
+@container(max-width:779px){
+ .journey .power-list{display:flex;flex-direction:column;margin:18px 0 0}
+ .journey .power-list section{grid-template-columns:34px 1fr;gap:6px 10px;padding:16px 0}
+ .journey .power-list i{font-size:30px;align-self:start}
+ .journey .power-list h2{font-size:clamp(21px,5.8cqw,29px)}
+ .journey .power-list h2 small{font-size:14px;margin-top:4px}
+ .journey .power-list p{grid-column:2;font-size:16px}
+ .goal-frame .frame-caption .goal-code{display:block;font-size:clamp(16px,4.52cqw,22px);margin:0 0 1.35cqw}
+ .paper.journey.axes.twins{min-height:max(398px,105cqw)}
+ .journey.personal .personal-heading em.abbr{font-size:3.7cqw;letter-spacing:.055em}
+}
 `;
 
 export function mountAnnual(host, model, kind, onNavigate, opts={}) {
@@ -812,9 +843,10 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
   const right='<svg viewBox="0 0 24 24" aria-hidden="true" class="arr"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>';
   const title=i=>e(d.labels[i-1]);
   const revised=d.ownerPath?.edition===2, personalPlan=goalSheetFor(d,d.goalSheet);
-  const order=personalPlan?(opts.standalone?standaloneSections:goalSections):revised?annualSections:legacySections;
+  const order=personalPlan?planChapters(personalPlan,opts.standalone):revised?annualSections:legacySections;
   const ix=order.findIndex(p=>p[0]===kind);
-  const business=personalPlan && ['tree','start','results','recruiting','icplan','school','goals','road'].includes(kind);
+  const withPower=order.some(([code])=>code==='power');
+  const business=personalPlan && ['power','tree','start','results','recruiting','icplan','school','goals','road'].includes(kind);
   const capTitle=business?'01　Business Goals':d.year+' Master Plan';
   const upper=(topic)=>'<div class="cap"><span><b>'+capTitle+'</b><span class="navsep"> &nbsp; / &nbsp; </span>'+topic+'</span><span class="folio">'+String(ix+1).padStart(2,'0')+' &nbsp; / &nbsp; '+order.length+'</span></div>';
   const head=(topic,name,sub='')=>upper(topic)+'<h1>'+name+'</h1>'+(sub?'<p class="deck">'+sub+'</p>':'');
@@ -831,8 +863,8 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
   // new relationships and rank changes move. The overview opens fully drawn.
   let lastMonth=null;
   const style=document.createElement('style'),paper=document.createElement('div');
-  style.textContent=annualStyles+(revised?journeyStyles:'');paper.className='paper '+kind+(revised?' journey':'');root.append(style,paper);
-  if(kind==='personal')paper.style.setProperty('--life','url("'+(opts.strip||'assets/recap-keynote/annual-life.jpg')+'")');
+  style.textContent=annualStyles+(revised?journeyStyles:'');paper.className='paper '+kind+(revised?' journey':'')+(withPower?' twins':'');root.append(style,paper);
+  if(kind==='personal')paper.style.setProperty('--life','url("'+(opts.strip||'assets/recap-keynote/annual-life-pdf.jpg')+'")');
   const copyAttrs=(cur,next)=>{
     for(const attr of cur.getAttributeNames())if(!next.hasAttribute(attr))cur.removeAttribute(attr);
     for(const attr of next.attributes)if(cur.getAttribute(attr.name)!==attr.value)cur.setAttribute(attr.name,attr.value);
@@ -1120,34 +1152,41 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
   };
   function current(){
     const a=pathData.current;
-    const loc=a.nodes.map(({x,y,parent,role,total},i)=>{
+    const loc=a.nodes.map(({x,y,parent,role,total,name},i)=>{
       const p=a.nodes[parent],lead=parent===0,first=i===0;
       const up=p?p.y+(p.parent==null?38:p.parent===0?33:36):0,down=y-(lead?36:34);
       const edge=p?'M'+p.x+' '+up+' V'+((up+down)/2)+' H'+x+' V'+down:'';
-      const label=first?me+' <b>'+e(role)+'</b>':lead?e(role)+'<small>팀 '+total+'명</small>':e(role);
+      const label=first?me+' <b>'+e(role)+'</b>':lead?(name?e(name)+' ':'')+e(role)+'<small>리더 '+total+'명</small>':name?'<em>'+e(name)+'</em> <b>'+e(role)+'</b>':e(role);
       const pos='<div data-slot="'+i+'" class="place '+(first?'jfounder':lead?'jdirect':'stepdown')+(total>1&&!lead&&!first?' firstsub':'')+'" style="left:'+x/10+'%;top:'+y/3.7+'%;--delay:'+(i===0?0:lead?160:parent===1||parent===2?340:530)+'ms">'+portrait()+'<strong>'+label+'</strong></div>';
       return {edge,pos}
     });
     const childList=id=>a.nodes.map((r,j)=>({...r,j})).filter(r=>r.parent===id);
-    const mini='<div class="smalltree"><div class="parent">'+portrait()+'<b>'+me+' '+e(a.nodes[0].role)+'</b></div>'+childList(0).map(r=>'<div class="side"><div class="line">'+portrait()+'<strong>'+e(r.role)+' · 팀 '+r.total+'명</strong><small>직속 리더 포함</small></div>'+(r.total>1?'<div class="kids">'+childList(r.j).map(k=>'<span>'+portrait()+e(k.role)+childList(k.j).map(s=>'<i></i>'+portrait()+e(s.role)).join('')+'</span>').join('')+'</div>':'')+'</div>').join('')+'</div>';
+    const mini='<div class="smalltree"><div class="parent">'+portrait()+'<b>'+me+' '+e(a.nodes[0].role)+'</b></div>'+childList(0).map(r=>'<div class="side"><div class="line">'+portrait()+'<strong>'+(r.name?e(r.name)+' ':'')+e(r.role)+' · 리더 '+r.total+'명</strong></div>'+(r.total>1?'<div class="kids">'+childList(r.j).map(k=>'<span>'+portrait()+(k.name?e(k.name)+' ':'')+e(k.role)+childList(k.j).map(s=>'<i></i>'+portrait()+(s.name?e(s.name)+' ':'')+e(s.role)).join('')+'</span>').join('')+'</div>':'')+'</div>').join('')+'</div>';
     return head('현재 조직도　'+e(pathData.asOf),'지금 우리 팀에는 <em>리더 '+d.actual.count+'명</em>이 있습니다')+
       '<div class="jorg"><svg viewBox="0 0 1000 370" preserveAspectRatio="none" aria-hidden="true">'+loc.filter(x=>x.edge).map(x=>'<path d="'+x.edge+'"/>').join('')+'</svg>'+loc.map(x=>x.pos).join('')+
       '<div class="jcall">'+[['내 직속',d.actual.first],['그 아래',d.actual.count-d.actual.first],['리더 합계',d.actual.count]].map(([k,x])=>'<span>'+k+'<b>'+x+'명</b></span>').join('')+'</div></div>'+mini+
-      endbar('<strong>TL '+a.tl+'명 · LR '+a.lr+'명</strong>　각 팀의 직속 리더 포함 · '+me+' 제외',opts.standalone?'tree':'cover',opts.standalone?'1년 팀 트리':'마스터플랜');
+      endbar('<strong>TL '+a.tl+'명 · LR '+a.lr+'명</strong>　'+(a.ic?.length?'IC '+a.ic.length+'명　'+a.ic.map(e).join(' · '):'각 팀의 직속 리더 포함 · '+me+' 제외'),opts.standalone?(withPower?'power':'tree'):'cover',opts.standalone?(withPower?'POWER':'1년 팀 트리'):'마스터플랜');
   }
   function jcover(){
     return '<img class="closingArt" src="'+e(opts.opening||'assets/recap-keynote/annual-opening.jpg')+'" alt="">'+brand()+
       '<div class="jhero"><h1>'+d.year+'<br>Master Plan</h1><p>'+(personalPlan?'Business Goals　/　Personal Goals':'다섯 팀에서 리더 '+all.count+'명을 키웁니다')+'</p><small>'+me+'　/　12월 Owner 도전</small></div>';
   }
   function axes(){
-    const spread=e(opts.axes||'assets/recap-keynote/annual-axes.jpg');
+    const spread=e(opts.axes||'assets/recap-keynote/annual-axes-incheon.jpg');
     const panel=(key,num,title,brief)=>'<button type="button" class="goal-frame" data-to="'+key+'"><img alt="" src="'+spread+'"><span class="frame-caption"><strong><i>'+num+'</i>'+title+'</strong><span>'+brief+'</span></span></button>';
+    if(withPower)return panel(opts.standalone?'current':'power','01','Business Goals','<b class="goal-code">POWER</b>다섯 팀, 리더 '+all.count+'명과<span class="frame-break"> Owner 도전</span>')+
+      panel('personal','02','Personal Goals','<b class="goal-code">PDF</b>성장 · 건강 관리<span class="frame-break"><span class="mid-dot"> · </span>가족과의 시간</span>');
     return panel('tree','01','Business Goals','다섯 팀, 리더 '+all.count+'명과<span class="frame-break"> 함께 Owner 도전</span>')+
       panel('personal','02','Personal Goals',e(personalPlan.summary?.[0]||'건강 · 자기계발')+'<span class="frame-break"><span class="mid-dot"> · </span>'+e(personalPlan.summary?.[1]||'가족')+'</span>');
   }
+  function power(){
+    return head('POWER','오너가 되기 전부터 <em>오너답게 일하겠습니다</em>')+
+      '<div class="power-list">'+personalPlan.power.map(({name,title,detail},i)=>'<section'+rowTime(i)+'><i aria-hidden="true">'+e(name[0])+'</i><h2>'+e(name)+'<small>'+e(title)+'</small></h2><p>'+e(detail)+'</p></section>').join('')+'</div>'+
+      endbar('12월 목표　<strong>직속 '+all.first+'명과 함께 리더 '+all.count+'명</strong>','tree','1년 팀 트리');
+  }
   function personal(){
-    return '<img class="personal-strip" src="'+e(opts.strip||'assets/recap-keynote/annual-life.jpg')+'" alt="">'+
-      '<div class="personal-copy"><div class="personal-heading"><h1><em>02</em> Personal Goals</h1><span class="folio">'+String(ix+1).padStart(2,'0')+'　/　'+order.length+'</span></div>'+
+    return '<img class="personal-strip" src="'+e(opts.strip||'assets/recap-keynote/annual-life-pdf.jpg')+'" alt="">'+
+      '<div class="personal-copy"><div class="personal-heading"><h1>'+(withPower?'<em class="abbr">PDF</em>':'<em>02</em>')+' Personal Goals</h1><span class="folio">'+String(ix+1).padStart(2,'0')+'　/　'+order.length+'</span></div>'+
       '<div class="personal-list">'+personalPlan.areas.map(({name,title,detail},i)=>'<section'+rowTime(i)+'><h2>'+e(name)+'</h2><b>'+e(title)+'</b><p>'+e(detail)+'</p></section>').join('')+'</div>'+
       '<div class="personal-links">'+tag('axes','두 목표 다시 보기','textlink')+link('rewards','분기별 보상')+'</div></div>';
   }
@@ -1174,7 +1213,7 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
        x.byQuarter.map((r,i)=>[control(i+1,'Q'+(i+1),'Q'+(i+1)+' 월별 목표 보기','›'),...units(r)]);
     const foot=monthly?['Q'+drill+' 합계',...units(x.byQuarter[f])]:['1년 합계',...units(x.totals)];
     const aside=monthly?'<div class="jminibar">'+control(0,'‹　분기 전체','분기 전체 보기')+'<p>'+e(drill===1?'첫 승급 합계에는 새로 출발한 뒤의 목표만 담았습니다.':'월별 승급 목표에는 앞서 교육받은 IC도 포함합니다.')+'</p></div>':'<p class="jbreak">'+e(x.basis)+'</p>';
-    return head('리쿠르팅 계획',monthly?'Q'+drill+'　'+(f*3+1)+'월부터 '+(f*3+3)+'월까지':e(x.title),monthly?e(drill===1?'1월에 먼저 두 명을 키우고, 여섯 명과 다시 출발한 뒤 네 명을 더 키웁니다.':pathData.quarters[f][1]):e(x.line))+
+    return head('리쿠르팅 계획',monthly?'Q'+drill+'　'+(f*3+1)+'월부터 '+(f*3+3)+'월까지':e(x.title),monthly?e(drill===1?'1월에 먼저 '+d.months[0].r+'명을 키워 12명이 됩니다. 6명과 다시 출발한 뒤 3월까지 4명을 더 키웁니다.':pathData.quarters[f][1]):e(x.line))+
       jtab(['팀 목표','부킹','쇼업','스타터','첫 필드','첫 승급'],body,[15,17,17,17,17,17],foot,'jnum')+
       aside+endbar(e(x.note),'icplan','IC 성장 플랜');
   }
@@ -1217,7 +1256,7 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
       '<div><div class="edition"><b>'+d.year+' Master Plan</b><span>12월 목표</span></div><h1>'+me+' <em>Owner</em><br>다섯 팀, 리더 '+all.count+'명</h1><p>내일 신입 한 분이 오신다면,<br>누가 그분과 점심을 먹을까요?</p></div>'+
       '<div class="ctas">'+link('tree','연말 조직도')+tag('road','내 실행 계획','textlink')+'</div></div>';
   }
-  const chapterViews={current,cover:jcover,axes,tree,start:fresh,results:evidence,recruiting:reqPlan,icplan,school,goals:milestones,road:work,personal,rewards,finish:ending};
+  const chapterViews={current,cover:jcover,axes,power,tree,start:fresh,results:evidence,recruiting:reqPlan,icplan,school,goals:milestones,road:work,personal,rewards,finish:ending};
   const routes=revised?chapterViews:{cover:tree,start,tree,road,first:()=>half(false),second:()=>half(true),teams,recruiting,cases,goals,finish};
   function stop(){if(timer!==null)clearInterval(timer);timer=null}
   function play(){

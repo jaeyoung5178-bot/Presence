@@ -1,4 +1,4 @@
-import {clone, validate, recruitingSummary, workbookTreeAudit, mergeRecapFinancialSource} from './model.js?v=20270101-owner2';
+import {clone, validate, recruitingSummary, workbookTreeAudit, mergeRecapFinancialSource} from './model.js?v=20270101-close2';
 
 const CFG = {
   apiKey:'AIzaSyCYKKnK8myrSM-eip9HEJxYRq_hzpfPUY0',
@@ -58,6 +58,12 @@ function withoutTraining(record) {
   if (notes && ['trainingStarters','annualPlan','recruitingPlan'].some(key=>Object.hasOwn(notes,key))) {
     const {trainingStarters,annualPlan,recruitingPlan,...sourceNotes}=notes;
     result={...record,sourceNotes};
+  }
+  if(record.currentTreeSource?.privateNames&&Array.isArray(record.currentTree)){
+    const ids=new Map(record.currentTree.map((p,i)=>[p.id,'position-'+i]));
+    result={...result,currentTree:record.currentTree.map((p,i)=>({
+      id:ids.get(p.id),name:i?'팀원 '+i:'팀 리더',role:p.role||'',parent:ids.get(p.parent)||'',planned:false,team:''
+    }))};
   }
   for (const key of ['draft','keynote','snapshot']) {
     const nested=withoutTraining(record[key]);

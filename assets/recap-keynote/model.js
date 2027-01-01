@@ -599,6 +599,15 @@ export function salesComparison(draft) {
 
 // This function only operates on the private annual sequence, never on
 // published snapshots, team exports or editable draft records.
+// Evaluate productivity and losses with the workbook unit. Actual income is a separate paid amount.
+export function closingProductivity(draft,t=financialTotals(draft)){
+  const unit=num(draft?.sourceNotes?.presentation?.unitValue);
+  if(!(unit>0)||!t.incomeComplete||!t.rejectComplete||!(t.rejectSales>0)||t.reject==null||t.reject<0||t.reject>t.rejectSales||t.sales<t.rejectSales||!(t.days>0))return null;
+  const net=t.sales-t.reject,performanceNet=t.rejectSales-t.reject;
+  return {unit,net,performanceNet,hourlySales:t.sales-t.rejectSales,netValue:net*unit,netDaily:net/t.days,
+    loss:t.reject*unit,rate:ratio(t.reject,t.rejectSales),income:t.income};
+}
+
 export function yearPresentation(draft,views){
   if(!views.some(v=>v.id==='annual')||!draft?.sourceNotes?.annualPlan)return views;
   const t=trainingReport(draft);
@@ -609,15 +618,16 @@ export function yearPresentation(draft,views){
   const hasLayout=v=>Object.keys(draft.layout?.[String(v.key||'').replace(/[.#$\/\[\]]/g,'_')]||{}).length>0;
   const review=salesComparison(draft);
   return views.flatMap(v=>{
+    if(v.id==='learning'&&v.kind==='goals'&&draft.sourceNotes?.presentation?.skipMonthlyGoals)return [];
     if(hasLayout(v)&&!['wins','challenges','tree'].includes(v.id))return [v];
     if(v.id==='callback'&&!hasCallbacks&&!v.calendarCheck)return [];
     if(v.id==='ic'&&!hasPlan&&!v.items?.length)return [];
     if(v.id==='sales'&&v.kind==='note'&&review&&v.parts===1)return [{...v,comparison:review,noteTitle:'11월과 12월, 현장에서 달라진 점'}];
     if(v.id==='tree'&&v.kind==='current'&&v.parts===1&&Array.isArray(v.items)&&draft.currentTreeSource?.status==='reconciled'){
       const members=arr(draft.roster).filter(p=>p.status==='active'&&!p.removed&&!p.test);
-      const count=v.items.length-1,ic=members.filter(p=>p.role==='IC').length;
-      const roots=v.items.filter(p=>!p.parent),direct=roots.length===1?v.items.filter(p=>p.parent===roots[0].id).length:0;
-      if(count>0&&direct>0&&members.length===v.items.length+ic&&members.length===trainingMovement(draft).end&&
+      const count=v.items.filter(p=>p.role!=='IC').length-1,ic=(draft.currentTreeSource.privateNames?v.items:members).filter(p=>p.role==='IC').length;
+      const roots=v.items.filter(p=>!p.parent),direct=roots.length===1?v.items.filter(p=>p.parent===roots[0].id&&p.role!=='IC').length:0;
+      if(count>0&&direct>0&&members.length===count+1+ic&&members.length===trainingMovement(draft).end&&
         count===draft.sourceNotes.annualPlan.actual?.count&&direct===draft.sourceNotes.annualPlan.actual?.first)
         return [{...v,title:draft.layout?.[v.key]?.['1-0-1']?.t||Number(draft.month.slice(5))+'월 말 리더 '+count+'명 · 직속 '+direct+'명 포함',
           leaderScope:'리더 '+count+'명 + '+draft.sourceNotes.annualPlan.owner+' 1명 + IC '+ic+'명 = 전체 '+members.length+'명',
@@ -635,7 +645,7 @@ export function yearPresentation(draft,views){
         if(!win||t.fields.length<=2||row.id!=='dec-win-1'||!/^이번 달 처음 필드에 나온 두 분 중 한 분은 /.test(row.win||''))return row;
         return {...row,win:row.win.replace(/^이번 달 처음 필드에 나온 두 분 중 한 분은 /,'12월 첫 필드에 함께한 한 분은 ')};
       });
-      return [{...v,items,storyReview:true,title:win?Number(draft.month.slice(5))+'월, 우리가 잘한 일':'다음에는 리더가 먼저'}];
+      return [{...v,items,storyReview:true,title:win?Number(draft.month.slice(5))+'월, 우리가 잘한 일':draft.sourceNotes?.presentation?.separateMaster?'리더로서 마주한 세 가지':'다음에는 리더가 먼저'}];
     }
     return [v];
   });

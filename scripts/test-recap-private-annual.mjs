@@ -4,7 +4,7 @@ import vm from 'node:vm';
 
 const read=name=>fs.readFileSync(new URL('../assets/recap-keynote/'+name,import.meta.url),'utf8');
 const load=name=>import('data:text/javascript;base64,'+Buffer.from(read(name)).toString('base64'));
-const M=await load('model.js'), {annualSections,goalSections,standaloneSections,goalSheetFor,legacySections,readAnnualPlan}=await load('annual-plan.js');
+const M=await load('model.js'), {annualSections,planChapters,goalSections,standaloneSections,goalSheetFor,legacySections,readAnnualPlan}=await load('annual-plan.js');
 const plan={year:2032,ownerPath:{edition:2}},personalSheet={year:2032,areas:Array.from({length:3},()=>({name:'Area',title:'Aim',detail:'Action'}))};
 assert.equal(goalSheetFor(plan,personalSheet),personalSheet);
 assert.equal(goalSheetFor(plan,{...personalSheet,year:2031}),null);
@@ -105,6 +105,15 @@ for(const k of ['axes','personal']){
 run.location.hash='#summary';run.openRecapSection();assert.equal(run.page,0);
 assert(run.ownerTabs(run.views[0]).includes('data-index="1"'));
 assert(run.ownerTabs({c:1,id:'recruit'}).includes('data-index="'+run.views.findIndex(v=>v.kind==='recruiting')+'"'));
+const powerSheet={...personalSheet,power:Array.from('POWER',letter=>({name:letter,title:'Habit',detail:'Action'}))};
+assert.equal(planChapters({power:[{}]}),goalSections);
+assert.deepEqual(planChapters(powerSheet,true).slice(0,5).map(([key])=>key),['cover','axes','current','power','tree']);
+Object.assign(run,{planChapters,annualModel:()=>({...plan,goalSheet:powerSheet})});
+run.rebuildViews();
+assert.deepEqual(Array.from(run.views.slice(1,6),v=>v.kind),['current','cover','axes','power','tree']);
+run.location.hash='#master-plan/power';run.openRecapSection();
+assert.equal(run.views[run.page].kind,'power');
+run.location.hash='#summary';run.openRecapSection();
 run.privateRecap=()=>false;run.location.hash='#master-plan/rewards';run.openRecapSection();
 assert.equal(run.page,0);assert.equal(run.ownerTabs(run.views[0]),'');
 run.privateRecap=()=>true;run.annualModel=()=>({});run.rebuildViews();

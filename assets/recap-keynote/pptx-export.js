@@ -1,4 +1,4 @@
-import * as M from './model.js?v=20270101-field1';
+import * as M from './model.js?v=20270101-close2';
 
 // All content is drawn as editable PowerPoint text, tables, shapes and charts.
 // The only runtime dependency is the same-origin, locally vendored bundle.
@@ -95,7 +95,7 @@ ${d.leader||'임재영'}`,.88,4.9,5,.8,17,{bold:true});
 }
 function contents(slide,annualFlow=false,january=false,calendar=false) {
   const sections=annualFlow?[...CHAPTERS.slice(0,7),['OVERVIEW','전체 성과 요약'],['MASTER PLAN','마스터플랜']]:[...CHAPTERS];
-  if(calendar)sections[5]=['FIELD REVIEW','콜백싯 · 계획'];
+  if(calendar)sections[5]=january?['FIELD REVIEW','콜백싯 · 계획']:['CALLBACK','콜백싯 제출 체크'];
   else if(january)sections[5]=['JANUARY','1월 실행 계획'];
   sections.forEach(([en,ko],i)=>{const col=i%3,row=Math.floor(i/3),x=.7+col*4.03,y=1.65+row*1.55;
     box(slide,String(i+1).padStart(2,'0'),x,y,.54,.38,24,{bold:true,color:C.blue});
@@ -547,8 +547,52 @@ function yearStories(slide,d,v){
     });
   });
 }
-function yearClose(slide,d,v){
+function productivitySlide(slide,t,r,s,f,p,pptx){
+  const muted=C.muted, burnt='AD462A', navy='2556B9';
+  const metrics=[
+    ['세일즈',fmt(t.sales)+'건','필드 '+fmt(t.days)+'일 · 일평균 '+avg(t.avg)+'건'],
+    ['쇼업',fmt(r.showup)+'건','부킹 '+fmt(r.booked)+'건 · '+pct(M.ratio(r.showup,r.booked))],
+    ['스타터',s.total+'명','첫 필드 '+s.fields.length+'명 · 잔류 '+s.retained.length+'명'],
+    ['월말 인원',fmt(f.end)+'명','월초 '+fmt(f.start)+'명 · 합류 '+f.ins.length+'명 · 퇴사 '+f.outs.length+'명']
+  ];
+  metrics.forEach(([k,m,l],i)=>{
+    const x=.7+3.04*i;
+    if(i)line(slide,x-.16,1.62,0,1.31);
+    box(slide,k,x,1.56,2.83,.27,14,{bold:true});
+    box(slide,m,x,1.93,2.86,.55,29,{bold:true});
+    box(slide,l,x,2.59,2.95,.29,11.2,{color:muted});
+  });
+  line(slide,.7,3.12,11.93,0);
+  box(slide,'성과제 세일즈 '+fmt(t.rejectSales)+'건',.7,3.37,5.78,.34,15,{bold:true});
+  box(slide,'리젝 손실률  '+pct(p.rate),7.14,3.33,5.49,.39,18,{bold:true,color:burnt,align:'right'});
+  slide.addChart(pptx.ChartType.bar,[
+    {name:'성과제 Net',labels:['성과제 세일즈'],values:[p.performanceNet]},
+    {name:'리젝 손실',labels:['성과제 세일즈'],values:[t.reject]}
+  ],{x:.7,y:3.91,w:11.93,h:.33,barDir:'bar',barGrouping:'stacked',gapSizePct:0,catAxisHidden:true,valAxisHidden:true,
+     showTitle:false,showLegend:false,showValue:false,showCatName:false,showBorder:false,showCatAxisLabel:false,
+     chartColors:[navy,'C76340'],valAxisMinVal:0,valAxisMaxVal:t.rejectSales,catAxisLineShow:false,valAxisLineShow:false,
+     catAxisLabelPos:'none',valAxisLabelPos:'none',catAxisMajorTickMark:'none',valAxisMajorTickMark:'none',
+     catAxisMinorTickMark:'none',valAxisMinorTickMark:'none',catAxisLineColor:'FFFFFF',valAxisLineColor:'FFFFFF',
+     valGridLine:{style:'none'},catGridLine:{style:'none'},layout:{x:0,y:0,w:1,h:1},
+     objectName:'성과제 세일즈 구성',altText:'성과제 Net '+p.performanceNet+'건과 손실 '+t.reject+'건'});
+  box(slide,'성과제 Net '+fmt(p.performanceNet)+'건',.7,4.31,5.8,.31,13,{color:navy,bold:true});
+  box(slide,'리젝 손실 '+fmt(t.reject)+'건',7.13,4.31,5.5,.31,13,{color:burnt,bold:true,align:'right'});
+  line(slide,.7,4.97,11.93,0,C.ink);
+  [['Net 세일즈 생산성',money(p.netValue),'전체 '+fmt(p.net)+'건 · 하루 '+avg(p.netDaily)+'건',C.ink],
+   ['리젝 추정 손실액','−'+money(p.loss),'리젝 '+fmt(t.rawReject)+'건 − 리섭 '+fmt(t.resub)+'건',burnt],
+   ['실제 인컴',money(p.income),'주간 실지급액 합계'+(t.hourlyCount?' · 시급제 포함':''),navy]].forEach(([k,m,l,color],i)=>{
+     const x=.7+4.08*i;
+     if(i)line(slide,x-.21,5.17,0,1.21);
+     box(slide,k,x,5.15,3.76,.31,14,{bold:true});
+     box(slide,m,x,5.55,3.83,.48,23,{bold:true,color});
+     box(slide,l,x,6.12,3.84,.27,12,{color:muted});
+   });
+  box(slide,'전체 Net '+fmt(p.net)+'건 = 성과제 '+fmt(p.performanceNet)+'건'+(p.hourlySales?' + 시급제 '+fmt(p.hourlySales)+'건':'')+'     ·     생산성과 손실액은 건당 '+money(p.unit)+' 기준',.7,6.61,11.93,.24,10.8,{color:muted});
+}
+function yearClose(slide,d,v,pptx){
   const t=M.financialTotals(d),r=M.reportRecruiting(d),s=v.training,f=M.trainingMovement(d);
+  const product=M.closingProductivity(d,t);
+  if(product)return productivitySlide(slide,t,r,s,f,product,pptx);
   [['세일즈',fmt(t.sales)+'건','필드 '+fmt(t.days)+'일 · 하루 평균 '+avg(t.avg)+'건'],
    ['면접 쇼업',fmt(r.showup)+'건','부킹 '+fmt(r.booked)+'건 · 쇼업률 '+pct(M.ratio(r.showup,r.booked))],
    ['신입 스타터',s.total+'명','첫 필드 '+s.fields.length+'명 · 현재 잔류 '+s.retained.length+'명']].forEach(([k,m,l],i)=>{
@@ -568,6 +612,7 @@ function yearClose(slide,d,v){
     box(slide,m,3.37,y+.13,3.51,.42,17,{bold:true});box(slide,l,7.21,y+.13,5.38,.41,14,{color:C.muted});
   });
   line(slide,.7,5.66,11.93,0);
+  if(d.sourceNotes?.presentation?.separateMaster)return;
   box(slide,d.sourceNotes.annualPlan.year+' Master Plan',.7,6.04,2.76,.43,18,{fontFace:'Georgia',color:C.blue});
   box(slide,'누군가의 첫날을 이끌 다섯 리더를 어떻게 키울까요?',3.74,6.02,8.89,.5,19,{bold:true});
 }
@@ -638,17 +683,35 @@ function ownerPage(slide,d,v,pptx,index,count,media={},sheet=null) {
     const panel=(x,num,title,subtitle)=>{
       t(num,x,5.70,.48,.35,20.2,{fontFace:'Georgia',italic:true,bold:false,color:gold});
       t(title,x+.56,5.57,4.98,.69,38.6,{fontFace:'Georgia',color:'FFFAF0'});
-      t(subtitle,x+.01,6.49,5.43,.40,16.8,{color:'E5EAF1'});
+      if(sheet?.power?.length===5){
+        const business=num==='01',w=business?1.14:.68;
+        t(business?'POWER':'PDF',x+.01,6.49,w,.4,16.9,{fontFace:'Georgia',color:gold});
+        t(business?'다섯 팀, 리더 '+dec.count+'명과 Owner 도전':subtitle,x+w+.12,6.49,5.53-w,.40,15.6,{color:'E5EAF1'});
+      }else t(subtitle,x+.01,6.49,5.43,.40,16.8,{color:'E5EAF1'});
     };
     panel(.55,'01','Business Goals','다섯 팀, 리더 '+dec.count+'명과 함께 Owner 도전');
     panel(6.83,'02','Personal Goals',sheet?.summary?.join(' · ')||'건강 · 자기계발 · 가족');
     return;
   }
+  if(v.kind==='power'){
+    if(sheet?.power?.length!==5)throw new Error('비즈니스 목표를 다시 불러와 주세요.');
+    head('POWER','오너가 되기 전부터 오너답게 일하겠습니다');
+    sheet.power.forEach(({name,title,detail},i)=>{
+      const y=1.68+i*.972;
+      h(.60,y,12.13);
+      t(name[0],.61,y+.21,.61,.55,30,{fontFace:'Georgia',italic:true,bold:false,color:gold});
+      t(name,1.36,y+.14,3.61,.39,19.5,{fontFace:'Georgia',bold:false});
+      t(title,1.37,y+.57,3.5,.25,11.7,{color:dim,bold:false});
+      t(detail,5.03,y+.25,7.72,.48,15.6,{color:'E1EAF3',wrap:true});
+    });
+    bottom('12월 목표     직속 '+dec.first+'명과 함께 리더 '+dec.count+'명');
+    return;
+  }
   if(v.kind==='personal'){
     if(!media.strip || !sheet?.areas)throw new Error('개인 목표와 그림을 불러온 뒤 다시 저장해 주세요.');
-    slide.addImage({data:media.strip,x:0,y:0,w:5,h:H,altText:'건강 관리와 자기계발, 가족과 함께하는 시간'});
-    t('02',5.59,.55,.54,.35,20,{fontFace:'Georgia',italic:true,bold:false,color:gold});
-    t('Personal Goals',6.14,.38,5.4,.66,37.2,{fontFace:'Georgia'});
+    slide.addImage({data:media.strip,x:0,y:0,w:5,h:H,altText:'자기계발과 건강 관리, 가족과 함께하는 시간'});
+    t(sheet.power?'PDF':'02',5.59,.55,.73,.35,sheet.power?17:20,{fontFace:'Georgia',italic:!sheet.power,bold:false,color:gold});
+    t('Personal Goals',sheet.power?6.49:6.14,.38,5.03,.66,37.2,{fontFace:'Georgia'});
     t(String(index+1).padStart(2,'0')+'   /   '+String(count).padStart(2,'0'),11.5,.55,1.22,.30,11.4,{align:'right',color:dim});
     sheet.areas.forEach(({name,title,detail},i)=>{
       const y=1.36+i*1.876;
@@ -684,21 +747,21 @@ function ownerPage(slide,d,v,pptx,index,count,media={},sheet=null) {
       return {...r,x,y,s,top:y-s*.57,bot:y+s*.57+(r.parent>0?.22:0)};
     });
     joins(g);
-    g.forEach(({x,y,s,role,total,parent},i)=>{
+    g.forEach(({x,y,s,role,total,parent,name},i)=>{
       const top=i===0,lead=parent===0;
       person(x,y,s,top||lead,role);
       if(top)t(me+' '+role,x+.45,y-.19,2.91,.38,19.3,{color:gold});
       else if(lead){
-        t(role,x+.39,y-.30,1.10,.32,19);
-        t('팀 '+total+'명',x+.39,y+.04,1.12,.27,13.3,{color:dim});
-      }else t(role,x-.32,y+.24,.64,.24,12,{align:'center'});
+        t((name?name+' ':'')+role,x+.36,y-.31,1.74,.33,name?15:19);
+        t('리더 '+total+'명',x+.36,y+.04,1.46,.27,13.3,{color:dim});
+      }else t((name?name+' ':'')+role,x-.68,y+.24,1.36,.26,11.6,{align:'center'});
     });
-    h(7.57,5.15,5.12,wire);
+    h(7.57,5.24,5.12,wire);
     [['내 직속',a.actual.first],['그 아래',a.actual.count-a.actual.first],['리더 합계',a.actual.count]].forEach(([label,n],i)=>{
       const x=7.6+1.75*i;t(label,x,5.34,1.61,.29,13,{color:dim});
       t(n+'명',x,5.69,1.61,.55,26.5,{color:i===2?gold:white});
     });
-    bottom('TL '+c.tl+'명 · LR '+c.lr+'명       팀별 인원에 직속 리더 포함 · '+me+' 제외');
+    bottom('TL '+c.tl+'명 · LR '+c.lr+'명       '+(c.ic?.length?'IC '+c.ic.length+'명    '+c.ic.join(' · '):'팀별 인원에 직속 리더 포함 · '+me+' 제외'));
     return;
   }
   if(v.kind==='tree'){
@@ -1042,7 +1105,7 @@ export function buildPptx({draft,views,month,logoData,planMedia,clockData,goalSh
     slide.addNotes(`Presence Team Recap · ${d.month}\n원본 페이지 ${index+1}/${pages.length}: ${v.noteTitle||v.title}\n저장 버전 ${d.revision||0}\n모든 수치는 전달된 리캡 스냅샷 기준입니다. 빈값은 미확인 상태입니다.`);
     if(v.comparison){yearSales(slide,v,pptx);return;}
     if(v.storyReview){yearStories(slide,d,v);return;}
-    if(v.yearClose&&v.training){yearClose(slide,d,v);return;}
+    if(v.yearClose&&v.training){yearClose(slide,d,v,pptx);return;}
     if(v.january){yearJanuary(slide,d);return;}
     if(v.kind==='goals'){goalPage(slide,d,v);return;}
     if(v.kind==='note'&&v.training){
@@ -1120,7 +1183,7 @@ async function annualMedia(views){
     }catch{return null}
   }
   const dual=views.some(v=>v.id==='annual'&&v.kind==='axes');
-  const [logo,closing,opening,pin,axes,strip]=await Promise.all([read('presence-brand-original.png'),read('annual-closing.jpg'),read('annual-opening.jpg'),read('annual-person.png'),dual?read('annual-axes.jpg'):null,dual?read('annual-life.jpg'):null]);
+  const [logo,closing,opening,pin,axes,strip]=await Promise.all([read('presence-brand-original.png'),read('annual-closing.jpg'),read('annual-opening.jpg'),read('annual-person.png'),dual?read('annual-axes-incheon.jpg'):null,dual?read('annual-life-pdf.jpg'):null]);
   let silver;
   if(pin&&typeof document!=='undefined'){
     try{

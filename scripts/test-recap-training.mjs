@@ -28,6 +28,27 @@ const cloud=read('cloud.js');
 const omit=Function(cloud.slice(cloud.indexOf('function withoutTraining'),cloud.indexOf('export function gateway'))+'\nreturn withoutTraining;')();
 assert(!omit(monthDraft).sourceNotes.trainingStarters);
 assert(!omit({draft:monthDraft}).draft.sourceNotes.trainingStarters);
+const privateTree={
+  ...monthDraft,currentTreeSource:{privateNames:true},
+  currentTree:[{id:'lead-uid',name:'Redacted A',role:'TL'},{id:'test-uid',name:'Redacted B',role:'LR',parent:'lead-uid',team:'Hidden data'}],
+  sourceNotes:{...monthDraft.sourceNotes,annualPlan:{ownerPath:{current:{nodes:[{name:'Hidden name'}]}}}}
+};
+const cleaned=omit({snapshot:privateTree}).snapshot;
+assert.equal(cleaned.currentTree[1].parent,cleaned.currentTree[0].id);
+assert.equal(cleaned.currentTree[1].role,'LR');
+assert(!/Hidden|Redacted|lead-uid|test-uid/.test(JSON.stringify(cleaned)));
+assert.equal(privateTree.currentTree[1].name,'Redacted B');
+const yearEnd={...monthDraft,sourceNotes:{...monthDraft.sourceNotes,annualPlan:{},presentation:{skipMonthlyGoals:true,unitValue:110000}}};
+const slides=[{id:'learning',kind:'goals'},{id:'annual',kind:'current'}];
+assert.deepEqual(M.yearPresentation(yearEnd,slides).map(v=>v.id),['annual']);
+const closing={sales:90,days:120,income:900001,rawReject:26,resub:6,reject:20,rejectSales:80,incomeComplete:true,rejectComplete:true};
+assert.deepEqual(M.closingProductivity(yearEnd,closing),{
+  unit:110000,net:70,performanceNet:60,hourlySales:10,netValue:7700000,netDaily:70/120,loss:2200000,rate:25,income:900001
+});
+for(const partial of [{incomeComplete:false},{rejectComplete:false},{days:0},{reject:null},{rejectSales:0},{reject:81}]){
+  assert.equal(M.closingProductivity(yearEnd,{...closing,...partial}),null);
+}
+assert.equal(M.closingProductivity(monthDraft,closing),null);
 assert.equal(M.trainingReport(monthDraft).total,3);
 console.log('PASS monthly PR training, retention, deduplication, date and leader checks, independent field records and private register');
 
