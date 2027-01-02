@@ -727,11 +727,9 @@ function ownerPage(slide,d,v,pptx,index,count,media={},sheet=null) {
       t(sheet?'Business Goals   /   Personal Goals':'다섯 팀에서 리더 '+dec.count+'명을 키웁니다',.89,4.47,6.77,.53,22);
       t(me+'     /     12월 Owner 도전',.90,5.10,6.33,.40,15.3,{color:dim});
     }else{
-      t(a.year+' Master Plan     /     12월 목표',.81,2.20,5.91,.37,15.2,{color:gold});
-      t(me+'  Owner',.76,2.75,6.75,.67,38,{color:gold});
-      t('다섯 팀, 리더 '+dec.count+'명',.76,3.42,7,.72,39);
-      t('내일 신입 한 분이 오신다면,',.82,4.67,6.2,.43,20.5);
-      t('누가 그분과 점심을 먹을까요?',.82,5.16,6.4,.43,20.5);
+      t(a.year+' Master Plan     /     12월 목표',.81,2.67,5.91,.37,15.2,{color:gold});
+      t(me+'  Owner',.76,3.22,6.75,.67,38,{color:gold});
+      t('다섯 팀, 리더 '+dec.count+'명',.76,3.89,7,.72,39);
     }
     return;
   }
@@ -850,7 +848,7 @@ function ownerPage(slide,d,v,pptx,index,count,media={},sheet=null) {
   if(v.kind==='icplan'||v.kind==='school'){
     const office=v.kind==='icplan';
     if(office)head('IC 성장 플랜','리더가 되기 전, 오피스에서 최소 세 번','첫 만남에는 함께 목표를 정하고, 리더힛 직전에는 스스로 연습을 이끌도록 함.');
-    else head('섹터리더 스쿨','팀장의 케어를 관찰한 뒤 직접 맡기',(p.schoolPeriod||[]).join('   ·   ')+'       LR 이상 지원자 2명이 진입평가를 통과하면 한 기수를 운영함.');
+    else head('섹터리더 스쿨','팀장의 케어를 관찰한 뒤 직접 맡기','LR 이상 지원자 2명이 진입평가를 통과하면 교육을 시작함.');
     (office?p.office:p.school).forEach((r,i)=>{
       const y=2.30+i*1.33;h(.60,y,12.13);
       t((office?(i+1)+'회   ':'')+r[0],.61,y+.40,2.1,.41,14.7,{color:gold});
@@ -858,7 +856,7 @@ function ownerPage(slide,d,v,pptx,index,count,media={},sheet=null) {
       if(office)t(r[2],6.35,y+.155,6.38,.36,15.4);
       t(r.at(-1),6.35,y+(office?.536:.158),6.37,office?.63:1.01,14.3,{color:dim,bold:false,wrap:true,lang:'ko-KR'});
     });
-    bottom(office?'담당 리더와 함께하는 식사 · 교육 · 연습':'COD 강의 통과 → 교육자 실습       케어 3항목 통과 → 섹터리더 추천 및 다음 기수 동행');
+    bottom(office?'담당 리더와 함께하는 식사 · 교육 · 연습':'COD 강의 통과 → 교육자 실습       케어 3항목 통과 → 섹터리더 추천');
     return;
   }
   if(v.kind==='goals'){

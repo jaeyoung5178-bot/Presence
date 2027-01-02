@@ -1242,10 +1242,9 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
       endbar('담당 리더와 함께하는 <strong>식사 · 교육 · 연습</strong>','school','섹터리더 스쿨');
   }
   function school(){
-    const terms=(pathData.schoolPeriod||[]).map(e).join('　·　');
-    return head('섹터리더 스쿨','팀장의 케어를 관찰한 뒤 <em>직접 맡기</em>',terms+'　　LR 이상 지원자 2명이 진입평가를 통과하면 한 기수를 운영함.')+
+    return head('섹터리더 스쿨','팀장의 케어를 관찰한 뒤 <em>직접 맡기</em>','LR 이상 지원자 2명이 진입평가를 통과하면 교육을 시작함.')+
       '<div class="jmatrix">'+pathData.school.map(([when,what,step],i)=>'<section class="jrow"'+rowTime(i)+'><em>'+e(when)+'</em><b>'+e(what)+'</b><p>'+e(step)+'</p></section>').join('')+'</div>'+
-      endbar('<strong>COD 강의 통과 → 교육자 실습</strong>　케어 3항목 통과 → 섹터리더 추천 및 다음 기수 동행','goals','분기별 목표');
+      endbar('<strong>COD 강의 통과 → 교육자 실습</strong>　케어 3항목 통과 → 섹터리더 추천','goals','분기별 목표');
   }
   function milestones(){
     const items=pathData.quarters.map(([label,task,school],i)=>{
@@ -1266,11 +1265,11 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
   function rewards(){
     return head('분기별 보상','목표를 이룬 <em>나에게 주는 선물</em>')+
       jtab(['목표 시점','달성 조건','나에게 주는 선물'],pathData.perks.map(([condition,gift],i)=>['Q'+(i+1),'<span>'+e(condition)+'</span>','<span>'+e(gift)+'</span>']),[13,56,31])+
-      endbar('분기 말에는 <strong>건강과 배움, 가족과 보낸 시간</strong>도 함께 돌아봄.','finish','12월의 약속');
+      endbar('분기 말에는 <strong>건강과 배움, 가족과 보낸 시간</strong>도 함께 돌아봄.','finish','12월 목표');
   }
   function ending(){
     return '<img class="closingArt" src="'+e(opts.art||'assets/recap-keynote/annual-closing.jpg')+'" alt=""><div class="closingText">'+brand()+
-      '<div><div class="edition"><b>'+d.year+' Master Plan</b><span>12월 목표</span></div><h1>'+me+' <em>Owner</em><br>다섯 팀, 리더 '+all.count+'명</h1><p>내일 신입 한 분이 오신다면,<br>누가 그분과 점심을 먹을까요?</p></div>'+
+      '<div><div class="edition"><b>'+d.year+' Master Plan</b><span>12월 목표</span></div><h1>'+me+' <em>Owner</em><br>다섯 팀, 리더 '+all.count+'명</h1></div>'+
       '<div class="ctas">'+link('tree','연말 조직도')+tag('road','내 실행 계획','textlink')+'</div></div>';
   }
   const chapterViews={current,cover:jcover,axes,power,tree,start:fresh,results:evidence,recruiting:reqPlan,icplan,school,goals:milestones,road:work,personal,rewards,finish:ending};
