@@ -20,7 +20,7 @@ a{color:inherit}
 .brand{display:flex;align-items:center;gap:14px;text-decoration:none;color:#e8f5e9;font-weight:750;white-space:nowrap}.brand img{width:41px;height:32px;object-fit:contain}.brand span{font-size:.78rem;color:var(--muted);font-weight:550}
 .modes{display:flex;gap:7px}.modes button{font-size:.88rem;padding:.45rem .8rem}.modes button[aria-current=true]{color:var(--mint)}
 main{width:min(1240px,100%);margin:auto;padding:clamp(18px,3vw,37px)}
-.frame{position:relative;min-height:min(62vw,600px);background:#16231c;border:1px solid var(--line);border-radius:20px;overflow:hidden;padding:clamp(22px,5vw,69px);display:flex;justify-content:center;flex-direction:column}
+.frame{position:relative;min-height:min(58vw,545px);background:#16231c;border:1px solid var(--line);border-radius:20px;overflow:hidden;padding:clamp(22px,5vw,69px);display:flex;justify-content:center;flex-direction:column}
 .frame.enter,.result.enter,.quote.enter{animation:enter 440ms cubic-bezier(.2,.8,.2,1) both}
 @keyframes enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .eyebrow{font-size:.78rem;letter-spacing:.15em;color:var(--mint);font-weight:750;text-transform:uppercase;margin:0 0 12px}
@@ -31,7 +31,12 @@ h3{font-size:clamp(1.2rem,2.2vw,1.65rem);margin-bottom:10px}
 p{margin-bottom:.8em}.lead{font-size:clamp(1.08rem,2vw,1.5rem);color:#d8e6d7;max-width:38em;margin-bottom:1.4rem}
 .accent{color:var(--mint)}.muted{color:var(--muted)}
 .action{background:var(--mint);color:#162116;border-color:var(--mint);font-weight:820}.action:hover:not(:disabled){background:#e0ffbc;color:#162116;border-color:#e0ffbc}
-.hero-content{z-index:1;position:relative}.hero{background:linear-gradient(105deg,#16271e 10%,#15231d 54%,#293c2b)}.hero-content h1{max-width:8em}
+.hero-content{z-index:1;position:relative}.hero{background:linear-gradient(105deg,#16271e 10%,#15231d 54%,#293c2b);display:grid;grid-template-columns:minmax(0,1.2fr) minmax(210px,.8fr);align-items:center;gap:clamp(12px,4vw,52px)}.hero-content h1{max-width:8em}
+.hero-map{position:relative;z-index:1;display:grid;gap:0;border:1px solid #91b18357;border-radius:12px;background:#12241cdb;padding:15px clamp(13px,2vw,27px);box-shadow:0 16px 40px #050c0670;align-self:center}
+.hero-map button{background:transparent;border:0;border-radius:0;border-bottom:1px solid #54735880;text-align:left;display:grid;grid-template-columns:3rem 1fr;gap:5px;align-items:center;padding:11px 0;color:#e2efdd}
+.hero-map button:last-child{border-bottom:0}.hero-map button:hover:not(:disabled){background:transparent;color:var(--mint)}.hero-map b{font-size:1.8rem;line-height:1;color:var(--mint);font-weight:790}.hero-map span{font-size:.98rem;line-height:1.3;font-weight:640}
+.hero-visual{min-width:0;z-index:1}.hero-visual img{width:100%;height:clamp(150px,19vw,255px);display:block;object-fit:cover;object-position:50% 39%;border-radius:13px;border:1px solid #a9b99965;margin-bottom:9px;box-shadow:0 16px 42px #080d0990}
+.hero-map{grid-template-columns:1fr 1fr;gap:0 12px;padding:7px 12px}.hero-map button{grid-template-columns:1.45rem 1fr;padding:7px 0}.hero-map button:nth-last-child(-n+2){border-bottom:0}.hero-map b{font-size:1.22rem}
 .signal{position:absolute;width:min(580px,55%);height:86%;right:-8%;bottom:-14%;border:1px solid #82925a;border-radius:50%;background:repeating-radial-gradient(ellipse at 58% 66%,transparent 0 35px,#afbf7940 36px 37px);transform:rotate(-19deg);mask-image:linear-gradient(135deg,transparent 12%,black 70%)}
 .signal:after{content:"";position:absolute;width:42%;height:42%;border-radius:50%;background:radial-gradient(circle,#77ad6d8a,transparent 70%);top:26%;left:28%;animation:breathe 6s ease-in-out infinite}
 @keyframes breathe{50%{transform:scale(1.3);opacity:.55}}
@@ -46,19 +51,26 @@ p{margin-bottom:.8em}.lead{font-size:clamp(1.08rem,2vw,1.5rem);color:#d8e6d7;max
 .cases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:15px}.cases button{text-align:left;line-height:1.3;padding:10px 12px}.cases strong{display:block;margin-top:4px;font-weight:680}.cases small{color:var(--gold)}
 .console{background:#16231d;border:1px solid var(--line);border-radius:16px;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,31%)}
 .play{padding:clamp(17px,3vw,36px);min-width:0}.board{background:#1b2921;border-left:1px solid var(--line);padding:clamp(15px,2.2vw,25px)}
-.quote{font-size:clamp(1.16rem,2.7vw,1.8rem);color:#f2f8ed;line-height:1.38;min-height:3.4em;margin:0 0 19px;border-left:3px solid var(--mint);padding:3px 0 1px 15px;word-break:keep-all;overflow-wrap:anywhere}
+.shot{position:relative;margin:0 0 14px;border-radius:12px;border:1px solid #698071;overflow:hidden;background:#182820}
+.shot img{display:block;width:100%;height:clamp(145px,24vw,250px);object-fit:cover;object-position:50% 42%;transform:scale(1.007);transition:transform .65s ease,filter .65s ease}
+.shot.positive img{transform:scale(1.025);filter:saturate(1.04)}
+.shot.negative img{filter:saturate(.78) brightness(.78)}
+.shot figcaption{background:#20352b;position:relative;padding:11px 15px 13px;box-shadow:0 -9px 32px #111b1580;border-top:1px solid #496753}
+.quote{font-size:clamp(1.04rem,2.2vw,1.42rem);color:#f2f8ed;line-height:1.4;margin:0;word-break:keep-all;overflow-wrap:anywhere}
 .speaker{color:var(--muted);font-size:.87rem;margin-bottom:7px}.choices{display:grid;gap:9px}
-.choice{text-align:left;display:grid;grid-template-columns:1.55rem 1fr;gap:9px;padding:11px 13px;align-items:start;background:#23362b}.choice kbd{font:700 .9rem inherit;color:var(--gold)}
+.choice{text-align:left;display:grid;grid-template-columns:1.55rem 1fr;gap:9px;padding:11px 13px;align-items:start;background:#23362b}.choice kbd{font-family:inherit;font-weight:750;font-size:.9rem;color:var(--gold)}
 .question{font-size:1.09rem;letter-spacing:-.02em;margin-bottom:10px;font-weight:750}
 .impulse-title{display:flex;justify-content:space-between;gap:7px;color:#f2f7ed;font-size:.97rem;font-weight:740;margin-bottom:6px}
 .meter{margin:7px 0 11px;height:9px;background:#394e41;border-radius:10px;overflow:hidden}.meter span{height:100%;width:var(--score,0%);display:block;background:linear-gradient(90deg,#71bb88,var(--mint));border-radius:10px;transition:width 470ms cubic-bezier(.22,.7,.3,1)}
 .score{font-size:clamp(2.3rem,4vw,3.4rem);line-height:1.1;font-weight:790;letter-spacing:-.06em;font-variant-numeric:tabular-nums;color:var(--mint);display:inline-block}.score small{font-size:.56em}.delta{margin-left:7px;color:var(--mint);font-size:.85rem;font-weight:750}.delta.down{color:var(--error)}
 .board p{font-size:.86rem;color:var(--muted);line-height:1.45}.board h3{font-size:1rem;margin:21px 0 8px;color:#e2ecdf}.log{display:grid;gap:6px;margin:0;padding-left:20px;font-size:.86rem;color:#cad8c9}.log li span{color:var(--gold)}
 .result{background:#24382d;border:1px solid #4b6354;padding:15px 17px;border-radius:10px;margin-bottom:14px}.result h3{margin-bottom:7px}.result p{margin-bottom:0;color:#d7e4d7}.result.negative{border-color:#8a5d50;background:#352d26}
+.player-line{color:#dce7d8;margin:0 0 10px;font-size:.93rem}.player-line strong{margin-right:.6rem;color:var(--gold);display:inline-block}
 .status{color:var(--gold);font-size:.9rem;font-weight:700;margin-bottom:.5rem}.subtle{background:transparent}.hint{font-size:.85rem;color:var(--muted);margin-top:11px;margin-bottom:0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:860px){.four{grid-template-columns:repeat(2,minmax(0,1fr))}.frame{min-height:490px}.signal{right:-16%;width:66%}}
 @media(max-width:620px){.top{padding:12px}.brand{gap:6px}.brand span{display:none}.modes button{padding:.4rem .58rem}.frame{min-height:unset;padding:23px 16px}.hero{min-height:470px}.three,.two{grid-template-columns:1fr}.four{gap:7px}.tile{padding:12px}.tile p{font-size:.92rem}.console{grid-template-columns:1fr}.board{border-left:0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:12px}.board h3{margin-top:0}.board p{margin-bottom:0}.cases{grid-template-columns:1fr 1fr}.play{padding:16px}.quote{min-height:unset}.controls button{padding:.5rem .55rem}.signal{width:95%;right:-34%}.hero-content h1{max-width:7em}}
+@media(max-width:620px){.hero{grid-template-columns:1fr;padding:28px 17px;gap:25px}.hero-map{padding:8px 12px;grid-template-columns:1fr 1fr;gap:0 12px}.hero-map button{grid-template-columns:1.45rem 1fr}.hero-map button:nth-last-child(-n+2){border-bottom:0}.hero-map b{font-size:1.25rem}.hero-map span{font-size:.84rem}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -125,7 +137,8 @@ const cases = [
       pick('요즘 다른 분들도 다들 정기로 해주세요.','일시와 정기가 어떻게 다른지 여전히 잘 모르겠어요.',-5,'참여 사례 자체로는 정기후원의 역할이 설명되지 않아요. 상대가 마음에 둔 교육 사업으로 돌아가세요.','value')]},
     close:{say:'그럼 오늘부터 시작하려면 어떻게 하면 돼요?',options:[
       pick('오늘부터 정기후원으로 함께해 주시겠어요? 가능 금액과 결제 주기, 조건을 먼저 알려드릴게요.','네. 조건을 듣고 신청할게요.',10,'리클로즈 · 우려에 답했고 상대가 신청 방법을 먼저 물었어요. 동의와 조건 확인을 거쳐 진행해요.','joined'),
-      pick('제가 사업 설명을 처음부터 다시 한번 해드릴게요.','아, 설명은 이미 들었어요. 어떻게 하는지 물어본 거예요.',-6,'상대는 더 긴 설명보다 다음 행동을 알고 싶어 해요. 지금이 간결하게 제안할 때예요.','close')]}}
+      pick('제가 사업 설명을 처음부터 다시 한번 해드릴게요.','아, 설명은 이미 들었어요. 어떻게 하는지 물어본 거예요.',-6,'상대는 더 긴 설명보다 다음 행동을 알고 싶어 해요. 지금이 간결하게 제안할 때예요.','close'),
+      pick('오늘 이야기는 여기까지예요. 나중에 공식 홈페이지를 찾아보세요.','아, 바로 시작할 수 있는 줄 알았어요. 일단 찾아볼게요.',-8,'참여 방법을 물었는데 직접 제안하지 않았어요. 마음이 열려 있어도 클로징이 다음 행동으로 이어지게 합니다.','hold')]}}
   },
   {id:'money',name:'월 금액 고민',initial:60,start:'money',nodes:{
     money:{say:'돕고는 싶은데, 매달 얼마를 낼지 바로 정하려니까 좀 고민되네요.',options:[
@@ -160,6 +173,7 @@ const cases = [
 ];
 const endings = {
   joined:['정기후원 참여 의향 확인','월 후원금, 결제 주기와 안내 조건을 확인하고 신청을 도와주세요.'],
+  completed:['정기후원자 전환 · 모의 신청 완료','관심을 발견하고 우려에 답한 뒤, 참여 신호에 맞춰 제안하고 동의를 확인했어요.'],
   hold:['자료 확인 또는 숙고','공식 자료를 안내하고 상대가 스스로 결정할 시간을 주세요.'],
   oneTime:['일시후원 경로 안내','선택을 존중하고 좋은 인상을 남긴 마무리입니다.'],
   end:['감사로 종료','짧고 편안한 마지막 인사도 좋은 캠페이닝입니다.']
@@ -174,8 +188,12 @@ function showDeck(index, userInitiated=false){
   $('#lecture').setAttribute('aria-current','true');$('#practice').removeAttribute('aria-current');
   const item = pages[page], box = $('#slides');
   box.className='frame enter'+(item.hero?' hero':'');
+  const map = item.hero ? '<nav class="hero-map" aria-label="SPIN 질문 바로 보기">'+
+    [['S','관심을 들은 순간'],['P','지금의 걸림돌'],['I','지원이 이어질 때'],['N','동참의 의미']]
+      .map(([letter,meaning])=>'<button type="button" data-action="spin"><b>'+letter+'</b><span>'+meaning+'</span></button>').join('')+'</nav>' : '';
   box.innerHTML=(item.hero?'<div class="signal" aria-hidden="true"></div>':'')+
-    '<div class="hero-content"><p class="eyebrow">'+item.label+'</p><'+(item.hero?'h1':'h2')+'>'+item.title+'</'+(item.hero?'h1':'h2')+'>'+item.body+'</div>';
+    '<div class="hero-content"><p class="eyebrow">'+item.label+'</p><'+(item.hero?'h1':'h2')+'>'+item.title+'</'+(item.hero?'h1':'h2')+'>'+item.body+'</div>'+
+    (item.hero?'<div class="hero-visual"><img src="conversation.jpg" alt="안내 테이블에서 대화를 나누는 캠페이너와 잠재 후원자" width="1360" height="765">'+map+'</div>':'');
   $('#folio').value=String(page+1).padStart(2,'0')+' / '+String(pages.length).padStart(2,'0');
   $('#deckProgress').style.width=100*(page+1)/pages.length+'%';
   $('#prev').disabled=page===0;$('#next').disabled=page===pages.length-1;$('#note').textContent=item.note;
@@ -202,6 +220,17 @@ function addButton(parent,label,fn,cls,focusId){
   if(focusId) b.id=focusId;
   b.addEventListener('click',fn);parent.append(b);return b;
 }
+function dialogue(text, change=0){
+  const scene=element('figure','shot'+(change>0?' positive':change<0?' negative':''));
+  const art=element('img');
+  art.src='conversation.jpg';
+  art.alt='저녁 현장 안내 테이블에서 두 사람이 마주 보고 대화하는 모습';
+  art.width=1360;art.height=765;art.decoding='async';
+  const caption=element('figcaption');
+  caption.append(element('p','speaker','잠재 후원자'),element('blockquote','quote enter',text));
+  scene.append(art,caption);
+  return scene;
+}
 function renderCase(){
   document.querySelectorAll('#cases button').forEach((button,i)=>button.setAttribute('aria-current',String(i===activeCase)));
   $('#score').replaceChildren(document.createTextNode(state.score),element('small','','%'));
@@ -219,14 +248,25 @@ function renderCase(){
   if(conclusion&&!feedback){
     controls.append(element('p','eyebrow','실습 결과'),element('h3','',conclusion[0]),element('p','',conclusion[1]));
     const actions=element('div','actions');
+    if(state.id==='joined'){
+      controls.append(element('p','hint','실습에서는 실제 정보 입력이나 결제가 이뤄지지 않습니다.'));
+      addButton(actions,'동의 확인 후 모의 신청 완료',()=>{
+        state.id='completed';renderCase();controls.focus();
+      },'action');
+    }else{
+      addButton(actions,'다음 사례',()=>startCase((activeCase+1)%cases.length),'action');
+    }
     addButton(actions,'마지막 선택 다시 하기',rewind,'subtle','rewind');
-    addButton(actions,'다음 사례',()=>startCase((activeCase+1)%cases.length),'action');
     controls.append(actions); return;
   }
-  controls.append(element('p','speaker','잠재 후원자'),element('blockquote','quote enter',feedback?.reply??node?.say??''));
+  controls.append(dialogue(feedback?.reply??node?.say??'',feedback?.change));
   if(feedback){
+    const selectedLine=element('p','player-line');
+    selectedLine.append(element('strong','','내가 한 말'),document.createTextNode(feedback.say));
+    controls.append(selectedLine);
     const reply=element('div','result enter'+(feedback.change<0?' negative':''));
-    reply.append(element('h3','','왜 이런 반응이 나왔을까요?'),element('p','',feedback.why));
+    const summary=feedback.change<0?'이 선택에서 놓친 신호':feedback.change>0?'이 선택에서 잘 들은 신호':'이 선택이 남긴 인상';
+    reply.append(element('h3','',summary),element('p','',feedback.why));
     controls.append(reply);
     const actions=element('div','actions');
     addButton(actions,'다른 선택 해보기',rewind,'subtle','rewind');
@@ -257,7 +297,7 @@ function choose(index) {
     $('#announce').textContent='임펄스 '+old+'%에서 '+state.score+'%. '+option.reply;
   };
   if(!option.wait){apply();return;}
-  controls.replaceChildren(element('p','speaker','잠재 후원자가 잠시 생각 중입니다.'),element('blockquote','quote','…'),element('p','status','4초 동안 결정할 시간을 주세요.'));
+  controls.replaceChildren(dialogue('…'),element('p','status','잠재 후원자가 생각 중입니다. 4초 동안 결정할 시간을 주세요.'));
   timer=setTimeout(apply,option.wait);
   addButton(controls,'기다린 뒤의 반응 보기',()=>{stopWait();apply();},'subtle');
 }
@@ -279,6 +319,7 @@ $('#restart').addEventListener('click',()=>startCase(activeCase));
 $('#slides').addEventListener('click',event=>{
   const action=event.target.closest('button')?.dataset.action;
   if(action==='next') showDeck(page+1);
+  if(action==='spin') showDeck(2);
   if(action==='practice') practice();
 });
 async function fullscreen(){
@@ -296,10 +337,18 @@ window.addEventListener('keydown',event=>{
   }
   if(mode==='lab'&&/^[abc]$/i.test(event.key)) choose(event.key.toLowerCase().charCodeAt(0)-97);
 });
-const hash=location.hash.slice(1);
-const caseIndex=cases.findIndex(item=>'practice-'+item.id===hash);
-if(caseIndex>=0||hash==='practice')startCase(Math.max(0,caseIndex));
-else showDeck(/^slide-\d+$/.test(hash)?Number(hash.split('-')[1])-1:0);
+function openFromHash(){
+  const hash=location.hash.slice(1);
+  const caseIndex=cases.findIndex(item=>'practice-'+item.id===hash);
+  if(caseIndex>=0||hash==='practice'){
+    if(state&&caseIndex===activeCase)showLab();
+    else startCase(Math.max(0,caseIndex));
+    return;
+  }
+  showDeck(/^slide-\d+$/.test(hash)?Number(hash.split('-')[1])-1:0,true);
+}
+window.addEventListener('hashchange',openFromHash);
+openFromHash();
 </script>
 </body>
 </html>
