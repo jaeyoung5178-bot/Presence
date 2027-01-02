@@ -22,11 +22,33 @@ assert.deepEqual(report.leaders.map(r=>[r.leader,r.count]),[['Lead',2],['Manager
 assert.deepEqual(report.dates.map(d=>[d.date,d.count]),[['2032-02-01',1],['2032-02-16',1],['2032-02-29',1]]);
 assert.equal(M.trainingReport({...monthDraft,month:'2032-03'}),null);
 assert.equal(M.trainingMovement(monthDraft).end,4);
+const previous={name:'Prior',leader:'Lead',trainingMonth:'2031-12',firstField:month+'-02'};
+const priorMonth={...monthDraft,events:[...d.events,{name:previous.name,type:'In',date:month+'-06'}],
+  sourceNotes:{trainingStarters:{...source,priorFields:[
+    previous,{...previous},{...previous,name:'Second'},
+    {...previous,name:'ThisMonth',trainingMonth:month},
+    {...previous,name:'BadDay',firstField:month+'-30'},
+    {...previous,name:'Next',firstField:'2032-03-01'}
+  ]}}};
+const priorReport=M.trainingReport(priorMonth);
+assert.deepEqual(priorReport.priorFields,[previous]);
+assert.equal(priorReport.monthlyFieldCount,2);
+assert.equal(priorReport.total,report.total);
+assert.deepEqual(priorReport.fields,report.fields);
+assert.deepEqual(priorReport.leaders,report.leaders);
+const priorCompleted=structuredClone(priorMonth);
+priorCompleted.sourceNotes.trainingStarters.rows=source.rows.slice(0,3).map(r=>({...r,retained:r.retained===true}));
+const priorMovement=M.trainingMovement(priorCompleted);
+assert.equal(priorMovement.otherIns.find(r=>r.name==='Prior')?.firstField,previous.firstField);
+assert.equal(priorMovement.end,5);
+const editedStarters=M.parseTrainingList(priorMonth,'1 First Lead');
+assert.deepEqual(M.trainingReport({...priorMonth,sourceNotes:{trainingStarters:editedStarters}}).priorFields,[previous]);
 assert.deepEqual(M.reportRecruiting(d),M.reportRecruiting(monthDraft));
 assert.equal(JSON.stringify(d),before);
 const cloud=read('cloud.js');
 const omit=Function(cloud.slice(cloud.indexOf('function withoutTraining'),cloud.indexOf('export function gateway'))+'\nreturn withoutTraining;')();
 assert(!omit(monthDraft).sourceNotes.trainingStarters);
+assert(!omit(priorCompleted).sourceNotes.trainingStarters);
 assert(!omit({draft:monthDraft}).draft.sourceNotes.trainingStarters);
 const privateTree={
   ...monthDraft,currentTreeSource:{privateNames:true},
@@ -134,11 +156,34 @@ assert.equal(teamFigures().rate,100);
 mock.members[0].team='South';
 assert.deepEqual(M.callbackTeamView(mock).columns.flat().map(t=>[t.name,t.rate]),[['South',null],['North',100]]);
 const sample=sizes=>({teams:sizes.map((n,i)=>({name:'team'+i,rows:Array.from({length:n},(_,k)=>({id:i+'-'+k}))}))});
-const one=M.callbackTeamPages(sample([1,3,1,4,3]));
+const one=M.callbackTeamPages(sample([2,3,7]));
 assert.equal(one.length,1);
-assert.deepEqual(one[0].map(col=>col.map(g=>g.ids.length)),[[1,3,1],[4,3]]);
+assert.deepEqual(one[0].map(col=>col.map(g=>g.ids.length)),[[2],[3],[7]]);
 const lots=sample([1,18,2,9,15,2,2,1]);
 const pages=M.callbackTeamPages(lots);
 assert.deepEqual(pages.flat(2).flatMap(g=>g.ids),lots.teams.flatMap(team=>team.rows.map(r=>r.id)));
-assert(pages.every(page=>page.length<=2&&page.every(col=>col.reduce((n,g)=>n+g.ids.length+2,0)<=12)));
+assert(pages.every(page=>page.length<=3&&page.every(col=>col.length===1&&col[0].ids.length<=7)));
+const org={
+  month,members:[['owner','AOP','Centre'],['tl','TL','West'],['sub','LR','East'],['ic','IC','East'],['lr','LR','Side'],['tl2','TL','West']]
+   .map(([id,role,team])=>({id,name:id,role,team})),
+  currentTree:[
+    {id:'owner',role:'AOP'},{id:'tl',role:'TL',parent:'owner'},
+    {id:'lr',role:'LR',parent:'owner'},{id:'sub',role:'LR',parent:'tl'},
+    {id:'ic-node',sourceId:'ic',role:'IC',parent:'sub'},{id:'tl2',role:'TL',parent:'owner'}],
+  tree:[{id:'ic',role:'TL',planned:true}],
+  callbackDays:{owner:10,tl:2,lr:4,sub:3,ic:5,tl2:1},
+  callbacks:{owner:9,tl:2,lr:1,sub:0,ic:2,tl2:1}
+};
+const rawOrg=JSON.stringify(org),grouped=M.callbackTeamView(org);
+assert.deepEqual(grouped.teams.map(t=>t.rows.map(r=>r.id)),[['owner','lr'],['tl','sub','ic'],['tl2']]);
+assert.deepEqual(grouped.teams.map(t=>[t.submitted,t.days]),[[10,14],[4,10],[1,1]]);
+assert.equal(grouped.rate,60);
+assert.equal(grouped.teams[1].rate,40);
+assert.equal(grouped.missing,0);
+assert.equal(JSON.stringify(org),rawOrg);
+delete org.callbacks.sub;
+assert.equal(M.callbackChecklist(org).missing,1);
+assert.equal(M.callbackChecklist(org).teams[1].rate,null);
+org.currentTree.find(n=>n.id==='sub').parent='ic-node';
+assert.equal(M.callbackChecklist(org).rows.length,6);
 console.log('PASS resolved vs unknown starters, deduplicated movement and independent calendar-month callback attendance');

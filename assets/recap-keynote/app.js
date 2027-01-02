@@ -1,6 +1,6 @@
-import {annualSections,planChapters,goalSections,goalSheetFor,legacySections,readAnnualPlan,mountAnnual} from './annual-plan.js?v=20270101-pairs1';
-import * as M from './model.js?v=20270101-pairs1';
-import {gateway, allowed, shareReader} from './cloud.js?v=20270101-pairs1';
+import {annualSections,planChapters,goalSections,goalSheetFor,legacySections,readAnnualPlan,mountAnnual} from './annual-plan.js?v=20270102-cbteams';
+import * as M from './model.js?v=20270102-cbteams';
+import {gateway, allowed, shareReader} from './cloud.js?v=20270102-cbteams';
 
 const $ = s => document.querySelector(s);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -124,6 +124,10 @@ function renderCover(){const weeks=draft.weeks||[],first=weeks[0]||{},last=weeks
 function renderContents(){return `<div class="contents-grid">${chapterSequence().map(({en,ko:title,c},index)=>`<button class="contents-item" data-action="chapter" data-index="${c}"><span class="contents-index">${String(index+1).padStart(2,'0')}</span><span><strong>${title}</strong><small>${en}</small></span><span class="contents-arrow" aria-hidden="true">↗</span></button>`).join('')}</div>`;}
 function firstFieldNote(v){
   const lines=String(v.items||'').split(/\n\s*\n/).filter(Boolean);
+  if(v.training.priorFields?.length){
+    const prior=v.training.priorFields.map(f=>'<p>'+Number(f.trainingMonth.slice(5))+'월 스타터 '+esc(f.name)+' · 상위리더 '+esc(f.leader)+'<br>'+Number(f.firstField.slice(5,7))+'월 '+Number(f.firstField.slice(8))+'일 첫 필드</p>').join('');
+    return '<div class="pr-month-distinct"><b>'+Number(month.slice(5))+'월 전체 첫 필드 <strong>'+v.training.monthlyFieldCount+'명</strong></b>'+prior+'</div>'+lines.map(line=>'<p>'+esc(line)+'</p>').join('');
+  }
   const count=lines.at(-1)?.match(/모두 (\d+)명이에요[.]$/);
   if(lines.length!==4||!count||Number(count[1])<v.training.fields.length)return lines.map(s=>'<p>'+esc(s)+'</p>').join('');
   return '<div class="pr-month-distinct"><b>'+Number(month.slice(5))+'월 전체 첫 필드 <strong>'+Number(count[1])+'명</strong></b><p>'+esc(lines.pop())+'</p></div>'+lines.slice(1).map(s=>'<p>'+esc(s)+'</p>').join('')+'<details><summary>면접 쇼업 전월 비교</summary><p>'+esc(lines[0])+'</p></details>';
@@ -149,7 +153,7 @@ function reviewSales(c){
   return '<section class="review-spread" data-private-recap><div class="review-lead"><b>필드 '+(b.days-a.days)+'일 증가</b><b>세일즈 '+(a.sales-b.sales)+'건 감소</b><small>'+esc(c.period)+'</small></div>'+
     '<div class="review-grid"><section><h3>팀 전체 실적</h3><table><thead><tr><th>항목</th><th>11월</th><th>12월</th><th>증감률</th></tr></thead><tbody>'+monthRows+'</tbody></table></section>'+
     '<section><h3>12월 마지막 두 주</h3>'+[['세일즈',w[2],w[3],'건'],['하루 평균',...c.rates,'건']].map(pair).join('')+'</section></div>'+
-    '<div class="review-ask"><b>4주 차에는 필드가 '+c.dayDrop+'일 줄었고, 하루 평균은 '+avgFmt(c.rates[0])+'건에서 '+avgFmt(c.rates[1])+'건으로 올랐어요.</b><p>'+esc(c.ask)+'</p></div></section>';
+    '<div class="review-ask"><b>4주 차 필드 '+c.dayDrop+'일 감소, 하루 평균 세일즈는 '+avgFmt(c.rates[0])+'건에서 '+avgFmt(c.rates[1])+'건으로 상승함.</b>'+(c.ask?'<p>'+esc(c.ask)+'</p>':'')+'</div></section>';
 }
 function nextJanuary(){
   const g=draft.goals||{},t=annualModel().months[0],focus=goalLines(g.focus),actions=goalLines(g.actions);
@@ -165,7 +169,7 @@ function productivityReview(t,r,s,f,p){
   const metrics=[
     ['세일즈',fmt(t.sales)+'건','필드 '+fmt(t.days)+'일 · 일평균 '+avgFmt(t.avg)+'건'],
     ['쇼업',fmt(r.showup)+'건','부킹 '+fmt(r.booked)+'건 · '+pct(ratio(r.showup,r.booked))],
-    ['스타터',s.total+'명','첫 필드 '+s.fields.length+'명 · 잔류 '+s.retained.length+'명'],
+    ['스타터',s.total+'명','이 중 첫 필드 '+s.fields.length+'명 · 잔류 '+s.retained.length+'명'],
     ['월말 인원',fmt(f.end)+'명','월초 '+fmt(f.start)+'명 · 합류 '+f.ins.length+'명 · 퇴사 '+f.outs.length+'명']
   ];
   const results=[
@@ -635,42 +639,48 @@ function renderStories(type){
   }).join('')}</div>`:empty(win?'이번 달의 성공을 기록해 주세요.':'개선할 과제와 다음 액션을 기록해 주세요.',win?'제목만 남기거나 필요한 설명을 함께 적을 수 있습니다.':'제목만 남기거나 필요한 설명을 함께 적을 수 있습니다.');
 }
 function callbackValues(t) {
-  const a=M.callbackFigures(t);
-  return {...a,days:fmt(a.days)+'일',count:a.count==null?'':fmt(a.count)+'회',rate:a.rate==null?'':pct(a.rate)};
+  const a=M.callbackFigures(t),partial=t.filled>0&&!t.complete;
+  const count=a.count==null?'—':fmt(a.count)+'회';
+  const rate=a.rate==null?'입력 중':pct(a.rate);
+  return {count,rate,rateLabel:partial?a.rateLabel:'팀 전체 제출률',
+    line:count+' / '+fmt(a.days)+'일 · '+rate+(partial?' ('+a.label+')':'')};
 }
 
 function renderCallbackCalendar(v){
-  const summary=M.callbackTeamView(draft,v.part),{month:m,count,people,days}=summary;
+  const summary=M.callbackTeamView(draft,v.part);
   const editable=!readOnly&&!presenting,all=callbackValues(summary);
   const row=r=>{
     const name=esc(r.name);
-    const entry=editable?'<input class="field-entry" type="number" inputmode="numeric" min="0" max="'+r.days+'" step="1" data-callback="'+esc(r.id)+'" value="'+(r.submitted??'')+'" aria-label="'+name+' 콜백싯 제출 횟수" '+(r.days>0?'':'disabled')+'>':(r.submitted==null?'':fmt(r.submitted)+'회');
-    return '<tr><th scope="row">'+name+'</th><td>'+fmt(r.days)+'일</td><td class="field-submitted">'+entry+'</td><td class="field-rate">'+(r.rate==null?'':pct(r.rate))+'</td></tr>';
+    const entry=editable?'<input class="field-entry" type="number" inputmode="numeric" min="0" max="'+r.days+'" step="1" data-callback="'+esc(r.id)+'" value="'+(r.submitted??'')+'" aria-label="'+name+' 콜백싯 제출 횟수" '+(r.days>0?'':'disabled')+'>':(r.submitted==null?'':fmt(r.submitted));
+    return '<tr><th scope="row">'+name+'</th><td>'+fmt(r.days)+'</td><td class="field-submitted">'+entry+'</td><td class="field-rate">'+(r.rate==null?'':pct(r.rate))+'</td></tr>';
   };
   const team=t=>{
-    const a=callbackValues(t),name=esc(t.name)+(t.parts>1?' · '+(t.part+1)+'/'+t.parts:'');
-    return '<table data-field-team="'+esc(t.name)+'" aria-label="'+name+' 콜백싯"><thead><tr><th scope="col">'+name+'</th><th scope="col">필드일</th><th scope="col">제출 횟수</th><th scope="col">제출률</th></tr></thead><tbody>'+
-      t.rows.map(row).join('')+'</tbody><tfoot><tr><th scope="row">'+a.label+'</th><td>'+a.days+'</td><td>'+a.count+'</td><td>'+a.rate+'</td></tr></tfoot></table>';
+    const name=esc(t.name)+(t.parts>1?' · '+(t.part+1)+'/'+t.parts:'');
+    return '<section class="field-group" data-field-team="'+esc(t.key)+'"><h3>'+name+'</h3>'+
+      '<p class="field-subtotal">'+callbackValues(t).line+'</p>'+
+      '<table aria-label="'+name+' 콜백싯"><thead><tr><th scope="col">팀원</th><th scope="col">대상일</th><th scope="col">제출</th><th scope="col">제출률</th></tr></thead><tbody>'+
+      t.rows.map(row).join('')+'</tbody></table></section>';
   };
-  const metric=(label,value,key)=>'<span><span'+(key==='rate'?' data-total-label':'')+'>'+label+'</span><b'+(key?' data-total="'+key+'"':'')+'>'+value+'</b></span>';
+  const metric=(label,value,key)=>'<div><span'+(key==='rate'?' data-total-label':'')+'>'+label+'</span><b data-total="'+key+'">'+value+'</b></div>';
   return '<section class="field-calendar'+(editable?' field-edit':'')+'" data-private-recap>'+
-    '<div class="field-range"><strong>'+m+'월 1일 – '+m+'월 '+count+'일</strong>'+metric('필드 인원',people+'명')+metric('필드일 합계',fmt(days)+'일')+metric('제출 횟수',all.count,'count')+metric(all.rateLabel,all.rate,'rate')+'</div>'+
-    '<div class="field-teams">'+summary.columns.map(col=>'<div>'+col.map(team).join('')+'</div>').join('')+'</div></section>';
+    '<div class="field-range">'+metric(all.rateLabel,all.rate,'rate')+metric('콜백싯 제출',all.count,'count')+
+    metric('콜백싯 대상일',fmt(summary.days)+'일','days')+metric('미입력',summary.missing+'명','missing')+'</div>'+
+    '<div class="field-teams">'+summary.columns.flat().map(team).join('')+'</div>'+
+    '<p class="field-period">'+M.callbackCalendarRange(draft)+' · 제출률 = 제출 ÷ 대상일</p></section>';
 }
 
 // Keep the focused number field mounted, including during multi-digit input on mobile.
 function updateCallbackTotals(input) {
-  const panel=input.closest('.field-calendar'),table=input.closest('[data-field-team]');
-  const summary=M.callbackChecklist(draft),group=summary.teams.find(t=>t.name===table.dataset.fieldTeam);
+  const panel=input.closest('.field-calendar'),key=input.closest('[data-field-team]').dataset.fieldTeam;
+  const summary=M.callbackChecklist(draft),group=summary.teams.find(t=>t.key===key);
   const r=group.rows.find(m=>m.id===input.dataset.callback),team=callbackValues(group),all=callbackValues(summary);
   input.closest('tr').querySelector('.field-rate').textContent=r.rate==null?'':pct(r.rate);
-  const cells=table.tFoot.rows[0].cells;
-  cells[0].textContent=team.label;
-  cells[1].textContent=team.days;
-  cells[2].textContent=team.count;
-  cells[3].textContent=team.rate;
+  for(const section of panel.querySelectorAll('[data-field-team]')){
+    if(section.dataset.fieldTeam===key)section.querySelector('.field-subtotal').textContent=team.line;
+  }
   panel.querySelector('[data-total="count"]').textContent=all.count;
   panel.querySelector('[data-total="rate"]').textContent=all.rate;
+  panel.querySelector('[data-total="missing"]').textContent=summary.missing+'명';
   panel.querySelector('[data-total-label]').textContent=all.rateLabel;
 }
 function renderCallback(){
@@ -748,7 +758,7 @@ function renderEditor(){if(!draft||readOnly)return;const type=view().id;let cont
   if(type==='qc')content+=`<section class="editor-section">${bindField('qc.startCount','월초 인원','number')}${bindField('qc.inCount','In 집계','number')}${bindField('qc.outCount','Out 집계','number')}${bindField('qc.retentionWin','유지에 도움이 된 WIN')}${bindField('qc.trainingHow','교육 · 유지 활동 HOW')}</section>`+editorList('events','In · Out 기록');
   if(type==='wins')content+=editorList('wins','성과');
   if(type==='challenges')content+=editorList('challenges','개선 액션');
-  if(type==='callback')content+=`<section class="editor-section"><h3>콜백싯 입력 · 기준일수 · 팀 지정</h3><p class="mini">해당 월의 실제 필드일을 자동으로 셉니다. 제출 횟수는 확인한 사람만 입력하세요. 팀원을 누르면 대상일을 조정할 수 있습니다.</p>${M.callbackMembers(draft).map(m=>`<button data-action="member-team" data-id="${esc(m.id)}">${esc(m.name)} · ${esc(m.team||'팀 미지정')}</button>`).join('')}</section>`;
+  if(type==='callback')content+=`<section class="editor-section"><h3>콜백싯 입력 · 대상일 조정</h3><p class="mini">${view().calendarCheck?'팀 트리의 TL 이상 리더별로 집계합니다. 팀원을 누르면 대상일을 조정할 수 있습니다.':'해당 월의 실제 필드일을 자동으로 셉니다. 팀원을 누르면 대상일을 조정할 수 있습니다.'}</p>${(view().calendarCheck?M.callbackChecklist(draft).teams.flatMap(t=>t.rows):M.callbackMembers(draft)).map(m=>`<button data-action="member-team" data-id="${esc(m.id)}">${esc(m.name)} · ${esc(m.team||'팀 미지정')}</button>`).join('')}</section>`;
   if(type==='learning')content+=editorList('learning','학습 · 실행 계획',r=>`${r.track} · ${r.title||r.period}`);
   if(type==='ic')content+=`<section class="editor-section"><h3>IC 성장 플랜</h3>${icMembers().map(m=>`<button data-action="ic-plan" data-id="${esc(m.id)}">${esc(m.name)} · 역량 & 3일 플랜</button>`).join('')}<button class="primary" data-action="ic-plan">＋ 팀원 성장 플랜</button><p class="mini">5개 역량을 각각 0~5로 평가합니다. 빈칸은 미평가로 유지합니다. 첫 5일 실적은 실제 날짜별 자료가 있는 경우에만 표시됩니다.</p></section>`;
   if(type==='tree')content+=`<section class="editor-section"><h3>이달의 팀 트리</h3><button class="primary" data-action="tree-add">＋ 팀원 추가</button>${(draft.tree||[]).filter(member=>!M.isPresentationExcluded(draft,member)).map(n=>`<div class="editor-list"><button data-action="tree-edit" data-id="${esc(n.id)}">${esc(n.name)}${n.planned?' · 추가 예정':''}</button>${n.planned?`<button data-action="tree-delete" data-id="${esc(n.id)}" aria-label="${esc(n.name)} 예정 노드 삭제">×</button>`:''}</div>`).join('')}<button data-action="reload-tree">워크북 원본 비교 · 적용</button><p class="mini">팀 트리는 월별로 보존합니다. 원본 다시 불러오기는 이달에 편집한 관계와 추가 예정 노드를 초기화합니다.</p></section>`;
@@ -827,7 +837,7 @@ function closedTrainingFlow(report,flow) {
       <table aria-label="상위리더별 스타터 현황"><thead><tr><th>상위리더</th><th>스타터</th><th>첫 필드</th><th>잔류</th><th>퇴사</th></tr></thead><tbody>${each}</tbody>
       <tfoot><tr><th>합계</th><td>${report.total}</td><td>${report.fields.length}</td><td>${report.retained.length}</td><td>${exits.length}</td></tr></tfoot></table>
       <div class="resolved-stay">${pairs('잔류 스타터',stays)}
-        ${otherIns.length?`<p><span>스타터 외 합류 ${otherIns.length}명</span><b>${roster(otherIns)}</b></p>`:''}
+        ${otherIns.length?`<p><span>스타터 외 합류 ${otherIns.length}명</span><b>${roster(otherIns)}${otherIns.length===1&&otherIns[0].firstField?' · '+shortDate(otherIns[0].firstField)+' 첫 필드':''}</b></p>`:''}
       </div></section>
       <section class="resolved-out"><h3>퇴사 <b>${outs.length}명</b></h3>
         ${pairs('퇴사 스타터',exits)}
@@ -969,7 +979,7 @@ function navigate(index,options={}){
 function setPresent(value,defer=false){presenting=value;if(value){if(editing)setEditing(false);$('#docMenu').hidden=true;}document.body.classList.toggle('presenting',value);$('#presentControls').hidden=!value;if(!defer)renderCanvas();if(!value&&document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});if(value){$('#canvas').setAttribute('tabindex','-1');$('#canvas').focus({preventScroll:true});}else $('[data-action="present"]').focus();}
 async function openViewer(){if(!draft)return;if((dirty||!draft.revision)&&!await save())return;location.href=`recap-view.html?month=${encodeURIComponent(month)}${hasYearPlan()?'&present=1'+annualHash(view()):''}`;}
 let exportingPptx=false;
-async function downloadPptx(){if(!draft||exportingPptx)return;rebuildViews();const snapshot={draft:copy(draft),views:copy(M.yearPresentation(draft,views)),month,goalSheet:annualModel()?.goalSheet},unsaved=!readOnly&&(dirty||!draft.revision),button=$('[data-action="export-pptx"]');exportingPptx=true;if(button){button.disabled=true;button.textContent='PPTX 생성 중…';}toast(unsaved?'현재 편집 내용으로 PPTX를 만듭니다. 클라우드 저장은 저장 버튼을 사용하세요.':'리캡 PPTX를 만들고 있습니다.');try{const {exportPptx}=await import('./pptx-export.js?v=20270101-pairs1');await exportPptx(snapshot);toast(unsaved?'현재 편집 내용의 PPTX를 내려받았습니다.':'저장된 리캡 PPTX를 내려받았습니다.');}finally{exportingPptx=false;if(button){button.disabled=false;button.textContent='PPT로 저장';}}}
+async function downloadPptx(){if(!draft||exportingPptx)return;rebuildViews();const snapshot={draft:copy(draft),views:copy(M.yearPresentation(draft,views)),month,goalSheet:annualModel()?.goalSheet},unsaved=!readOnly&&(dirty||!draft.revision),button=$('[data-action="export-pptx"]');exportingPptx=true;if(button){button.disabled=true;button.textContent='PPTX 생성 중…';}toast(unsaved?'현재 편집 내용으로 PPTX를 만듭니다. 클라우드 저장은 저장 버튼을 사용하세요.':'리캡 PPTX를 만들고 있습니다.');try{const {exportPptx}=await import('./pptx-export.js?v=20270102-cbteams');await exportPptx(snapshot);toast(unsaved?'현재 편집 내용의 PPTX를 내려받았습니다.':'저장된 리캡 PPTX를 내려받았습니다.');}finally{exportingPptx=false;if(button){button.disabled=false;button.textContent='PPT로 저장';}}}
 async function action(button){const {action:act,id,kind,index}=button.dataset;if(act==='pair-compare'){compareDeductions(button.dataset.series);return;}if(act==='deduction-basis'){showDeductionBasis();return;}if(isPublishedReader&&!['page','chapter','prev','next','ic-prev','ic-next','present','exit-present','fullscreen','menu','close-dialog','retry-load','logout'].includes(act))return;if(readOnly&&!['page','chapter','prev','next','ic-prev','ic-next','present','exit-present','fullscreen','menu','close-dialog','retry-load','open-draft','export','export-pptx','logout'].includes(act))return;switch(act){case 'save':await save();break;case 'page':navigate(Number(index));break;case 'chapter':navigate(views.findIndex(v=>v.c===Number(index)));break;case 'ic-prev':case 'ic-next':{const list=views.map((v,i)=>({v,i})).filter(x=>x.v.id==='ic'&&!x.v.kind),at=list.findIndex(x=>x.i===page),next=list[at+(act==='ic-next'?1:-1)];if(next)navigate(next.i);break;}case 'prev':navigate(page-1);break;case 'next':navigate(page+1);break;case 'edit':setEditing(!editing);break;case 'close-edit':setEditing(false);break;case 'present':if(isViewer||readOnly)setPresent(true);else await openViewer();break;case 'exit-present':setPresent(false);break;case 'fullscreen':if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen?.();break;case 'menu':$('#docMenu').hidden=!$('#docMenu').hidden;button.setAttribute('aria-expanded',String(!$('#docMenu').hidden));if(!$('#docMenu').hidden)$('#docMenu button').focus();break;case 'close-dialog':closeModal();break;case 'retry-load':await loadMonth(month);break;case 'open-draft':{const url=new URL('recap-keynote.html',location.href);url.searchParams.set('month',month);if(view()?.id==='callback')url.hash='callback';location.href=url;break;}case 'add-record':editRecord(kind);break;case 'edit-record':editRecord(kind,id);break;case 'delete-record':confirmAction('기록 삭제','선택한 기록을 이달의 리캡에서 삭제합니다.',()=>{setRecords(kind,records(kind).filter(r=>r.id!==id));changed();render();},'삭제');break;case 'training':editTraining();break;case 'pay-basis':editPayBasis();break;case 'member-team':memberTeam(id);break;case 'callback-auto':callbackAutomatic(id);break;case 'ic-plan':icPlan(id);break;case 'tree-add':treeAdd(id);break;case 'tree-choice-existing':treeEditor(null,false,id);break;case 'tree-choice-planned':treeEditor(null,true,id);break;case 'tree-edit':treeEditor(id);break;case 'tree-delete':{const node=draft[editableTreeKey()].find(n=>n.id===id);if(!node?.planned)break;confirmAction('추가 예정 노드 삭제',`${node.name} 노드를 삭제합니다. 연결된 하위 노드는 상위 리더에게 연결됩니다.`,()=>{draft[editableTreeKey()].forEach(n=>{if(n.parent===id)n.parent=node.parent||null});draft[editableTreeKey()]=draft[editableTreeKey()].filter(n=>n.id!==id);changed();render();},'삭제');break;}case 'refresh':await refreshSource();break;case 'reload-tree':await auditTreeSource();break;case 'export-pptx':await downloadPptx();break;case 'share':await openShare();break;case 'share-revoke':confirmAction('공유 해제','이 링크로는 더 이상 리캡을 볼 수 없게 됩니다.',async()=>{await api.removeShare(draft.shareToken);delete draft.shareToken;changed();await save();toast('공유를 해제했습니다.');},'공유 해제');break;case 'share-copy':{const input=$('#shareLink');try{await navigator.clipboard.writeText(input.value);toast('공유 링크를 복사했습니다.');}catch{input.select();document.execCommand('copy');toast('공유 링크를 복사했습니다.');}break;}case 'le-pick':{if(!editing)setEditing(true);const el=byPath(id);if(el){leSelect(el);el.scrollIntoView({block:'nearest'});lePlaceBar();}break;}case 'le-restore':{const L=pageLayout();delete L[id];if(draft.layout&&!Object.keys(L).length)delete draft.layout[layoutKey(view()?.key)];changed();renderCanvas();renderEditor();break;}case 'layout-reset-page':confirmAction('이 페이지 배치 원래대로','이 페이지에서 직접 바꾼 글자·크기·위치를 모두 되돌립니다.',()=>{if(draft.layout)delete draft.layout[layoutKey(view()?.key)];changed();renderCanvas();},'되돌리기');break;case 'export':{const blob=new Blob([JSON.stringify(draft,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`Presence-Team-Recap-${month}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('리캡 JSON 파일을 내보냈습니다.');break;}case 'import':$('#importFile').click();break;case 'publish':confirmAction('발표본 게시','현재 리캡을 저장하고 이달의 발표본으로 게시합니다. 이후 편집은 재게시하기 전까지 발표본에 반영되지 않습니다.',async()=>{if(!(await save()))return;await api.publish(copy(draft));toast('발표본을 게시했습니다.');},'저장하고 게시');break;case 'logout':if(dirty)confirmAction('로그아웃','현재 수정본은 이 기기에 남아 있습니다. 클라우드에 저장하려면 취소한 뒤 저장을 눌러 주세요.',async()=>{await api.logout();location.reload();},'로그아웃');else{await api.logout();location.reload();}break;}}
 
 document.addEventListener('click',async e=>{const button=e.target.closest('button[data-action]');if(!button||button.disabled)return;try{if(!['menu','close-dialog'].includes(button.dataset.action)){$('#docMenu').hidden=true;$('[data-action="menu"]').setAttribute('aria-expanded','false');}await action(button);}catch(error){toast(error.message||'작업 중 오류가 발생했습니다.');}});

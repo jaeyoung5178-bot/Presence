@@ -1,4 +1,4 @@
-import * as M from './model.js?v=20270101-pairs1';
+import * as M from './model.js?v=20270102-cbteams';
 
 // All content is drawn as editable PowerPoint text, tables, shapes and charts.
 // The only runtime dependency is the same-origin, locally vendored bundle.
@@ -285,7 +285,8 @@ function closedStarterMovement(slide,report,flow){
   if(otherIns.length){
     line(slide,5.26,5.98,2.75,0,C.ink,1);
     box(slide,'스타터 외 합류 '+otherIns.length+'명',5.26,6.04,2.75,.28,11.5,{color:C.muted});
-    box(slide,otherIns.map(r=>r.name).join(' · '),5.26,6.34,2.75,.36,14,{bold:true});
+    const first=otherIns.length===1&&otherIns[0].firstField;
+    box(slide,otherIns.map(r=>r.name).join(' · ')+(first?' · '+md(first)+' 첫 필드':''),5.26,6.34,2.75,.36,first?12:14,{bold:true});
   }
   const x=8.39;
   box(slide,'퇴사 '+outs.length+'명',x,2.68,4.24,.32,16,{bold:true});
@@ -354,44 +355,37 @@ function stories(slide,d,v) {
     }
   });
 }
-function callbackCalendarSlide(slide,d,v) {
-  const s=M.callbackTeamView(d,v.part),a=M.callbackFigures(s);
-  const submitted=value=>value==null?'':fmt(value)+'회';
-  const rate=value=>value==null?'':pct(value);
-  box(slide,s.month+'월 1일 – '+s.month+'월 '+s.count+'일',.7,1.47,3.02,.36,16,{bold:true});
-  [['필드 인원',s.people+'명'],['필드일 합계',fmt(s.days)+'일'],['제출 횟수',submitted(a.count)],[a.rateLabel,rate(a.rate)]].forEach(([label,value],i)=>{
-    const x=3.66+2.29*i;
-    box(slide,label,x,1.47,1.11,.35,12,{align:'right',color:C.muted});
-    if(value)box(slide,value,x+1.16,1.46,1.03,.37,15,{bold:true,color:C.blue,align:'center'});
-    else line(slide,x+1.24,1.76,.84,0,C.line);
-  });
-  const gap=.18,w=s.columns.length===1?11.93:5.79;
-  const rowH=Math.min(.414,...s.columns.map(col=>(4.86-gap*(col.length-1))/total(col.map(t=>t.rows.length+2))));
-  s.columns.forEach((col,i)=>{
-    const x=.7+i*6.14;
-    let y=2.00;
-    col.forEach(t=>{
-      const figure=M.callbackFigures(t);
-      const title=t.name+(t.parts>1?' · '+(t.part+1)+'/'+t.parts:'');
-      table(slide,[title,'필드일','제출 횟수','제출률'],t.rows.map(r=>[
-        r.name,fmt(r.days)+'일',submitted(r.submitted),{text:rate(r.rate),options:{color:'204CC1',bold:true}}
-      ]),x,y,[w*.31,w*.215,w*.25,w*.225],{fontSize:12.5,rowH,
-        footer:[figure.label,fmt(figure.days)+'일',submitted(figure.count),rate(figure.rate)]});
-      y+=rowH*(t.rows.length+2)+gap;
-    });
-  });
-}
 function callback(slide,d,v) {
-  if(v.calendarCheck)return callbackCalendarSlide(slide,d,v);
-  const all=M.callbackMembers(d).map(m=>({...m,days:M.callbackDays(d,m),submitted:n(d.callbacks?.[m.id])})),days=all.some(m=>m.days!=null)?total(all.map(m=>m.days)):null,submitted=all.some(m=>m.submitted!=null)?total(all.map(m=>m.submitted)):null,missing=all.filter(m=>m.days==null||m.days>0&&m.submitted==null).length;
-  kpis(slide,[['팀 전체 제출률',missing?'입력 중':pct(M.ratio(submitted,days))],['콜백싯 제출',`${fmt(submitted)}회`],[d.month==='2026-10'?'제출대상일수':'콜백싯 대상일',`${fmt(days)}일`],['미입력',`${missing}명`]]);
+  const calendar=v.calendarCheck?M.callbackTeamView(d,v.part):null;
+  const all=calendar?.rows??M.callbackMembers(d).map(m=>({...m,days:M.callbackDays(d,m),submitted:n(d.callbacks?.[m.id])}));
+  const days=all.some(m=>m.days!=null)?total(all.map(m=>m.days)):null;
+  const submitted=all.some(m=>m.submitted!=null)?total(all.map(m=>m.submitted)):null;
+  const missing=all.filter(m=>m.days==null||m.days>0&&m.submitted==null).length;
+  const partial=calendar&&calendar.filled&&missing;
+  kpis(slide,[[partial?'입력분 제출률':'팀 전체 제출률',partial?pct(calendar.knownRate):missing?'입력 중':pct(M.ratio(submitted,days))],
+    ['콜백싯 제출',submitted==null?'—':fmt(submitted)+'회'],[d.month==='2026-10'?'제출대상일수':'콜백싯 대상일',fmt(days)+'일'],['미입력',missing+'명']]);
   const callbackIds=new Set(all.map(member=>member.id)),callbackRows=items=>(items||[]).filter(member=>callbackIds.has(member.id));
-  const groups=(v.items||[]).map(group=>({...group,rows:callbackRows(group.rows||[]),all:callbackRows(group.all||group.rows||[])})).filter(group=>group.rows.length);if(!groups.length)return box(slide,'콜백 기록이 없습니다.',.7,4,11.9,.6,22,{align:'center'});
-  groups.forEach((group,i)=>{const columns=Math.min(3,groups.length),w=(11.93-(columns-1)*.18)/columns,x=.7+i*(w+.18),people=group.all||group.rows||[],sumDays=people.some(m=>m.days!=null)?total(people.map(m=>m.days)):null,sumSub=people.some(m=>m.submitted!=null)?total(people.map(m=>m.submitted)):null,miss=people.filter(m=>m.days==null||m.days>0&&m.submitted==null).length;
-    box(slide,group.name+(group.totalParts>1?` · ${group.part+1}/${group.totalParts}`:''),x,2.87,w,.35,22,{bold:true});
-    box(slide,`${fmt(sumSub)}회 / ${fmt(sumDays)}일 · ${miss?'입력 중':pct(M.ratio(sumSub,sumDays))}`,x,3.35,w,.26,13,{color:C.muted});
-    table(slide,['팀원',d.month==='2026-10'?'제출대상일수':'대상일','제출','제출률'],(group.rows||[]).map(m=>[m.name,fmt(m.days),m.submitted==null?'미입력':fmt(m.submitted)+(d.month==='2026-10'&&d.sourceNotes?.callbackConfirmedEntries?.[m.id]?.estimated?' · 역산':''),m.days==null?'대상일 미입력':!m.days?(d.month==='2026-10'?'—':'해당 없음'):m.submitted==null?'미입력':pct(M.ratio(m.submitted,m.days))]),x,3.88,[w*.28,w*.2,w*.24,w*.28],{fontSize:groups.length>2?10.5:12,rowH:.36});});
-  box(slide,M.callbackCalendarRange(d)+' · 달력 월 전체 실제 필드일 기준 · 직접 조정값 우선 · 제출률 = 제출 ÷ 대상일',.7,6.7,11.9,.2,10,{color:C.muted});
+  const groups=calendar?calendar.columns.flat().map(t=>({...t,all:t.members,totalParts:t.parts})):
+    (v.items||[]).map(group=>({...group,rows:callbackRows(group.rows||[]),all:callbackRows(group.all||group.rows||[])})).filter(group=>group.rows.length);
+  if(!groups.length)return box(slide,'콜백 기록이 없습니다.',.7,4,11.9,.6,22,{align:'center'});
+  const columns=Math.min(3,groups.length),w=(11.93-(columns-1)*.18)/columns;
+  const rowH=Math.min(.36,2.68/(Math.max(...groups.map(t=>t.rows.length))+1));
+  groups.forEach((group,i)=>{
+    const x=.7+i*(w+.18),people=group.all||group.rows||[];
+    const sumDays=people.some(m=>m.days!=null)?total(people.map(m=>m.days)):null;
+    const sumSub=people.some(m=>m.submitted!=null)?total(people.map(m=>m.submitted)):null;
+    const miss=people.filter(m=>m.days==null||m.days>0&&m.submitted==null).length;
+    const part=calendar&&group.filled&&miss;
+    const line=(sumSub==null?'—':fmt(sumSub)+'회')+' / '+fmt(part?group.knownDays:sumDays)+'일 · '+
+      (part?pct(group.knownRate)+' (입력 '+group.filled+'/'+(group.filled+miss)+'명)':miss?'입력 중':pct(M.ratio(sumSub,sumDays)));
+    box(slide,group.name+(group.totalParts>1?' · '+(group.part+1)+'/'+group.totalParts:''),x,2.87,w,.35,22,{bold:true});
+    box(slide,line,x,3.35,w,.26,13,{color:C.muted});
+    table(slide,['팀원',d.month==='2026-10'?'제출대상일수':'대상일','제출','제출률'],group.rows.map(m=>[
+      m.name,fmt(m.days),m.submitted==null?(calendar?'':'미입력'):fmt(m.submitted)+(d.month==='2026-10'&&d.sourceNotes?.callbackConfirmedEntries?.[m.id]?.estimated?' · 역산':''),
+      m.days==null?'대상일 미입력':!m.days?(d.month==='2026-10'?'—':'해당 없음'):m.submitted==null?(calendar?'':'미입력'):pct(M.ratio(m.submitted,m.days))
+    ]),x,3.88,[w*.28,w*.2,w*.24,w*.28],{fontSize:groups.length>2?10.5:12,rowH});
+  });
+  box(slide,M.callbackCalendarRange(d)+(calendar?'':' · 달력 월 전체 실제 필드일 기준 · 직접 조정값 우선')+' · 제출률 = 제출 ÷ 대상일',.7,6.7,11.9,.2,10,{color:C.muted});
 }
 function learning(slide,d,v) {
   const rows=v.items||[];if(!rows.length)return empty(slide);
@@ -531,8 +525,8 @@ function yearSales(slide,v,pptx){
     });
   });
   line(slide,.7,5.72,11.93,0);
-  box(slide,'4주 차에는 필드가 '+c.dayDrop+'일 줄었고, 하루 평균은 '+avg(c.rates[0])+'건에서 '+avg(c.rates[1])+'건으로 올랐어요.',.7,5.96,11.93,.37,17,{bold:true});
-  box(slide,c.ask,.7,6.44,11.93,.3,14,{color:C.muted});
+  box(slide,'4주 차 필드 '+c.dayDrop+'일 감소, 하루 평균 세일즈는 '+avg(c.rates[0])+'건에서 '+avg(c.rates[1])+'건으로 상승함.',.7,c.ask?5.96:6.12,11.93,.37,17,{bold:true});
+  if(c.ask)box(slide,c.ask,.7,6.44,11.93,.3,14,{color:C.muted});
 }
 function yearStories(slide,d,v){
   v.items.forEach((r,i)=>{
@@ -553,7 +547,7 @@ function productivitySlide(slide,t,r,s,f,p,pptx){
   const metrics=[
     ['세일즈',fmt(t.sales)+'건','필드 '+fmt(t.days)+'일 · 일평균 '+avg(t.avg)+'건'],
     ['쇼업',fmt(r.showup)+'건','부킹 '+fmt(r.booked)+'건 · '+pct(M.ratio(r.showup,r.booked))],
-    ['스타터',s.total+'명','첫 필드 '+s.fields.length+'명 · 잔류 '+s.retained.length+'명'],
+    ['스타터',s.total+'명','이 중 첫 필드 '+s.fields.length+'명 · 잔류 '+s.retained.length+'명'],
     ['월말 인원',fmt(f.end)+'명','월초 '+fmt(f.start)+'명 · 합류 '+f.ins.length+'명 · 퇴사 '+f.outs.length+'명']
   ];
   metrics.forEach(([k,m,l],i)=>{
@@ -1115,7 +1109,18 @@ export function buildPptx({draft,views,month,logoData,planMedia,clockData,goalSh
       box(slide,pct(M.ratio(fields.length,started)),5.4,1.62,1.9,.4,22,{align:'right',bold:true,color:C.blue});
       table(slide,['신입','상위리더','첫 교육','첫 필드','소요'],fields.map(f=>[f.name+(retained.includes(f.name)?' (잔류)':''),f.leader,md(f.trainingDate),md(f.date),f.elapsed+'일']),.7,2.29,[1.9,1.4,1.15,1.15,1.0],{fontSize:12,rowH:.47});
       box(slide,'리쿠르팅 회고',7.73,1.65,4.9,.36,19,{bold:true});
-      box(slide,v.items,7.73,2.27,4.9,4.53,14,{valign:'top'});return;
+      const previous=v.training.priorFields||[];
+      let top=2.27;
+      if(previous.length){
+        box(slide,Number(d.month.slice(5))+'월 전체 첫 필드 '+v.training.monthlyFieldCount+'명',7.73,top,4.9,.34,17,{bold:true,color:C.blue});
+        const text=previous.map(f=>Number(f.trainingMonth.slice(5))+'월 스타터 '+f.name+' · 상위리더 '+f.leader+' · '+Number(f.firstField.slice(5,7))+'월 '+Number(f.firstField.slice(8))+'일 첫 필드').join('\n');
+        const h=Math.min(1.35,.32*previous.length+.08);
+        box(slide,text,7.73,top+.41,4.9,h,13,{color:C.ink});
+        top+=.52+h;
+        line(slide,7.73,top,4.9,0);
+        top+=.20;
+      }
+      box(slide,v.items,7.73,top,4.9,6.8-top,14,{valign:'top'});return;
     }
     if(v.kind==='note'){box(slide,v.items||v.noteText||'기록된 내용이 없습니다.',.85,1.75,11.63,4.8,24,{valign:'top',breakLine:false});return;}
     switch(v.id){case'cover':cover(slide,d,annualFlow);break;case'contents':contents(slide,annualFlow,pages.some(v=>v.january),pages.some(v=>v.calendarCheck));break;case'sales':sales(slide,d,v,clockData,annualFlow);break;case'rejectionTrend':rejectionTrend(slide,d,pptx,v);break;case'weekly':weekly(slide,d,v,pptx);break;case'income':income(slide,d,v,clockData,annualFlow);break;case'recruit':recruit(slide,d,v,false,pptx);break;case'rank':recruit(slide,d,v,true,pptx);break;case'qc':qc(slide,d,v);break;case'wins':case'challenges':stories(slide,d,v);break;case'callback':callback(slide,d,v);break;case'learning':learning(slide,d,v);break;case'ic':ic(slide,d,v);break;case'tree':tree(slide,d,v,pptx,index);break;case'promotion':promotion(slide,d,v,pptx,index);break;case'upcomingSchedule':upcomingSchedule(slide,d);break;case'ownerFeedback':ownerFeedback(slide,d);break;case'overview':overview(slide,d,v);break;default:throw new Error(`지원하지 않는 리캡 페이지: ${v.id}`);}
