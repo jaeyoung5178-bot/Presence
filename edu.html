@@ -111,6 +111,17 @@
   @media(max-width:560px){ .item .title-edit,.fld input,.fld select{font-size:16px;min-height:44px;} }
   @media(max-width:400px){ .grid{grid-template-columns:1fr;} }
 
+  .owner-education-button{white-space:nowrap;}
+  .owner-education-button[hidden]{display:none;}
+  .owner-education-status{font-size:13px;line-height:1.45;color:var(--sub);margin:0 max(0px,1vw) 0 0;text-align:right;}
+  .owner-education-status:empty{display:none;}
+  .owner-education-dialog{color:var(--ink);background:var(--bg2);border:1px solid var(--line2);border-radius:16px;width:min(calc(100vw - 32px),530px);max-height:90vh;padding:clamp(16px,4vw,25px);}
+  .owner-education-dialog::backdrop{background:rgba(0,0,0,.68);}
+  .owner-education-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;}
+  .owner-education-heading h2{margin:0;font-size:22px;}
+  .owner-education-card{display:flex;align-items:center;min-height:52px;margin:12px 0;padding:12px 14px;color:var(--ink);text-decoration:none;font-weight:700;border:1px solid var(--line2);border-radius:12px;background:var(--card);}
+  .owner-education-card:hover,.owner-education-card:focus-visible{border-color:var(--accent);}
+  @media(max-width:450px){.owner-education-button{padding-inline:8px;font-size:12px;}}
 </style>
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="assets/education/presence-logo.png">
@@ -129,10 +140,13 @@
       <nav class="header-actions" aria-label="보조 메뉴">
         <a class="hub-link" href="index.html"><span aria-hidden="true">↖</span> 허브</a>
         <button class="adminbtn" id="adminBtn" type="button" aria-pressed="false">자료 관리</button>
+        <button class="adminbtn owner-education-button" id="ownerEducationConnect" type="button">개인 로그인</button>
+        <button class="adminbtn owner-education-button" id="ownerEducationOpen" type="button" aria-haspopup="dialog" hidden>개인 자료</button>
         <button class="icon-button theme-button" id="themeButton" aria-label="밝은 화면으로 전환"></button>
       </nav>
     </header>
 
+    <p class="owner-education-status" id="ownerEducationStatus" role="status"></p>
     <main id="libraryView" data-academy-release="20260928-library-compact2">
       <section class="hero" aria-labelledby="heroTitle">
         <div class="hero-copy">
@@ -188,6 +202,15 @@
   </div>
 </div>
 
+  <dialog id="ownerEducationDialog" class="owner-education-dialog" aria-labelledby="ownerEducationTitle">
+    <div class="owner-education-heading">
+      <h2 id="ownerEducationTitle">개인 자료</h2>
+      <button class="icon-button" id="ownerEducationClose" type="button" aria-label="개인 자료 닫기">×</button>
+    </div>
+    <nav id="ownerEducationLinks" aria-label="개인 자료 열기"></nav>
+    <button class="adminbtn" id="ownerEducationDisconnect" type="button">연결 끊기</button>
+  </dialog>
+
   <dialog id="lessonDialog" class="lesson-dialog" aria-labelledby="dialogTitle">
     <button class="dialog-close icon-button" id="dialogClose" aria-label="자료 상세 닫기">×</button>
     <div class="dialog-art"><span id="dialogProp" class="prop" aria-hidden="true"></span><span class="dialog-orbit" aria-hidden="true"></span></div>
@@ -195,6 +218,7 @@
   </dialog>
 <div class="save-toast" id="toast" role="status">저장됨 ✓</div>
 
+<script src="assets/education/owner-library.js?v=20270102-1" defer></script>
 <script src="assets/education/academy-v1.js?v=20261120-rr-library1"></script>
 <script src="education/bookclub/catalog.js?v=20261229-3"></script>
 <script src="education/bookclub/gallery.js?v=20260928-2"></script>
