@@ -615,7 +615,11 @@ const journeyStyles=`.paper.journey:not(.tree){--amber:#e9c78f;--cool:#adbed1;--
 .journey .jbreak b{color:var(--ink)}
 .journey.goals .jtab,.journey.rewards .jtab{text-align:left;margin-top:2.33cqw;font-size:1.56cqw}
 .journey.goals .jtab td,.journey.rewards .jtab td{height:5.95cqw;line-height:1.34}
-.journey.goals .jtab td:nth-child(2),.journey.rewards .jtab td:nth-child(2){font-weight:650;color:#ead2a7}
+.journey.goals .jtab td:nth-child(2),.journey.rewards .jtab td:last-child{font-weight:650;color:#ead2a7}
+.journey.rewards .jtab{margin-top:3cqw}
+.journey.rewards .jtab td{height:6.5cqw}
+.journey.rewards .jtab span,.journey .jrow :is(p,small,b){word-break:keep-all;overflow-wrap:anywhere}
+.journey.rewards .jtab span{display:inline-block;text-wrap:pretty}
 .journey .jtab td small{font-size:1.22cqw;color:var(--muted);margin-top:.35cqw;display:block}
 .journey .jtab .jbig{font-size:1.76cqw;color:var(--blue);font-weight:700}
 .journey .jtab.jnum td:last-child{color:var(--blue)}
@@ -1233,38 +1237,36 @@ export function mountAnnual(host, model, kind, onNavigate, opts={}) {
       aside+endbar(e(x.note),'icplan','IC 성장 플랜');
   }
   function icplan(){
-    return head('IC 성장 플랜','리더가 되기 전, <em>오피스에서 최소 세 번</em>', '담당 리더와 함께 식사하고, 그날 필요했던 한 가지를 연습합니다.')+
-      '<div class="jmatrix">'+pathData.office.map(([when,what,ask,step],i)=>'<section class="jrow"'+rowTime(i)+'><em>'+(i+1)+'회　'+e(when)+'</em><b>'+e(what)+'</b><p><small>“'+e(ask)+'”</small>'+e(step)+'</p></section>').join('')+'</div>'+
-      endbar('매번 헤어지기 전에 <strong>다음 만남과 동행자</strong>를 정합니다.','school','누가 곁에서 도울까');
+    return head('IC 성장 플랜','리더가 되기 전, <em>오피스에서 최소 세 번</em>','첫 만남에는 함께 목표를 정하고, 리더힛 직전에는 스스로 연습을 이끌도록 함.')+
+      '<div class="jmatrix">'+pathData.office.map(([when,what,focus,step],i)=>'<section class="jrow"'+rowTime(i)+'><em>'+(i+1)+'회　'+e(when)+'</em><b>'+e(what)+'</b><p><small>'+e(focus)+'</small>'+e(step)+'</p></section>').join('')+'</div>'+
+      endbar('담당 리더와 함께하는 <strong>식사 · 교육 · 연습</strong>','school','섹터리더 스쿨');
   }
   function school(){
-    return head('섹터리더 스쿨　/　운영안','첫 삼각필드에선 관찰하고, <em>다음엔 직접 맡습니다</em>','1기 3–6월 · 2기 7–9월　/　LR 이상 지원자 두 명이 입학 평가를 통과하면 한 기수를 엽니다.')+
+    const terms=(pathData.schoolPeriod||[]).map(e).join('　·　');
+    return head('섹터리더 스쿨','팀장의 케어를 관찰한 뒤 <em>직접 맡기</em>',terms+'　　LR 이상 지원자 2명이 진입평가를 통과하면 한 기수를 운영함.')+
       '<div class="jmatrix">'+pathData.school.map(([when,what,step],i)=>'<section class="jrow"'+rowTime(i)+'><em>'+e(when)+'</em><b>'+e(what)+'</b><p>'+e(step)+'</p></section>').join('')+'</div>'+
-      endbar('<strong>COD 강의 통과 → 교육자 실습</strong>　케어 3항목 통과 → 섹터리더 추천 · 다음 기수 동행','goals','분기 목표');
+      endbar('<strong>COD 강의 통과 → 교육자 실습</strong>　케어 3항목 통과 → 섹터리더 추천 및 다음 기수 동행','goals','분기별 목표');
   }
   function milestones(){
     const items=pathData.quarters.map(([label,task,school],i)=>{
       const z=d.qs[i],r=d.months.slice(3*i,3*i+3);
       return ['Q'+(i+1),'<span>'+r.map(m=>m.count).join(' → ')+'명</span>','<span>'+e(label)+'<small>'+e(school)+'</small></span>','<span>'+e(task)+'</span>'];
     });
-    return head('승급과 교육','상반기 <em>'+d.qs[1].count+'명</em>, 하반기 <em>'+all.count+'명</em>','6월까지 직속 '+all.first+'명을 포함해 리더 '+d.qs[1].count+'명을 키우고, 12월에는 Owner에 도전합니다.')+
+    return head('승급과 교육','상반기 <em>'+d.qs[1].count+'명</em>, 하반기 <em>'+all.count+'명</em>','6월까지 직속 '+all.first+'명을 포함해 리더 '+d.qs[1].count+'명을 키우고, 12월에는 Owner 승급에 도전함.')+
       jtab(['분기','월말 리더 수','리더 육성','내가 확인할 일'],items,[10,20,25,45])+
-      endbar('<strong>내 실적을 뺀 팀 생산성</strong>을 2주 연속 점검하고, 개인 승급 요건도 확인합니다.','road','내 실행 계획');
+      endbar(e(pathData.goalNotes?.[1]||pathData.quarters[0][1]),'road','내 실행 계획');
   }
   function work(){
     const w=pathData.todo[quarter-1];
-    return head('내 실행 계획','오늘 내가 할 일은 <em>세 가지입니다</em>')+
+    return head('내 실행 계획','반기 목표부터 <em>매일 할 일까지</em>')+
       '<div class="jtabs">'+[1,2,3,4].map(i=>'<button data-qt="'+i+'" class="'+(i===quarter?'selected':'')+'" aria-pressed="'+(i===quarter)+'">Q'+i+'</button>').join('')+'<small>'+e(w.caption)+'</small></div>'+
       '<div class="jactions">'+w.rows.map(([when,v,what],i)=>'<div class="jrow"'+rowTime(i)+'><em>'+e(when)+'</em><b>'+e(v)+'</b><p>'+e(what)+'</p></div>').join('')+'</div>'+
       (personalPlan?endbar(e(w.note),'personal','Personal Goals'):endbar(e(w.note),'rewards','나에게 주는 보상'));
   }
   function rewards(){
-    if(personalPlan)return head('분기별 보상','목표를 이룬 나에게 <em>어떤 선물을 할까?</em>','분기마다 팀의 성장과 내가 해낸 일을 함께 확인합니다.')+
-      jtab(['분기','팀 목표','내가 이룰 목표','나에게 줄 선물'],pathData.perks.map(([a,b],i)=>['Q'+(i+1),'<span>리더 '+d.qs[i].count+'명</span>','<span>'+e(a)+'</span>','<span>'+e(b)+'</span>']),[10,19,46,25])+
-      endbar('분기 말에는 <strong>내 건강과 배움, 가족과 보낸 시간</strong>도 돌아봅니다.','finish','12월의 약속');
-    return head('퍼스널 골　/　나에게 주는 보상안','분기마다 <em>나와의 약속</em>도 지킵니다','팀 목표와 개인 목표를 함께 달성한 분기에 하나씩 선물합니다.')+
-      jtab(['분기','팀 목표','내가 이룰 목표','나에게 줄 선물'],pathData.perks.map(([a,b],i)=>['Q'+(i+1),'<span>리더 '+d.qs[i].count+'명</span>','<span>'+e(a)+'</span>','<span>'+e(b)+'</span>']),[10,19,46,25])+
-      endbar('분기 마지막 날, <strong>내가 직접 해낸 일과 동료에게 맡길 수 있게 된 일</strong>을 돌아봅니다.','finish','12월의 약속');
+    return head('분기별 보상','목표를 이룬 <em>나에게 주는 선물</em>')+
+      jtab(['목표 시점','달성 조건','나에게 주는 선물'],pathData.perks.map(([condition,gift],i)=>['Q'+(i+1),'<span>'+e(condition)+'</span>','<span>'+e(gift)+'</span>']),[13,56,31])+
+      endbar('분기 말에는 <strong>건강과 배움, 가족과 보낸 시간</strong>도 함께 돌아봄.','finish','12월의 약속');
   }
   function ending(){
     return '<img class="closingArt" src="'+e(opts.art||'assets/recap-keynote/annual-closing.jpg')+'" alt=""><div class="closingText">'+brand()+

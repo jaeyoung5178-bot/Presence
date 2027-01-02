@@ -849,39 +849,38 @@ function ownerPage(slide,d,v,pptx,index,count,media={},sheet=null) {
   }
   if(v.kind==='icplan'||v.kind==='school'){
     const office=v.kind==='icplan';
-    if(office)head('IC 성장 플랜','리더가 되기 전, 오피스에서 최소 세 번','담당 리더와 함께 식사하고, 그날 필요했던 한 가지를 연습합니다.');
-    else head('섹터리더 스쿨     /     운영안','첫 삼각필드에선 관찰하고, 다음엔 직접 맡습니다','1기 3–6월 · 2기 7–9월       LR 이상 지원자 두 명이 입학 평가를 통과하면 한 기수를 엽니다.');
+    if(office)head('IC 성장 플랜','리더가 되기 전, 오피스에서 최소 세 번','첫 만남에는 함께 목표를 정하고, 리더힛 직전에는 스스로 연습을 이끌도록 함.');
+    else head('섹터리더 스쿨','팀장의 케어를 관찰한 뒤 직접 맡기',(p.schoolPeriod||[]).join('   ·   ')+'       LR 이상 지원자 2명이 진입평가를 통과하면 한 기수를 운영함.');
     (office?p.office:p.school).forEach((r,i)=>{
       const y=2.30+i*1.33;h(.60,y,12.13);
-      t((office?(i+1)+'회   ':'')+r[0],.61,y+.40,2.42,.41,14.7,{color:gold});
-      t(r[1],3.07,y+.365,3.32,.48,17.2);
-      if(office)t('“'+r[2]+'”',6.54,y+.155,6.19,.36,15.4);
-      t(r.at(-1),6.54,y+(office?.536:.178),6.17,office?.61:.92,14.3,{color:dim,bold:false,wrap:true,lang:'ko-KR'});
+      t((office?(i+1)+'회   ':'')+r[0],.61,y+.40,2.1,.41,14.7,{color:gold});
+      t(r[1],2.77,y+.365,3.47,.48,17.2);
+      if(office)t(r[2],6.35,y+.155,6.38,.36,15.4);
+      t(r.at(-1),6.35,y+(office?.536:.158),6.37,office?.63:1.01,14.3,{color:dim,bold:false,wrap:true,lang:'ko-KR'});
     });
-    bottom(office?'매번 헤어지기 전에 다음 만남과 동행자를 정합니다.':'COD 강의 통과 → 교육자 실습       케어 3항목 통과 → 섹터리더 추천 · 다음 기수 동행');
+    bottom(office?'담당 리더와 함께하는 식사 · 교육 · 연습':'COD 강의 통과 → 교육자 실습       케어 3항목 통과 → 섹터리더 추천 및 다음 기수 동행');
     return;
   }
   if(v.kind==='goals'){
-    head('승급과 교육','상반기 '+q[1].count+'명, 하반기 '+dec.count+'명','6월까지 직속 '+dec.first+'명을 포함해 리더 '+q[1].count+'명을 키우고, 12월에는 Owner에 도전합니다.');
+    head('승급과 교육','상반기 '+q[1].count+'명, 하반기 '+dec.count+'명','6월까지 직속 '+dec.first+'명을 포함해 리더 '+q[1].count+'명을 키우고, 12월에는 Owner 승급에 도전함.');
     grid(['분기','월말 리더 수','리더 육성','내가 확인할 일'],p.quarters.map(([label,task,school],i)=>['Q'+(i+1),m.slice(3*i,3*i+3).map(r=>r.count).join('  →  ')+'명',label+'\n'+school,task]),[1.10,2.37,2.65,6.01],2.28,.744,null,14.65);
-    bottom('내 실적을 뺀 팀 생산성을 2주 연속 점검하고, 개인 승급 요건도 확인합니다.');return;
+    bottom(p.goalNotes?.[1]||p.quarters[0][1]);return;
   }
   if(v.kind==='road'){
     const z=p.todo,personal=z[0].rows.slice(2),rep=(i)=>z[i].rows[0];
-    head('내 실행 계획','오늘 내가 할 일은 세 가지입니다','면접을 잡고, 내일 올 분에게 연락하고, IC 한 명과 다음 연습을 정합니다.');
+    head('내 실행 계획','반기 목표부터 매일 할 일까지','분기 말 리더 목표     '+q.map((row,i)=>'Q'+(i+1)+'  '+row.count+'명').join('     ·     '));
     [rep(0),rep(2),...personal].forEach(([k,val,action],i)=>{
       const y=2.34+i*.984;h(.60,y,12.13);
       t(k,.61,y+.23,1.11,.45,16.6,{color:gold});
       t(val,1.97,y+.226,4.09,.46,17.4);
-      t(action,6.07,y+.14,6.60,.63,14.4,{bold:false,wrap:true,color:dim});
+      t(action,6.07,y+.14,6.60,.66,14.4,{bold:false,wrap:true,color:dim,lang:'ko-KR'});
     });
     bottom(z[0].note);return;
   }
   if(v.kind==='rewards'){
-    if(sheet)head('분기별 보상','목표를 이룬 나에게 어떤 선물을 할까?','분기마다 팀의 성장과 내가 해낸 일을 함께 확인합니다.');
-    else head('퍼스널 골     /     나에게 주는 보상안','분기마다 나와의 약속도 지킵니다','팀 목표와 개인 목표를 함께 달성한 분기에 하나씩 선물합니다.');
-    grid(['분기','팀 목표','내가 이룰 목표','나에게 줄 선물'],p.perks.map(([name,gift],i)=>['Q'+(i+1),'리더 '+q[i].count+'명',name,gift]),[1.11,2.06,5.63,3.33],2.28,.748,null,15.6);
-    bottom(sheet?'분기 말에는 내 건강과 배움, 가족과 보낸 시간도 돌아봅니다.':'분기 마지막 날, 내가 직접 해낸 일과 동료에게 맡길 수 있게 된 일을 돌아봅니다.');return;
+    head('분기별 보상','목표를 이룬 나에게 주는 선물');
+    grid(['목표 시점','달성 조건','나에게 주는 선물'],p.perks.map(([condition,gift],i)=>['Q'+(i+1),condition,gift]),[1.55,6.98,3.6],1.86,.86,null,15.6);
+    bottom('분기 말에는 건강과 배움, 가족과 보낸 시간도 함께 돌아봄.');return;
   }
   throw new Error('연간 계획의 페이지를 확인해 주세요.');
 }
