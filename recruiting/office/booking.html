@@ -1,0 +1,72 @@
+<!doctype html><html lang="ko"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>면접 등록 · Presence</title>
+<style>body{background:#101322;color:#f3f4ff;font:17px/1.7 system-ui;padding:8vw;margin:auto;max-width:530px}small,a{color:#bfb6ff}button{background:#6755d9;color:white;border:0;padding:14px 26px;border-radius:12px;font:inherit;margin:1em 1em 0 0}</style>
+<small>PRESENCE · RECRUITING</small><h1>면접 부킹</h1><p role=status>오피스의 저장 확인을 기다리고 있어요.</p><button onclick="window.close()">오피스로 돌아가기</button><a href="/recruiting/" target="_blank" rel="noopener">리쿠르팅 열기</a>
+<script type="module">
+const office='https://presence-office.jaeyoung5178.chatgpt.site',parentTab=window.opener,key=location.hash.slice(1),out=document.querySelector('p')
+const send=(op,extra={})=>parentTab.postMessage({service:'office-book-v1',key,op,...extra},office)
+let used=false
+function finish(message,ok=false){out.textContent=message;send('result',{ok,message})}
+async function sync(p){
+ const {auth,createCloud,firebase}=await import('../store.js?v=20261130-reminders1')
+ const model=await import('../model.js?v=20261118-training1')
+ const {normalizeResumeURL}=await import('../resume-sources.js?v=20261101-alba-applicants1')
+ const user=await auth.restore()
+ if(user?.uid!=='admin'||user.status!=='active')return finish('리쿠르팅에서 대표 계정으로 로그인 후 오피스에서 연동을 다시 눌러 주세요.')
+ const [day,time]=p.appointment.split('T'),src=normalizeResumeURL(p.sourceUrl)
+ if(!/^[a-f0-9-]{36}$/.test(p.id)||!src||src.channel!=='알바천국'||!/^01[016789]\d{7,8}$/.test(p.phone)||!model.validDate(day)||!model.validDate(p.callDate)||p.callDate>day||p.callDate>model.TODAY()||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)||!/^[가-힣a-zA-Z][가-힣a-zA-Z .]{1,39}$/.test(p.name))return finish('이름, 번호, 면접 일시와 이력서 주소를 확인하세요.')
+ let data,saved=false
+ const cloud=await createCloud(user,d=>{data=d},()=>{})
+ try{
+  for(let i=0;!data&&i<100;i++)await new Promise(r=>setTimeout(r,100))
+  if(!data)return finish('Hub 연결을 확인하고 다시 시도하세요.')
+  const id='office-'+p.id
+  const matches=Object.values(data.candidates||{}).filter(c=>c.id===id||[c.mobile,c.phone].some(n=>String(n||'').replace(/\D/g,'')===p.phone)||model.sameSource(c,{url:src.url})||(!c.phone&&!c.mobile&&c.name===p.name))
+  const old=matches[0]
+  const same=c=>c?.id===id&&c.status==='booked'&&c.mobile===p.phone&&c.name===p.name&&c.interviewDate===day&&c.interviewTime===time&&!c.deleted
+  if(matches.length>1||old&&!same(old)&&(old.deleted||old.id!==id||old.status!=='new'||old.contactOpened!==false||old.interviewDate||Object.values(old.events||{}).some(e=>e.type==='booked')))return finish('기존 지원자 또는 휴지통과 중복됩니다. Hub 기록을 먼저 확인하세요.')
+  let c=old
+  if(!same(c)){
+   const next=model.transition({...old,id,createdAt:old?.createdAt||Date.now(),events:old?.events||{},status:'new',name:p.name,phone:'',mobile:p.phone,url:src.url,channel:'알바천국',note:old?.note||'',contactOpened:true,age:p.age||'',gender:p.gender||'',recruiter:p.recruiter||'',interviewDate:day,interviewTime:time,reminderExcludedDates:{...old?.reminderExcludedDates,[day]:true}},'booked',p.callDate)
+   if(model.validate(next,old))return finish('Hub 면접 정보 검증에 실패했습니다.')
+   c=await cloud.save(id,next,old?.revision||0)
+   if(!same(c))return finish('Hub 저장 결과를 확인하세요.')
+  }
+  for(let i=0;!same(data.candidates?.[id])&&i<40;i++)await new Promise(r=>setTimeout(r,100))
+  saved=true
+  out.textContent='Hub에 등록했습니다. 인터뷰로그를 확인하고 있어요.'
+  const endpoint=data.settings?.sheetEndpoint
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[a-zA-Z0-9_-]+\/exec$/.test(endpoint))return finish('Hub 저장 완료 · 리쿠르팅에서 인터뷰로그 연결 주소를 설정하세요.')
+  const options={credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'}
+  const cap=await (await fetch(endpoint,{...options,signal:AbortSignal.timeout(10000)})).json()
+  if(cap.service!=='presence-interview-sync'||cap.protocol!==2||!cap.modes?.includes('push')||!cap.modes.includes('pull'))return finish('Hub 저장 완료 · 인터뷰로그 연결 버전을 확인하세요.')
+  const f=await firebase()
+  const candidate={id,name:p.name,mobile:p.phone,channel:'알바천국',age:c.age||'',gender:c.gender||'',interviewDate:day,interviewTime:time,bookedDate:c.bookedDate,status:'booked',note:''}
+  async function request(mode){
+   if(data.settings?.sheetEndpoint!==endpoint||!same(data.candidates?.[id])||(await auth.restore())?.uid!=='admin')throw Error()
+   const token=await f.auth.currentUser.getIdToken()
+   const result=await (await fetch(endpoint,{...options,method:'POST',body:JSON.stringify({mode,protocol:2,token,candidates:[candidate]}),signal:AbortSignal.timeout(30000)})).json()
+   if(!result.ok||!Array.isArray(result.records))throw Error()
+   const r=result.records[0]
+   if(!r&&mode==='pull'&&result.unmatched===1)return null
+   if(result.records.length!==1||r.id!==id||r.interviewDate!==day||r.sheet!==day.slice(2,4)+'년 '+Number(day.slice(5,7))+'월'||!Number.isInteger(r.row)||r.row<2)throw Error()
+   return r
+  }
+  let r=await request('pull')
+  if(!r){await request('push');r=await request('pull')}
+  if(!r)throw Error()
+  finish('Hub 등록 완료 · '+r.sheet+' 인터뷰로그 '+r.row+'행 확인',true)
+ }catch{finish(saved?'Hub 저장 완료 · 시트 결과 미확인. 월별 탭과 연결을 확인한 뒤 다시 연동하세요.':'Hub 저장 결과를 확인하세요.')}
+ finally{cloud.close()}
+}
+if(parentTab&&window===top&&/^[a-f0-9-]{36}$/.test(key)){
+ const timer=setInterval(()=>send('ready'),500)
+ const expiry=setTimeout(()=>{clearInterval(timer);used=true;out.textContent='요청 시간이 지났습니다. 오피스에서 다시 시도하세요.'},60000)
+ addEventListener('message',e=>{
+  if(used||e.origin!==office||e.source!==parentTab||e.data?.key!==key||e.data.service!=='office-book-v1'||e.data.op!=='save')return
+  used=true;clearInterval(timer);clearTimeout(expiry)
+  out.textContent='리쿠르팅에 등록하고 있어요.'
+  sync(e.data.payload).catch(()=>finish('Hub 연결과 로그인 상태를 확인하세요.'))
+ })
+ send('ready')
+}else out.textContent='프레젠스 오피스의 부킹 버튼으로 시작하세요.'
+</script></html>
