@@ -1,4 +1,4 @@
-import * as M from './model.js?v=20270102-cbteams';
+import * as M from './model.js?v=20270102-january';
 
 // All content is drawn as editable PowerPoint text, tables, shapes and charts.
 // The only runtime dependency is the same-origin, locally vendored bundle.
@@ -482,6 +482,25 @@ function ownerFeedback(slide,d) {
   const blocks=[{label:owner,value:f.question,y:1.51,h:.84},{label:'임재영',value:f.answer,y:2.49,h:1.0},{label:owner,value:f.advice,y:3.63,h:1.50}];
   blocks.forEach(({label,value,y,h})=>{rect(slide,.7,y,11.93,h,C.soft);box(slide,label,.9,y+.13,1.45,.3,12,{bold:true,color:C.blue});box(slide,String(value??''),2.49,y+.12,9.85,h-.22,17,{valign:'top'});});
   rect(slide,.7,5.35,11.93,1.35,C.ink);box(slide,'핵심 조언',.94,5.52,1.35,.28,12,{bold:true,color:'BBCBE3'});box(slide,String(f.keyTakeaway??''),2.49,5.50,9.83,1.01,18,{bold:true,color:C.paper,valign:'top'});
+}
+function januaryGoals(slide,rows,pptx){
+  slide.addChart(pptx.ChartType.doughnut,[{name:'1월 핵심 전략',labels:['생산성','리쿠르팅','트레이닝'],values:[1,1,1]}],{
+    x:.73,y:1.81,w:4.55,h:4.55,holeSize:43,firstSliceAng:300,chartColors:['1F54BF','245EE1','18345C'],showLegend:false,showTitle:false,showValue:false,showLabel:false,showPercent:false,
+    dataBorder:{color:'FFFFFF',pt:2},layout:{x:0,y:0,w:1,h:1}
+  });
+  const center={bold:true,align:'center',color:C.paper};
+  box(slide,'1월\n핵심 전략',2.19,3.55,1.63,1.03,17,{...center,color:C.ink});
+  box(slide,'생산성',2.20,2.29,1.6,.46,16,center);
+  box(slide,'리쿠르팅',3.62,4.63,1.43,.44,15,center);
+  box(slide,'트레이닝',.96,4.63,1.43,.44,15,center);
+  line(slide,5.88,1.56,6.77,0,C.ink,1.55);
+  rows.forEach(([key,main,detail],i)=>{
+    const y=1.56+1.01*i;
+    box(slide,key,5.93,y+.29,1.54,.41,14.3,{bold:true,color:'2452BC'});
+    box(slide,main,7.66,y+.11,4.99,.39,18,{bold:true});
+    box(slide,detail,7.66,y+.55,4.99,.31,13.7,{color:'435570'});
+    line(slide,5.88,y+1.01,6.77,0,C.line,.7);
+  });
 }
 function goalPage(slide,d,v){const g=d.goals||{},lines=v=>String(v||'').split(/\n+/).map(x=>x.trim()).filter(Boolean),tracks=[];for(const x of d.learning||[]){const key=x.track||'LEARNING';let t=tracks.find(t=>t.key===key);if(!t)tracks.push(t={key,items:[]});t.items.push(x);}
   [[g.sales==null?'—':fmt(g.sales)+'+','세일즈 · PCS'],[g.income==null?'—':Math.round(n(g.income)).toLocaleString('ko-KR'),d.month==='2026-10'?'목표 실인컴 · 원':'목표 인컴 · 원'],[g.headcount==null?'—':fmt(g.headcount)+'명','스코어링 HC']].forEach(([value,label],i)=>{const x=.7+i*4.03;rect(slide,x,1.5,3.85,1.3,C.ink);box(slide,value,x+.25,1.66,3.4,.6,34,{bold:true,color:C.paper});box(slide,label,x+.25,2.36,3.4,.25,11,{color:'BBCBE3'});});
@@ -1098,6 +1117,7 @@ export function buildPptx({draft,views,month,logoData,planMedia,clockData,goalSh
     if(v.comparison){yearSales(slide,v,pptx);return;}
     if(v.storyReview){yearStories(slide,d,v);return;}
     if(v.yearClose&&v.training){yearClose(slide,d,v,pptx);return;}
+    if(v.januaryPlan){januaryGoals(slide,v.januaryPlan,pptx);return;}
     if(v.january){yearJanuary(slide,d);return;}
     if(v.kind==='goals'){goalPage(slide,d,v);return;}
     if(v.kind==='note'&&v.training){

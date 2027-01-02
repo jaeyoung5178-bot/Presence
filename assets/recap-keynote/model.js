@@ -693,6 +693,20 @@ export function treeDisplayNodes(nodes) {
   return nodes.map(node=>/(?:부킹|쇼업|booking|show[ -]?up)/i.test(node.team||'')?{...node,team:''}:node);
 }
 
+function januaryTargets(draft) {
+  const g=draft.goals||{}, p=draft.sourceNotes?.presentation;
+  if(!p?.separateMaster||p.skipMonthlyGoals!==false||draft.month!=='2026-12'||!g.sales||!g.income||!g.headcount||g.reward)return null;
+  const parts=t=>String(t||'').split(/\n+/).map(s=>s.trim()).filter(Boolean);
+  const f=parts(g.focus),a=parts(g.actions),l=draft.learning||[];
+  if(f.length!==3||a.length!==3||l.length!==2||!l[0].action||l[1].action||l.some(x=>x.result))return null;
+  return [
+    ['팀 생산성',fmt(g.income)+'원 초과',fmt(g.sales)+'건 이상  ·  '+f[0]],
+    ['인원 목표',f[1],f[2]],
+    ['리쿠르팅',a[0],a[1]],
+    ['트레이닝',l[0].title,a[2]],
+    ['현장 운영',l[0].action,l[1].title]
+  ];
+}
 export function yearPresentation(draft,views){
   if(!views.some(v=>v.id==='annual')||!draft?.sourceNotes?.annualPlan)return views;
   const t=trainingReport(draft);
@@ -700,6 +714,7 @@ export function yearPresentation(draft,views){
   const hasCallbacks=Object.values(draft.callbacks||{}).some(value=>num(value)!=null);
   const hasPlan=Object.values(draft.icPlans||{}).some(p=>p&&Object.values(p).some(value=>value!=null&&String(value).trim()));
   const g=draft.goals||{},hasGoals=['sales','income','avg','headcount','recruit'].some(key=>num(g[key])!=null);
+  const januaryPlan=januaryTargets(draft);
   const hasLayout=v=>Object.keys(draft.layout?.[String(v.key||'').replace(/[.#$\/\[\]]/g,'_')]||{}).length>0;
   const review=salesComparison(draft);
   return views.flatMap(v=>{
@@ -718,7 +733,8 @@ export function yearPresentation(draft,views){
           leaderScope:'리더 '+count+'명 + '+draft.sourceNotes.annualPlan.owner+' 1명 + IC '+ic+'명 = 전체 '+members.length+'명',
           items:treeDisplayNodes(v.items)}];
     }
-    if(v.id==='overview'&&(!hasCallbacks||views.some(page=>page.calendarCheck))&&!draft.learning?.length&&!hasGoals)return [{...v,yearClose:true}];
+    if(januaryPlan&&v.id==='learning'&&v.kind==='goals')return [{...v,title:'1월 목표 및 플랜',januaryPlan}];
+    if(v.id==='overview'&&(!hasCallbacks||views.some(page=>page.calendarCheck))&&(januaryPlan||(!draft.learning?.length&&!hasGoals)))return [{...v,yearClose:true}];
     if(v.id==='learning'&&v.kind==='goals'&&!hasGoals&&!draft.learning?.length&&
        [g.focus,g.actions].every(text=>typeof text==='string'&&text.split(/\n+/).filter(s=>s.trim()).length===2))
       return [{...v,january:true,title:'1월에 먼저 할 일'}];
