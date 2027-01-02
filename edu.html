@@ -235,7 +235,6 @@
       {id:uid(),tag:"TRAIN",title:"Rookie Training Guide",sub:"신입을 세일즈하는 사람으로 키우는 법",href:"토픽/topic-training.html",target:"",folder:"신입"},
       {id:uid(),tag:"PITCH",title:"옥스팜 피치",sub:"Oxfam 후원 피치덱",href:"https://jaeyoung5178-bot.github.io/oxfam-pitch/",target:"_blank",folder:"피치카드"},
       {id:"presence-oxfam-earthquake-pitch",tag:"NEW PITCH",title:"옥스팜 지진 피치",sub:"7.5 강진을 체감하고 깨끗한 물의 가치로 이어지는 후원 피치",href:"https://jaeyoung5178-bot.github.io/oxfam-pitch/earthquake.html",target:"_blank",folder:"피치카드"},
-      {id:uid(),tag:"PITCH",title:"위페어 피치",sub:"WePair 피치덱",href:"https://jaeyoung5178-bot.github.io/wepair-pitch/",target:"_blank",folder:"피치카드"},
       {id:uid(),tag:"GRASP",title:"GRASP",sub:"이끌던지, 따르던지 — 리더십 원칙",href:"토픽/topic-grasp.html",target:"",folder:"섹터리더"},
       {id:uid(),tag:"WIN",title:"Win Analysis",sub:"How We Run Presence — 팀 운영과 성장 동력",href:"토픽/topic-howwerun.html",target:"",folder:"섹터리더"},
       {id:uid(),tag:"SSG",title:"Sector Leader Standard Guide",sub:"팀에 섹터리더를 길러내는 방법",href:"https://jaeyoung5178-bot.github.io/Pesentation/",target:"_blank",folder:"섹터리더"},
@@ -253,6 +252,22 @@
   var WEPAIR_VIEW = "__WEPAIR__";
   var WEPAIR_URL = "https://jaeyoung5178-bot.github.io/wepair-presentation/";
   var BOOKCLUB_VIEW = "__BOOKCLUB__";
+  var MASTER_PLAN_FOLDER = "마스터플랜";
+  var PINNED_RESOURCES = [
+    {id:"presence-master-plan-2027",tag:"MASTER PLAN",title:"2027 Presence Master Plan",sub:"퍼즐 표지로 시작하는 Business Goals · 조직과 리더 성장 계획",href:"education/masterplan/2027-master-plan.pdf",target:"_blank",folder:MASTER_PLAN_FOLDER},
+    {id:"presence-objection-vol-2",tag:"HANDLE",title:"오브젝션 핸들링 Vol. 2",sub:"정보·가치·신념으로 풀어가는 현장 오브젝션 핸들링",href:"토픽/topic-objection.html",target:"",folder:"세일즈"}
+  ];
+  // These published lessons were registered in the original Education catalog.
+  var LEGACY_RESOURCE_HREFS = [
+    "토픽/topic-nozero200.html", "토픽/topic-nozero300.html", "토픽/topic-steady.html",
+    "토픽/topic-onboarding.html", "토픽/topic-training.html", "토픽/topic-grasp.html",
+    "토픽/topic-howwerun.html", "토픽/recap-2026-04.html", "nonverbal-basic.html",
+    "https://jaeyoung5178-bot.github.io/oxfam-pitch/",
+    "https://jaeyoung5178-bot.github.io/Pesentation/"
+  ];
+  var LEGACY_RESOURCES = SEED.items.filter(function(item){
+    return LEGACY_RESOURCE_HREFS.includes(item.href);
+  });
   var requestedTab = new URLSearchParams(location.search).get("tab");
   var active = requestedTab === "wepair" ? WEPAIR_VIEW : requestedTab === "bookclub" ? BOOKCLUB_VIEW : new URLSearchParams(location.search).get("category") || "__ALL__";
   var isAdmin = false;
@@ -672,8 +687,44 @@ function ensureSignatureTraining(d){
 
   function countIn(f){ return data.items.filter(function(it){return it.folder===f;}).length; }
 
+  function resourcePath(href){
+    try {
+      var url = new URL(href, location.href);
+      var path = decodeURIComponent(url.pathname).replace(/\/+$/, "");
+      var pagesPrefix = "/Presence";
+      if(url.origin==="https://jaeyoung5178-bot.github.io" && path.startsWith(pagesPrefix+"/")) return path.slice(pagesPrefix.length);
+      return url.origin===location.origin || url.origin==="https://hub.presence.co.kr" ? path : url.origin+path;
+    } catch(e) {
+      return href;
+    }
+  }
+
+  function sameResource(item, resource){
+    return item.id===resource.id || resourcePath(item.href)===resourcePath(resource.href);
+  }
+
+  function ensureCuratedResources(){
+    PINNED_RESOURCES.forEach(function(resource){
+      if(!data.folders.includes(resource.folder)) data.folders.push(resource.folder);
+      var item = data.items.find(function(it){ return sameResource(it, resource); });
+      if(!item){
+        data.items.unshift(Object.assign({}, resource));
+      }else{
+        Object.assign(item, {title:resource.title, sub:resource.sub, href:resource.href, folder:resource.folder});
+      }
+    });
+    var retired = Array.isArray(data.retiredLegacyResources) ? data.retiredLegacyResources : [];
+    LEGACY_RESOURCES.forEach(function(resource){
+      if(retired.includes(resource.href) || data.items.some(function(it){ return sameResource(it, resource); })) return;
+      if(!data.folders.includes(resource.folder)) data.folders.push(resource.folder);
+      var slug = resource.href.replace(/\/+$/, "").split("/").pop().replace(/\.html$/, "").toLowerCase();
+      data.items.push(Object.assign({}, resource, {id:"presence-legacy-"+slug}));
+    });
+  }
+
   function render(){
     if(!data) return;
+    ensureCuratedResources();
     if(!data.folders.includes("팀나잇")) data.folders.unshift("팀나잇");
     if(!data.items.some(it=>it.id==="presence-teamnight-2026"))
       data.items.unshift({id:"presence-teamnight-2026",tag:"KEYNOTE",title:"프레젠스 팀나잇",sub:"2026. 12. 28 · 오프닝부터 보드게임까지",folder:"팀나잇",href:"education/teamnight/index.html",target:"_blank"});
@@ -687,6 +738,15 @@ function ensureSignatureTraining(d){
       cover.replaceChildren();
       cover.style.cssText='background:url(education/teamnight/art60.jpg) center/cover;border-radius:12px';
     }
+    const masterPlan=document.querySelector('.library-card[data-f="'+MASTER_PLAN_FOLDER+'"]');
+    if(masterPlan){
+      if(night) night.closest('.category-entry').after(masterPlan.closest('.category-entry'));
+      masterPlan.querySelector('.library-description').textContent='2027 Business Goals · 조직과 리더 성장 계획';
+      const cover=masterPlan.querySelector('.library-card-art');
+      cover.replaceChildren();
+      cover.style.cssText='background:url(education/masterplan/cover.jpg) right center/cover;border-radius:12px';
+    }
+    if(active===MASTER_PLAN_FOLDER) $('#chapterDescription').textContent='2027 Business Goals · 조직과 리더 성장 계획';
     if(window.PresenceBookGallery) window.PresenceBookGallery.setContext(active,data.items.length);
   }
 
@@ -703,6 +763,7 @@ function ensureSignatureTraining(d){
   $("#folders").addEventListener("click", function(e){
     var del = e.target.closest("[data-del]");
     if(del){ e.stopPropagation(); var f=del.getAttribute("data-del");
+      if(PINNED_RESOURCES.some(function(resource){ return resource.folder===f; })){ toast("고정 자료가 있는 라이브러리예요."); return; }
       if(confirm('"'+f+'" 폴더를 삭제할까요? (안의 자료는 유지되지만 미분류가 됩니다)')){
         data.folders = data.folders.filter(function(x){return x!==f;});
         data.items.forEach(function(it){ if(it.folder===f) it.folder="미분류"; });
@@ -727,7 +788,17 @@ function ensureSignatureTraining(d){
   $("#grid").addEventListener("click", function(e){
     var x=e.target.closest("[data-xdel]");
     if(x){ e.preventDefault(); e.stopPropagation(); var id=x.getAttribute("data-xdel");
-      if(confirm("이 자료를 삭제할까요?")){ data.items=data.items.filter(function(it){return it.id!==id;}); save(); render(); }
+      var item=data.items.find(function(it){ return it.id===id; });
+      if(item && PINNED_RESOURCES.some(function(resource){ return sameResource(item, resource); })){ toast("고정 교육 자료예요."); return; }
+      if(confirm("이 자료를 삭제할까요?")){
+        var legacy=item && LEGACY_RESOURCES.find(function(resource){ return sameResource(item, resource); });
+        if(legacy){
+          if(!Array.isArray(data.retiredLegacyResources)) data.retiredLegacyResources=[];
+          if(!data.retiredLegacyResources.includes(legacy.href)) data.retiredLegacyResources.push(legacy.href);
+        }
+        data.items=data.items.filter(function(it){return it.id!==id;});
+        save(); render();
+      }
       return;
     }
     if(e.target.id==="addItem"){ e.preventDefault(); openItemModal(null); return; }
