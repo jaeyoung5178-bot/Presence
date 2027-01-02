@@ -1097,7 +1097,7 @@ export function buildPptx({draft,views,month,logoData,planMedia,clockData,goalSh
       return;
     }
     header(slide,{...v,annualFlow},d,index,pages.length,logoData);
-    slide.addNotes(`Presence Team Recap · ${d.month}\n원본 페이지 ${index+1}/${pages.length}: ${v.noteTitle||v.title}\n저장 버전 ${d.revision||0}\n모든 수치는 전달된 리캡 스냅샷 기준입니다. 빈값은 미확인 상태입니다.`);
+    slide.addNotes(`Presence Team Recap · ${d.month}\n${index+1} / ${pages.length} · ${v.noteTitle||v.title}\n저장 버전 ${d.revision||0}`);
     if(v.comparison){yearSales(slide,v,pptx);return;}
     if(v.storyReview){yearStories(slide,d,v);return;}
     if(v.yearClose&&v.training){yearClose(slide,d,v,pptx);return;}
